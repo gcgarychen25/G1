@@ -1,0 +1,6 @@
+FROM docker.io/library/python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+RUN python -m pip install --no-cache-dir torch==2.9.1 torchvision==0.24.1 transformers==5.3.0 \
+    peft==0.18.1 accelerate==1.12.0 Pillow==12.0.0 safetensors==0.8.0 \
+    requests==2.32.5 pydantic==2.12.3 jsonschema==4.25.1 fastapi==0.119.1 docker==7.1.0

@@ -1,0 +1,42 @@
+{
+  "id": "g1-dev-note-20261026",
+  "snapshot": "os",
+  "instruction": "Create a plain text file named g1_feasibility_note.txt in your home folder. Its only line must be: G1 desktop smoke check 2026-10-26. Save the file and finish.",
+  "source": "g1://development/g0-note-v1",
+  "trajectory": "trajectories/",
+  "config": [
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "python",
+          "-c",
+          "from pathlib import Path; p=Path.home()/'g1_feasibility_note.txt'; p.unlink(missing_ok=True)"
+        ]
+      }
+    }
+  ],
+  "related_apps": [
+    "os"
+  ],
+  "evaluator": {
+    "func": "exact_match",
+    "result": {
+      "type": "vm_command_line",
+      "command": [
+        "python",
+        "-c",
+        "from pathlib import Path; p=Path.home()/'g1_feasibility_note.txt'; print('G1_NOTE_OK' if p.is_file() and p.read_text().rstrip('\\n') == 'G1 desktop smoke check 2026-10-26.' else 'G1_NOTE_MISSING_OR_WRONG')"
+      ]
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "expected": "G1_NOTE_OK\n"
+      }
+    }
+  },
+  "proxy": false,
+  "fixed_ip": false,
+  "possibility_of_env_change": "low"
+}

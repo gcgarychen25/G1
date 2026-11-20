@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "cap_usd": 50,
+  "protected_evaluation_usd": 47,
+  "authorization_notice": "User approved one GCP two-trajectory smoke batch, $3 total and one-hour maximum VM lifetime. $3 reserved in the course ledger; $47 protected."
+}

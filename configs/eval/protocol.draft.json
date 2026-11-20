@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "status": "DRAFT",
+  "benchmark": "OSWorld-Verified",
+  "benchmark_revision": "044bc33901cb893808e3f91ebc9a17ed8e54b44c",
+  "baseline_model_id": "Qwen/Qwen3.5-4B",
+  "baseline_model_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "full_task_count": 369,
+  "scope": null,
+  "selection_seed": 20261025,
+  "evaluation_seed": 20261025,
+  "repeat_count": 1,
+  "max_retries": 1,
+  "bootstrap_seed": 20261025,
+  "bootstrap_resamples": 10000,
+  "confidence": 0.95,
+  "primary_metric": "all_scheduled_task_macro_completion",
+  "evaluation_budget_usd": 100,
+  "final_task_ids": null,
+  "task_manifest_hash": null,
+  "inference_config_hash": null,
+  "frozen_at": null
+}

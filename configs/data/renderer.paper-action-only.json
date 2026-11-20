@@ -1,0 +1,25 @@
+{
+  "cua_checkout": ".upstream/cua-lite",
+  "cua_revision": "2af69268c0573f4c12aac391cc03125e6d5c7974",
+  "processor_path": "Qwen3.5-4B",
+  "processor_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "agent_id": "qwen3_5",
+  "local_files_only": true,
+  "max_sequence_length": 32768,
+  "screenshot_policy": "latest",
+  "expected_image_size": [
+    1920,
+    1080
+  ],
+  "require_full_text_history": true,
+  "teacher_reasoning": "omit",
+  "student_thinking": false,
+  "agent_kwargs": {
+    "enable_thinking": false,
+    "protocol_kwargs": {
+      "history_n": 100,
+      "image_max": 1,
+      "fold_size": 1
+    }
+  }
+}

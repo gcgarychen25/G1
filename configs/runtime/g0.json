@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "model": {
+    "id": "Qwen/Qwen3.5-4B",
+    "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+    "checkpoint_path": "Qwen3.5-4B",
+    "checkpoint_hash": null
+  },
+  "upstream": {
+    "cua_lite_path": ".upstream/cua-lite",
+    "cua_lite_revision": "2af69268c0573f4c12aac391cc03125e6d5c7974",
+    "osworld_path": ".upstream/OSWorld",
+    "osworld_revision": "044bc33901cb893808e3f91ebc9a17ed8e54b44c"
+  },
+  "server": {
+    "url": "http://127.0.0.1:30000",
+    "served_checkpoint_path": "Qwen3.5-4B",
+    "request_timeout_seconds": 120,
+    "max_new_tokens": 2048,
+    "temperature": 0.0,
+    "authorization_ref": null
+  },
+  "environment": {
+    "provider": "docker",
+    "path_to_vm": null,
+    "max_steps": 30,
+    "post_action_delay": 2.0,
+    "screen_width": 1920,
+    "screen_height": 1080,
+    "docker_image": "happysixd/osworld-docker@sha256:0e6497a9295647cf05bf2b2af522fdd79bdeba2737595259cab310a3bcf6baa9",
+    "vm_sha256": null,
+    "development_task_root": "data/dev_tasks"
+  },
+  "agent": {
+    "enable_thinking": false,
+    "history_n": 100,
+    "image_max": 4,
+    "fold_size": 4
+  }
+}

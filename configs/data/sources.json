@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "sources_checked_at": "2026-10-25",
+  "sources": [
+    {
+      "source_uri": "https://huggingface.co/datasets/cua-lite/GUIAct",
+      "proposed_role": "grounding",
+      "source_revision": null,
+      "license": "other",
+      "license_review_evidence": null,
+      "observed_card_rows": {"default_total": 27300, "default_train": 25700},
+      "counts_are_rounded_card_values": true,
+      "downloaded_bytes": 0,
+      "accepted": false,
+      "exclusion_reason": "Exact revision, upstream license terms, row lineage, and image-action quality not yet audited."
+    },
+    {
+      "source_uri": "https://huggingface.co/datasets/cua-lite/OpenCUA",
+      "upstream_source_uri": "https://huggingface.co/datasets/xlangai/AgentNet",
+      "proposed_role": "workflow",
+      "source_revision": null,
+      "license": "other",
+      "license_review_evidence": null,
+      "observed_card_rows": {"default_total": 22300, "default_train": 21900},
+      "counts_are_rounded_card_values": true,
+      "downloaded_bytes": 0,
+      "accepted": false,
+      "exclusion_reason": "Exact revision, upstream license terms, row lineage, and image-action quality not yet audited."
+    },
+    {
+      "source_uri": "https://huggingface.co/datasets/cua-lite/ScaleCUA",
+      "proposed_role": "alternative grounding",
+      "source_revision": null,
+      "license": null,
+      "license_review_evidence": null,
+      "observed_card_rows": null,
+      "downloaded_bytes": 0,
+      "accepted": false,
+      "exclusion_reason": "Source card retrieval returned HTTP 429; no license, size, or revision approval inferred."
+    }
+  ]
+}

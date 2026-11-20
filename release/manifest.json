@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "release_kind": "implementation_snapshot",
+  "execution_complete": false,
+  "capability_objective": null,
+  "capability_status": "NOT_MEASURED",
+  "g0_accepted": false,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "base_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "candidate_checkpoint": null,
+  "baseline_score": null,
+  "final_score": null,
+  "actual_paid_spend_usd": 0,
+  "artifacts": {
+    "uv.lock": {
+      "sha256": "0e4ccd72cf1c6cee3bd894e37cd7ca60291a4df9c521b67d8c6f71f880f0d232"
+    },
+    "release/g0.json": {
+      "sha256": "26b8762a1a7660d093f2872260ba0febc07bf9965c1511f78241ac5e76a3c991"
+    },
+    "data/manifests/tasks.jsonl": {
+      "sha256": "0d32577f9d1c15f6ede334349c63c8e8b0789d923b5e8918a2231cac6e29472c"
+    },
+    "results/local-cli-checks-20261026.json": {
+      "sha256": "0640addb0d8f1630ff1746ca8ef63fee7730f291f74972219031d0d97a91fbb8"
+    }
+  },
+  "verification_report": "results/local-verification-20261026-final/verification.json",
+  "limitations": [
+    "No real cloud model/VM execution or CUDA training",
+    "Evaluation protocol remains DRAFT",
+    "No accepted real S0 training corpus",
+    "Rental proposal needs exact account quotes, image pins and external teardown before authorization"
+  ]
+}

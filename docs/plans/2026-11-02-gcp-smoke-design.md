@@ -1,0 +1,9 @@
+# Authorized two-trajectory GPU smoke
+
+User approved one GCP run with a $3 total ceiling and one-hour maximum VM lifetime, and requested two real trajectories. Preserve the exact pinned model, reasoning-inclusive native rendering, BF16 and r32/alpha64 LoRA. Export two successful source trajectories with seed42; train for two optimizer updates in one process, one complete trajectory per update. This is a diagnostic, not rollout collection or OSWorld evaluation.
+
+Use official immutable image `pytorch-2-9-cu129-ubuntu-2204-nvidia-580-v20261029`, ID4043216931976555393, minimum100GB disk. One g2-standard-8/L4 in us-central1; provider3600s/DELETE, boot-disk auto-delete, worker2700s hard timeout, Trainer1200s. Stop immediately after final result export. Existing default compute service account has project Editor; restrict the VM OAuth scope to storage read/write, without new IAM grants. Private uniform-access regional Standard bucket holds sanitized code/input and results, with one-day lifecycle cleanup. No credentials, original9GB model, unrelated datasets, or private billing mapping uploaded.
+
+Acceptance: actual CUDA/BF16 preflight; finite losses/nonzero gradients; two updates/two trajectories/five turns; adapter changed; frozen base unchanged; saved adapter reload equality; generated native action parsing. Preserve failures and peak GPU memory. Export results every60seconds and on exit, then copy them locally and verify VM/disk cleanup. Keep actual billed cost unknown until receipt; reserve$3 and report measured runtime plus estimate separately.
+
+Alternatives considered: two independent one-trajectory jobs repeat model loading; a two-trajectory batch with one averaged update covers fewer optimizer transitions. Selected two updates in one process to cover sequential Trainer state and checkpoint saving with minimal extra training cost.

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "command": "G1_RUN_NATIVE_TESTS=1 G1_SOURCE_SHARD=artifacts/source-audit-20261101/shard-00000-of-00745.parquet .venv/bin/python -m pytest -q",
+  "passed": 216,
+  "seconds": 102.43,
+  "real_released_data_conversion": true,
+  "tiny_cpu_trainer_test": true,
+  "qwen4b_forward_executed": false,
+  "qwen4b_optimizer_updates": 0,
+  "paid_spend_usd": 0
+}

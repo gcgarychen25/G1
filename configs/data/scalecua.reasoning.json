@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "dataset_id": "cua-lite/Lite.ScaleCUA",
+  "source_revision": "40c2acc496df283f175929313686255b2baa6869",
+  "shard_pattern": "desktop/use/train/desktop.use.train.gpt5_5/*",
+  "source_catalog": "configs/data/scalecua-source.json",
+  "seed": 42,
+  "renderer_config": "configs/data/renderer.paper-reasoning.json",
+  "heldout_manifest": null,
+  "family_overlap_policy": "diagnostic_only",
+  "family_policy_decision": null
+}

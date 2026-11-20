@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "status": "AUTHORIZED_LAUNCH_SUBMITTED",
+  "provider": "GCP",
+  "course": "CS 5672",
+  "project_id": "your-gcp-project-2",
+  "project_status": "CREATED_AND_BILLING_LINK_VERIFIED",
+  "billing_account_env": "G1_GCP_BILLING_ACCOUNT_ID",
+  "machine_type_proposal": "g2-standard-8",
+  "gpu": "NVIDIA L4 24GB",
+  "region_proposal": "us-central1",
+  "observed_gpu_quota": {
+    "global_limit": 1,
+    "regional_l4_limit": 1,
+    "regional_l4_usage": 0
+  },
+  "global_gpu_quota_approval": {
+    "approved_limit": 1,
+    "email_timestamp_utc": "2026-11-03T02:17:29Z",
+    "status": "APPROVED_AND_CONSOLE_LIMIT_ONE_VERIFIED",
+    "propagation_notice_minutes": 15
+  },
+  "published_vm_hourly_usd": 0.853624312,
+  "maximum_acceptable_vm_hourly_usd": 1,
+  "maximum_runtime_seconds": 3600,
+  "maximum_total_usd": 3,
+  "instance_termination_action": "DELETE",
+  "boot_disk_auto_delete": true,
+  "image_id": "4043216931976555393",
+  "experiment_config": "configs/sft/gcp_smoke_two.json",
+  "budget_policy": "budget/gcp-course-policy.json",
+  "budget_ledger": "budget/gcp-course-ledger.jsonl",
+  "paid_launch_authorized": true,
+  "blockers": [],
+  "image_name": "pytorch-2-9-cu129-ubuntu-2204-nvidia-580-v20261029",
+  "trajectory_count": 2,
+  "optimizer_updates": 2,
+  "authorization_ref": "user-approved-3usd-1hour-two-trajectories-20261102"
+}

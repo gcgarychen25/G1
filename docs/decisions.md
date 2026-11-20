@@ -1,0 +1,9 @@
+# Implementation decisions — 2026-10-26
+
+1. **Initial scope is G0 feasibility plus preparatory data/training code.** W5/RL and W6/local deployment are deferred. Real execution cannot be inferred from local fixtures.
+2. **Thin official environment bridge.** CUA-Lite owns Qwen prompting/history/parsing; official OSWorld owns reset/actions/evaluation. Its source revision differs from the packaging fork used by the upstream CUA Docker setup, so the bridge imports the explicitly pinned official checkout. Evidence: `docs/stack-runtime.md`.
+3. **Transformers/PEFT fallback.** The inspected upstream SFT launcher is Slime/Megatron with no exposed LoRA option. The fallback retains native CUA export and uses a small LoRA recipe; cloud execution remains unverified. Evidence: `docs/training.md`.
+4. **Conservative final-source grouping.** All 369 official tasks remain final in one broad protected source family. This is an exclusion boundary, not invented genealogy. An independently authored development task enables smoke without consuming a final task. Evidence: `docs/lineage-review.md`.
+5. **Synthetic compatibility is separate from S0.** A real CUDA optimizer/save/reload probe may use explicitly synthetic native image/action diagnostics before real corpus approval. Both data and resulting adapter are marked ineligible for S0/candidate release. This tests framework compatibility only. Audited mixed-data SFT still requires accepted real data and G0.
+6. **No automatic paid launches.** Ledger entries document authorization and reservations; they do not create resources. The rental proposal must resolve exact prices, images, output preservation and provider teardown before spending. No paid authorization has been recorded.
+7. **Disjoint file ownership.** Initial repository had no commit; original specification/reference assets were preserved. A pinned project commit must be established before accepting real G0 evidence. Work has not been published.

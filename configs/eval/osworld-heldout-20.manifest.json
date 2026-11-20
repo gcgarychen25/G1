@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "benchmark": "OSWorld-Verified",
+  "benchmark_revision": "044bc33901cb893808e3f91ebc9a17ed8e54b44c",
+  "source_catalog": "configs/eval/osworld-test-all.json",
+  "source_catalog_sha256": "9ebc5187cbd727ef26c24626820076b102fff812863c640a67c467fea9542ab5",
+  "task_count": 20,
+  "selection": {
+    "seed": 20261025,
+    "method": "Exclude normalized exact training task and family UUID matches. Take up to two per category, ranked by ascending SHA-256 of UTF-8 seed:category:task_id. Fill remaining slots globally by the same hash rank.",
+    "training_manifests_checked": [
+      {
+        "manifest": "artifacts/fireworks-muse/muse-cua-under-1gb-v2.manifest.json",
+        "sha256": "9438953ac612d50283b0837ded38c28af9794e3525e1f7fccdb0252c11d4fd30",
+        "trajectory_count": 211
+      },
+      {
+        "manifest": "artifacts/scalecua-return-audit-5000/selection.json",
+        "sha256": "82e20defb70f2e9f585250a9481e0d34d4a466920b6156a1fff3f499670754e9",
+        "trajectory_count": 5000
+      }
+    ],
+    "selected_exact_uuid_matches": 0,
+    "semantic_overlap_checked": false
+  },
+  "tasks_by_category": {
+    "chrome": [
+      "6c4c23a1-42a4-43cc-9db1-2f86ff3738cc",
+      "47543840-672a-467d-80df-8f7c3b9788c9",
+      "7f52cab9-535c-4835-ac8c-391ee64dc930"
+    ],
+    "gimp": [
+      "045bf3ff-9077-4b86-b483-a1040a949cff",
+      "dbbf4b99-2253-4b10-9274-45f246af2466"
+    ],
+    "libreoffice_calc": [
+      "2bd59342-0664-4ccb-ba87-79379096cc08"
+    ],
+    "libreoffice_impress": [
+      "550ce7e7-747b-495f-b122-acdc4d0b8e54"
+    ],
+    "libreoffice_writer": [
+      "bb8ccc78-479f-4a2f-a71e-d565e439436b",
+      "0b17a146-2934-46c7-8727-73ff6b6483e8"
+    ],
+    "multi_apps": [
+      "02ce9a50-7af2-47ed-8596-af0c230501f8",
+      "26150609-0da3-4a7d-8868-0faf9c5f01bb",
+      "9219480b-3aed-47fc-8bac-d2cffc5849f7",
+      "510f64c8-9bcc-4be1-8d30-638705850618"
+    ],
+    "os": [
+      "4783cc41-c03c-4e1b-89b4-50658f642bd5",
+      "fe41f596-a71b-4c2f-9b2f-9dcd40b568c3"
+    ],
+    "thunderbird": [
+      "a1af9f1c-50d5-4bc3-a51e-4d9b425ff638"
+    ],
+    "vlc": [
+      "cb130f0d-d36f-4302-9838-b3baf46139b6",
+      "7882ed6e-bece-4bf0-bada-c32dc1ddae72"
+    ],
+    "vs_code": [
+      "971cbb5b-3cbf-4ff7-9e24-b5c84fcebfa6",
+      "4e60007a-f5be-4bfc-9723-c39affa0a6d3"
+    ]
+  }
+}

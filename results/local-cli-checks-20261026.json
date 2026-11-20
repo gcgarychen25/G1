@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "cli_help": [
+    {
+      "script": "scripts/audit_data.py",
+      "exit_code": 0
+    },
+    {
+      "script": "scripts/budget.py",
+      "exit_code": 0
+    },
+    {
+      "script": "scripts/check_g0.py",
+      "exit_code": 0
+    },
+    {
+      "script": "scripts/compare.py",
+      "exit_code": 0
+    },
+    {
+      "script": "scripts/doctor.py",
+      "exit_code": 0
+    },
+    {
+      "script": "scripts/eval.py",
+      "exit_code": 0
+    },
+    {
+      "script": "scripts/export_sft.py",
+      "exit_code": 0
+    },
+    {
+      "script": "scripts/prepare_compatibility.py",
+      "exit_code": 0
+    },
+    {
+      "script": "scripts/smoke.py",
+      "exit_code": 0
+    },
+    {
+      "script": "scripts/train_sft.py",
+      "exit_code": 0
+    }
+  ],
+  "compile_exit_code": 0
+}

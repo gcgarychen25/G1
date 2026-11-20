@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "cap_usd": 300,
+  "protected_evaluation_usd": 100,
+  "planning_envelopes_usd": {
+    "feasibility": 30,
+    "sft_data": 140,
+    "evaluation": 100,
+    "contingency": 30
+  },
+  "authorization_notice": "No paid calls/jobs authorized by this policy file. W7 records a bounded user authorization before reservation.",
+  "reserve_release": "Reducing the protected evaluation reserve requires a recorded W7 decision; use one consistent policy file for all budget commands."
+}

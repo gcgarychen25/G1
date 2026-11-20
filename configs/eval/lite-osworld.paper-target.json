@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "benchmark": "Lite.OSWorld",
+  "status": "BLOCKED_PROTOCOL_IDENTITY",
+  "paper_task_count": 332,
+  "paper_task_ids": null,
+  "paper_task_revision": null,
+  "inspected_cua_revision": "2af69268c0573f4c12aac391cc03125e6d5c7974",
+  "inspected_asset_revision": "426008284b98a1ab13ef4addbc11bc2e99a3391d",
+  "inspected_current_total_rows": 369,
+  "inspected_current_excluded_rows": 41,
+  "inspected_current_scored_rows": 328,
+  "temperature": 0.0,
+  "repeats": 3,
+  "max_steps": 30,
+  "reasoning_reference_percent": 44.8,
+  "action_only_reference_percent": 37.2,
+  "base_reference_percent": 22.6,
+  "references_are_external_not_reproduced": true,
+  "protocol_note": "Resolve exact historical332 task IDs/revision before matched evaluation; current328 must be a separately named protocol."
+}
