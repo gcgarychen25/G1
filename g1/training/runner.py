@@ -42,6 +42,7 @@ def train(config, resume_from=None):
     if real and (int(os.environ.get("WORLD_SIZE", "1")) != 1 or torch.cuda.device_count() != 1):
         raise ContractError("Trajectory trainer currently supports one visible CUDA device and one process")
     identity = resume_identity(config, metadata["export_hash"])
+    trajectories_per_update = config["microbatch_size"] * config["gradient_accumulation_steps"]
     stop_step = config.get("stop_after_step") if config.get("stage") == "manifest_pilot" else None
     resumed_steps = resumed_trajectories = 0
     if resume_from:
@@ -54,10 +55,12 @@ def train(config, resume_from=None):
         if config.get("stage") == "manifest_pilot":
             state = load_config(Path(resume_from) / "trainer_state.json")
             resumed_steps = state["global_step"]
-            resumed_trajectories = resumed_steps * config["gradient_accumulation_steps"]
+            resumed_trajectories = resumed_steps * trajectories_per_update
             if not 0 < resumed_trajectories < config["expected_trajectories"]:
                 raise ContractError("Resume checkpoint must be within the incomplete pilot epoch")
-            if not math.isclose(state["epoch"], resumed_trajectories / config["expected_trajectories"]):
+            epoch_microbatches = math.ceil(config["expected_trajectories"] / config["microbatch_size"])
+            resumed_microbatches = resumed_steps * config["gradient_accumulation_steps"]
+            if not math.isclose(state["epoch"], resumed_microbatches / epoch_microbatches):
                 raise ContractError("Resume checkpoint has inconsistent epoch progress")
     if stop_step is not None and stop_step <= resumed_steps:
         raise ContractError("Pilot stop must follow the resume checkpoint")
@@ -96,7 +99,7 @@ def train(config, resume_from=None):
                                                          attn_implementation="eager")
         base.config.use_cache = False
         # Restrict adaptation to the text backbone; never accidentally adapt vision qkv layers.
-        from .acceptance import target_modules, parameter_report, frozen_digest, generate_and_parse
+        from .acceptance import target_modules, parameter_report, frozen_digest, generation_diagnostics
         module_names = target_modules(base, config)
         model = get_peft_model(base, LoraConfig(r=config["lora_rank"], lora_alpha=config["lora_alpha"],
                                                lora_dropout=config["lora_dropout"], target_modules=module_names,
@@ -169,14 +172,17 @@ def train(config, resume_from=None):
                                    lr_scheduler_type="cosine_with_min_lr",
                                    lr_scheduler_kwargs={"min_lr_rate": config["min_lr_ratio"]},
                                    optim="adamw_torch", dataloader_drop_last=False)
-            evidence.update(loss_objective=LOSS_OBJECTIVE, batch_unit="trajectory", global_batch_trajectories=config["gradient_accumulation_steps"],
+            evidence.update(loss_objective=LOSS_OBJECTIVE, batch_unit="trajectory",
+                            global_batch_trajectories=trajectories_per_update,
+                            microbatch_trajectories=config["microbatch_size"],
+                            trajectory_grouping=config.get("trajectory_grouping", "random"),
                             partial_epoch_batch="retained_and_normalized_by_actual_trajectory_count",
                             paper_loss_weighting="NOT_VERIFIED", trajectory_count=len(dataset),
-                            expected_optimizer_steps=config["max_steps"] if config["max_steps"] > 0 else expected_updates(len(dataset), config["num_train_epochs"], config["gradient_accumulation_steps"]),
+                            expected_optimizer_steps=config["max_steps"] if config["max_steps"] > 0 else expected_updates(len(dataset), config["num_train_epochs"], trajectories_per_update),
                             protocol=metadata["protocol"], base_hash_before=frozen_before)
         arguments = TrainingArguments(
             output_dir=str(output / "checkpoints"), max_steps=config["max_steps"],
-            per_device_train_batch_size=1, gradient_accumulation_steps=config["gradient_accumulation_steps"],
+            per_device_train_batch_size=config["microbatch_size"], gradient_accumulation_steps=config["gradient_accumulation_steps"],
             learning_rate=config["learning_rate"], seed=config["seed"], data_seed=config["seed"],
             bf16=True, gradient_checkpointing=True, gradient_checkpointing_kwargs={"use_reentrant": False},
             logging_steps=1, logging_nan_inf_filter=False, save_steps=config["save_steps"],
@@ -184,6 +190,20 @@ def train(config, resume_from=None):
         trainer = trainer_class(model=model, args=arguments, train_dataset=dataset,
                                 data_collator=data_collator, callbacks=[EvidenceCallback()])
         if real:
+            def log_microbatch(progress):
+                record = {
+                    "timestamp": now(),
+                    "elapsed_seconds": time.monotonic() - started,
+                    "gpu_allocated_bytes": torch.cuda.memory_allocated(),
+                    "gpu_reserved_bytes": torch.cuda.memory_reserved(),
+                    "peak_gpu_allocated_bytes": torch.cuda.max_memory_allocated(),
+                    **progress,
+                }
+                append_jsonl(output / "microbatches.jsonl", record)
+                print(f"microbatch {record}", flush=True)
+
+            trainer.log_microbatch = log_microbatch
+            trainer.group_trajectories_by_length = config.get("trajectory_grouping") == "length"
             trainer.g1_step_collator, trainer.g1_counts = collator, counts
             trainer.g1_started, trainer.g1_max_seconds = started, config["max_seconds"]
         trainer.train(resume_from_checkpoint=resume_from)
@@ -216,9 +236,12 @@ def train(config, resume_from=None):
         )
         if real and config["stage"] != "manifest_pilot":
             model.set_adapter("reload_check")
-            generation = generate_and_parse(model, processor, rows[0], config)
+            generation = generation_diagnostics(model, processor, dataset, config, max_samples=16)
             write_json(output / "reload-generation.json", generation)
-            evidence["reload_generated_valid_action"] = generation["valid_native_action"]
+            evidence["reload_generated_valid_action"] = (
+                generation["samples"] > 0 and generation["valid_native_action_rate"] == 1.0
+            )
+            evidence["reload_generation"] = generation
             model.set_adapter("default")
         model.delete_adapter("reload_check")
         evidence.update(supervised_tokens=collator.supervised_tokens, visual_inputs=collator.visual_inputs,
@@ -239,7 +262,7 @@ def train(config, resume_from=None):
         if real:
             required.extend(["frozen_base_unchanged", "optimizer_steps_match"])
             if config["stage"] == "manifest_pilot":
-                target_trajectories = min(len(dataset), evidence["target_optimizer_steps"] * config["gradient_accumulation_steps"])
+                target_trajectories = min(len(dataset), evidence["target_optimizer_steps"] * trajectories_per_update)
                 if counts["trajectories"] + resumed_trajectories != target_trajectories:
                     raise ContractError("Manifest pilot did not consume the expected trajectory count")
                 if not resumed_steps and target_trajectories == len(dataset) and counts["turns"] != len(rows):
@@ -264,7 +287,8 @@ def train(config, resume_from=None):
         run["invocation_wall_seconds"] = time.monotonic() - invoked_at
         run["optimizer_steps"] = trainer.state.global_step if trainer is not None else 0
         run["training_executed"] = run["optimizer_steps"] > 0
-        for name in ("parameters.json", "training.jsonl", "compatibility.json", "reload-generation.json", "lr-decision-evidence.json", "export-metadata.json"):
+        for name in ("parameters.json", "training.jsonl", "compatibility.json", "reload-generation.json",
+                     "lr-decision-evidence.json", "export-metadata.json", "microbatches.jsonl"):
             artifact = str(output / name)
             if Path(artifact).is_file() and artifact not in run["artifact_uris"]:
                 run["artifact_uris"].append(artifact)

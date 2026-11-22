@@ -59,6 +59,27 @@ class ActionCollator:
         self.supervised_tokens = 0
         self.visual_inputs = 0
 
+    def batch_turns(self, rows):
+        """Left-pad text and concatenate Qwen's flattened visual inputs in row order."""
+        import torch
+        from torch.nn.functional import pad
+
+        examples = [self([row]) for row in rows]
+        width = max(example["input_ids"].shape[-1] for example in examples)
+        pad_values = {"input_ids": self.processor.tokenizer.pad_token_id,
+                      "labels": -100, "attention_mask": 0,
+                      "token_type_ids": 0, "mm_token_type_ids": 0}
+        batch = {}
+        for key in examples[0]:
+            tensors = [example[key] for example in examples]
+            if key in pad_values:
+                tensors = [pad(tensor, (width - tensor.shape[-1], 0), value=pad_values[key])
+                           for tensor in tensors]
+            elif key not in {"pixel_values", "image_grid_thw"}:
+                raise ContractError(f"Unsupported batched Qwen processor output: {key}")
+            batch[key] = torch.cat(tensors, dim=0)
+        return batch
+
     def __call__(self, examples):
         if len(examples) != 1:
             raise ContractError("G0 supports microbatch_size=1; use gradient accumulation")

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from g1.contracts import ContractError, load_config
-from g1.training.acceptance import ALL_TARGETS, frozen_digest, parameter_report, target_modules, parse_generated_action
+from g1.training.acceptance import ALL_TARGETS, compare_actions, frozen_digest, generation_diagnostics, parameter_report, target_modules, parse_generated_action
 
 
 def test_parameter_freezing_hash_detects_mutation():
@@ -45,6 +45,33 @@ def test_coverage_requires_every_hybrid_layer_and_mlp():
     del model.text.layers[0].in_proj_z
     with pytest.raises(ContractError, match='coverage'):
         target_modules(model, cfg)
+
+
+def test_compares_reference_arguments_not_just_schema():
+    reference = {"tool_calls": [{"name": "computer_use",
+                                 "arguments": {"action": "left_click", "coordinate": [100, 200]}}]}
+    parsed = {"tool_calls": [{"name": "computer_use",
+                              "arguments": {"action": "left_click", "coordinate": [100, 200]}}]}
+    wrong = {"tool_calls": [{"name": "computer_use",
+                             "arguments": {"action": "left_click", "coordinate": [101, 200]}}]}
+    assert compare_actions(parsed, reference)["action_match"] is True
+    assert compare_actions(wrong, reference)["action_match"] is False
+    assert compare_actions(parsed, reference)["tool_names_match"] is True
+
+
+def test_generation_diagnostics_aggregates_rates(monkeypatch):
+    import g1.training.acceptance as acceptance
+    def fake_generate(model, processor, row, config):
+        return {"sample_id": row["sample_id"], "valid_native_action": True, "action_match": True,
+                "arguments_match": True, "hit_max_new_tokens": False, "ended_with_eos": True,
+                "reasoning_present": True}
+    monkeypatch.setattr(acceptance, "generate_and_parse", fake_generate)
+    report = generation_diagnostics(None, None, [{"steps": [{"sample_id": "s"}]}],
+                                    {"generation_max_new_tokens": 10})
+    assert report["samples"] == 1
+    assert report["valid_native_action_rate"] == 1.0
+    assert report["normal_eos_rate"] == 1.0
+    assert report["status"] == "PASS"
 
 
 @pytest.mark.parametrize('action,valid', [('left_click', True), ('definitely_invalid', False)])

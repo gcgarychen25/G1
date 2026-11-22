@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "environment_id": "lite.scalecua",
+  "environment_split": "train",
+  "purpose": "Baseline screening for a same-task LoRA overfit diagnostic",
+  "status": "PENDING_FIXTURE_PREFLIGHT",
+  "source_dataset": "cua-lite/Lite.ScaleCUA",
+  "source_revision": "40c2acc496df283f175929313686255b2baa6869",
+  "teacher_model": "gpt-5.5",
+  "model_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "model_id": "Qwen/Qwen3.5-4B",
+  "enable_thinking": true,
+  "task_count": 5,
+  "tasks": [
+    {
+      "task_id": "scalecua_osworld_train_libreoffice_calc_51b11269_2ca8_4b2a_9163_f21758420e78_task_verify_12",
+      "application": "Calc",
+      "description": "Sort the entire spreadsheet by Amount in descending order.",
+      "teacher_trace": {
+        "shard": "desktop/use/train/desktop.use.train.gpt5_5/shard-00195-of-00745.parquet",
+        "row": 2,
+        "trajectory_id": "desktop/use/train/desktop.use.train.gpt5_5/shard-00195-of-00745.parquet#row=2",
+        "source_trace_hash": "cc7450e92f44f5976b88fd1887d3d22388cec66ed17bd7da69d7f99681302f6d",
+        "episode_return": 1.0,
+        "turns": 8,
+        "reasoning_turns": 7
+      }
+    },
+    {
+      "task_id": "scalecua_osworld_train_chrome_e1e75309_3ddb_4d09_92ec_de869c928143_task_verify_21",
+      "application": "Chrome",
+      "description": "Export the active page to agent_blog.pdf on the Desktop.",
+      "teacher_trace": {
+        "shard": "desktop/use/train/desktop.use.train.gpt5_5/shard-00062-of-00745.parquet",
+        "row": 4,
+        "trajectory_id": "desktop/use/train/desktop.use.train.gpt5_5/shard-00062-of-00745.parquet#row=4",
+        "source_trace_hash": "db6b91893d2f237c8b753722ae23e17f78aa2b3e15f614015cc5b53e6fadab95",
+        "episode_return": 1.0,
+        "turns": 11,
+        "reasoning_turns": 10
+      }
+    },
+    {
+      "task_id": "scalecua_osworld_train_gimp_2a729ded_3296_423d_aec4_7dd55ed5fbb3_task_verify_3",
+      "application": "GIMP",
+      "description": "Increase the dog image saturation and export dog_saturated.png to the Desktop.",
+      "teacher_trace": {
+        "shard": "desktop/use/train/desktop.use.train.gpt5_5/shard-00091-of-00745.parquet",
+        "row": 2,
+        "trajectory_id": "desktop/use/train/desktop.use.train.gpt5_5/shard-00091-of-00745.parquet#row=2",
+        "source_trace_hash": "c0ec29694f0368ae05f52034ce88211aab8d09f24d22b426d20ab97e8868d1a8",
+        "episode_return": 1.0,
+        "turns": 12,
+        "reasoning_turns": 11
+      }
+    },
+    {
+      "task_id": "scalecua_osworld_train_vlc_aa4b5023_aef6_4ed9_bdc9_705f59ab9ad6_task_verify_28",
+      "application": "VLC",
+      "description": "Rotate the video 90 degrees clockwise and save Apple_Commercial_Rotated_90.mp4 to the Desktop.",
+      "teacher_trace": {
+        "shard": "desktop/use/train/desktop.use.train.gpt5_5/shard-00679-of-00745.parquet",
+        "row": 15,
+        "trajectory_id": "desktop/use/train/desktop.use.train.gpt5_5/shard-00679-of-00745.parquet#row=15",
+        "source_trace_hash": "7d8d0f019230431d141bb205b8e2f14c37eea88c669e76c5c2bc3850cd234341",
+        "episode_return": 1.0,
+        "turns": 6,
+        "reasoning_turns": 5
+      }
+    },
+    {
+      "task_id": "scalecua_osworld_train_vs_code_6ed0a554_cbee_4b44_84ea_fd6c042f4fe1_task_verify_17",
+      "application": "VS Code",
+      "description": "Add /home/user/frontend and /home/user/backend to the current workspace.",
+      "teacher_trace": {
+        "shard": "desktop/use/train/desktop.use.train.gpt5_5/shard-00707-of-00745.parquet",
+        "row": 11,
+        "trajectory_id": "desktop/use/train/desktop.use.train.gpt5_5/shard-00707-of-00745.parquet#row=11",
+        "source_trace_hash": "e90b3001a2d273164fd1fd8c084bcca5ab622aed921060d170add6e6edf0cae9",
+        "episode_return": 1.0,
+        "turns": 7,
+        "reasoning_turns": 6
+      }
+    }
+  ]
+}

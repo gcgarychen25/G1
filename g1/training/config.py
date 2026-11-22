@@ -25,8 +25,13 @@ def validate_config(config):
         raise ContractError("max_steps must be positive, or -1 for epoch-based real CUA SFT")
     if type(config.get("seed")) is not int or config["seed"] < 0:
         raise ContractError("seed must be a nonnegative integer")
-    if config.get("microbatch_size") != 1:
-        raise ContractError("Only microbatch_size=1 is supported for aligned visual batches")
+    microbatch = config.get("microbatch_size")
+    if type(microbatch) is not int or microbatch <= 0 or not real and microbatch != 1:
+        raise ContractError("Only real CUA SFT supports multiple trajectories per microbatch")
+    grouping = config.get("trajectory_grouping", "random")
+    if grouping not in ("random", "length") or grouping == "length" and (not real or microbatch < 2):
+        raise ContractError("Length grouping requires real CUA SFT with multiple trajectories per microbatch")
+    trajectories_per_update = microbatch * config["gradient_accumulation_steps"]
     for name in ("learning_rate", "lora_dropout"):
         value = config.get(name)
         if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
@@ -52,7 +57,7 @@ def validate_config(config):
                 raise ContractError(f"{name} must be a positive integer")
         if config.get("stage") not in {"smoke", "overfit", "pilot", "general", "manifest_pilot"}:
             raise ContractError("Unknown real CUA SFT stage")
-        if config["stage"] == "smoke" and (config["expected_trajectories"] not in (1, 2) or config["max_steps"] != config["expected_trajectories"] or config["gradient_accumulation_steps"] != 1):
+        if config["stage"] == "smoke" and (config["expected_trajectories"] not in (1, 2) or config["max_steps"] != config["expected_trajectories"] or trajectories_per_update != 1):
             raise ContractError("Smoke requires one or two trajectories, one optimizer update per trajectory")
         if config["stage"] == "smoke" and config.get("warmup_ratio") != 0:
             raise ContractError("Smoke requires zero warmup so the first update actually changes the adapter")
@@ -64,13 +69,13 @@ def validate_config(config):
             if (config["num_train_epochs"], config["max_steps"]) != (1, -1):
                 raise ContractError("Manifest pilot requires one full epoch")
             early_step = config.get("early_checkpoint_step")
-            updates = math.ceil(config["expected_trajectories"] / config["gradient_accumulation_steps"])
+            updates = math.ceil(config["expected_trajectories"] / trajectories_per_update)
             if type(early_step) is not int or not 1 <= early_step <= updates:
                 raise ContractError("Manifest pilot requires an early checkpoint within the epoch")
             stop_step = config.get("stop_after_step", updates)
             if type(stop_step) is not int or not 1 <= stop_step <= updates:
                 raise ContractError("Pilot stop must be an optimizer update within the epoch")
-        if config["stage"] == "general" and (config["expected_trajectories"], config["num_train_epochs"], config["gradient_accumulation_steps"], config["max_steps"]) != (5000, 2, 32, -1):
+        if config["stage"] == "general" and (config["expected_trajectories"], config["num_train_epochs"], trajectories_per_update, config["max_steps"]) != (5000, 2, 32, -1):
             raise ContractError("General SFT requires 5000 trajectories, two epochs, global batch32")
         if config.get("loss_objective") != "mean_trajectories(mean_assistant_tokens_within_trajectory)":
             raise ContractError("Explicit trajectory loss objective required")
@@ -94,8 +99,12 @@ def resume_identity(config, export_hash):
     keys = ("backend", "mode", "model_id", "model_revision", "seed", "max_steps",
             "max_length", "microbatch_size", "gradient_accumulation_steps", "learning_rate",
             "lora_rank", "lora_alpha", "lora_dropout", "lora_target_modules")
-    return {"schema_version": 1, "export_hash": export_hash,
-            "recipe_hash": hash_config({key: config.get(key) for key in (*keys, "stage", "num_train_epochs", "expected_trajectories", "loss_objective", "adam_beta1", "adam_beta2", "weight_decay", "warmup_ratio", "min_lr_ratio", "cua_revision")})}
+    recipe = {key: config.get(key) for key in (*keys, "stage", "num_train_epochs", "expected_trajectories",
+                                               "loss_objective", "adam_beta1", "adam_beta2", "weight_decay",
+                                               "warmup_ratio", "min_lr_ratio", "cua_revision")}
+    if config.get("trajectory_grouping") == "length":
+        recipe["trajectory_grouping"] = "length"
+    return {"schema_version": 1, "export_hash": export_hash, "recipe_hash": hash_config(recipe)}
 
 
 def accepted_inputs(config):

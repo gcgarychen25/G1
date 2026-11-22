@@ -86,6 +86,24 @@ def parse_generated_action(text, surface, config):
     return canonical
 
 
+def _tool_calls(message):
+    calls = message.get("tool_calls") if isinstance(message, dict) else None
+    if not isinstance(calls, list):
+        return []
+    return [{"name": call.get("name"), "arguments": call.get("arguments")} for call in calls]
+
+
+def compare_actions(parsed, reference):
+    """Compare generated and reference tool calls, not just schema validity."""
+    parsed_calls = _tool_calls(parsed)
+    reference_calls = _tool_calls(reference)
+    names_match = [call["name"] for call in parsed_calls] == [call["name"] for call in reference_calls]
+    arguments_match = [call["arguments"] for call in parsed_calls] == [call["arguments"] for call in reference_calls]
+    return {"action_match": bool(parsed_calls) and names_match and arguments_match,
+            "tool_names_match": names_match, "arguments_match": arguments_match,
+            "tool_call_count": len(parsed_calls), "reference_tool_call_count": len(reference_calls)}
+
+
 def generate_and_parse(model, processor, row, config):
     import torch
     from PIL import Image
@@ -101,16 +119,72 @@ def generate_and_parse(model, processor, row, config):
         model.eval()
         with torch.no_grad():
             output = model.generate(**batch, do_sample=False, max_new_tokens=config["generation_max_new_tokens"], use_cache=True)
-        text = processor.tokenizer.decode(output[0, batch["input_ids"].shape[-1]:], skip_special_tokens=False)
+        generated_ids = output[0, batch["input_ids"].shape[-1]:].tolist()
+        text = processor.tokenizer.decode(generated_ids, skip_special_tokens=False,
+                                          clean_up_tokenization_spaces=False)
+        eos_token_id = processor.tokenizer.eos_token_id
+        eos_positions = [index for index, token in enumerate(generated_ids) if token == eos_token_id]
+        ended_with_eos = bool(eos_positions)
+        if ended_with_eos:
+            trailing = processor.tokenizer.decode(generated_ids[eos_positions[-1] + 1:],
+                                                  skip_special_tokens=False,
+                                                  clean_up_tokenization_spaces=False)
+            ended_with_eos = not trailing.strip()
+        hit_max_new_tokens = len(generated_ids) >= config["generation_max_new_tokens"] and not ended_with_eos
+        reasoning_present = "</think" in text and bool(text.split("</think", 1)[0].strip())
         result = {"sample_id": row["sample_id"], "generated_text": text, "parsed_action": None,
-                  "valid_native_action": False, "temperature": 0, "executed_in_environment": False}
+                  "valid_native_action": False, "temperature": 0, "executed_in_environment": False,
+                  "generated_tokens": len(generated_ids), "eos_token_id": eos_token_id,
+                  "ended_with_eos": ended_with_eos, "hit_max_new_tokens": hit_max_new_tokens,
+                  "reasoning_present": reasoning_present}
         try:
             result["parsed_action"] = parse_generated_action(text, row["parser_surface"], config)
             result["valid_native_action"] = True
+            result["reasoning_present"] = reasoning_present or bool(result["parsed_action"].get("reasoning_content"))
         except Exception as exc:
             result["error_type"] = type(exc).__name__
             result["error_message"] = str(exc)
+        try:
+            reference = parse_generated_action(row["response"], row["parser_surface"], config)
+            result["reference_action"] = reference
+            result.update(compare_actions(result.get("parsed_action"), reference))
+        except Exception as exc:
+            result["reference_error_type"] = type(exc).__name__
+            result["reference_error_message"] = str(exc)
+            result.update({"action_match": False, "tool_names_match": False, "arguments_match": False,
+                           "tool_call_count": 0, "reference_tool_call_count": 0})
         return result
     finally:
         for image in images:
             image.close()
+
+
+def generation_diagnostics(model, processor, trajectories, config, max_samples=16):
+    """Generate from one prompt per trajectory and report parse/match/EOS rates."""
+    if type(max_samples) is not int or max_samples < 1:
+        raise ContractError("max_samples must be a positive integer")
+    selected = []
+    for trajectory in list(trajectories)[:max_samples]:
+        steps = trajectory.get("steps") if isinstance(trajectory, dict) else None
+        if not isinstance(steps, list) or not steps:
+            raise ContractError("Generation diagnostics require trajectory steps")
+        selected.append(steps[0])
+    if not selected:
+        raise ContractError("Generation diagnostics require at least one trajectory")
+    results = [generate_and_parse(model, processor, row, config) for row in selected]
+    total = len(results)
+    def rate(key):
+        return sum(bool(result.get(key)) for result in results) / total
+    malformed = sum(not result.get("valid_native_action") for result in results)
+    cap_hits = sum(bool(result.get("hit_max_new_tokens")) for result in results)
+    normal_eos = sum(bool(result.get("ended_with_eos")) and not result.get("hit_max_new_tokens") for result in results)
+    return {"schema_version": 1, "samples": total,
+            "valid_native_action_rate": rate("valid_native_action"),
+            "action_match_rate": rate("action_match"),
+            "arguments_match_rate": rate("arguments_match"),
+            "malformed_action_rate": malformed / total,
+            "generation_cap_hit_rate": cap_hits / total,
+            "normal_eos_rate": normal_eos / total,
+            "reasoning_present_rate": rate("reasoning_present"),
+            "status": "PASS" if malformed == 0 else "PARTIAL",
+            "results": results}
