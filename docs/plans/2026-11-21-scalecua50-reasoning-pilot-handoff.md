@@ -1,6 +1,6 @@
 # G1 50-trace reasoning LoRA pilot handoff
 
-**Status** — Inputs frozen and CPU-audited. The fresh/resume wrapper and staging checks in the [repository modularization plan](2026-11-21-repo-modularization.md) precede GPU submission. No 50-trace GPU job has been submitted. Confirm the warmup choice before launch.
+**Status** — Inputs frozen and CPU-audited. The [repository cleanup](2026-11-21-repo-modularization.md) added the staging and fresh/resume paths below. Confirm the warmup choice and allocation before launch. GPU submission is pending.
 
 **Goal** — Estimate the change in held-out Lite.OSWorld performance from the pinned base to the step-7 adapter after one pass over 50 reasoning-inclusive GPT-5.5 demonstrations. This comparison measures the effect of the full SFT recipe. Isolating reasoning supervision would require a matched action-only run on the same selection. The separate Chrome experiment measured same-task learnability.
 
@@ -30,7 +30,7 @@ The starting recipe is `artifacts/scalecua50-five-domain-reasoning/training-conf
 | `g1/training/trajectory.py` | Groups complete trajectories, sorts microbatches by turn count then longest turn, shuffles groups from the epoch seed, and computes the weighted loss. Preserve actual trajectory normalization for the short final group. |
 | `scripts/train_sft.py`, `g1/training/config.py`, `g1/training/runner.py` | Preflight and execution entry point, input and resume identities, checkpoint save/reload, budget reservation, and progress logging. Keep existing invocations working during the migration. |
 | `g1/training/acceptance.py` | Adapter/reload and native action diagnostics. If running offline generation, explicitly pass the tokenizer EOS `<|im_end|>` (ID `248046`). An action message can end at EOS and still request a tool execution. |
-| `scripts/nersc/Containerfile`, `scripts/nersc/prepare-pilot-config.py`, `scripts/nersc/train-pilot.slurm` | Existing Python 3.12 Podman-HPC environment, per-job config and NERSC reservation, and verified checkpoint continuation. The Slurm template is resume-only and requests 80 GB. Adapt the launch wrapper for a fresh first segment and the agreed GPU constraint. |
+| `scripts/nersc/manifest_pilot.py`, `scripts/nersc/train-manifest-pilot.slurm` | Stages and verifies the pilot bundle and runs fresh or resumed segments. Reuses the existing `Containerfile`, per-segment config preparer, and trainer. The historical resume-only `train-pilot.slurm` still supports the 211-trace run. |
 | `scripts/nersc/{submit-continuation,finish-epoch}.sh` | Historical orchestration references. Some paths and counts are specific to the old 211-trace run. Use the new manifest and seven-update targets in the pilot launcher. |
 
 ## 3. Smoke-test evidence
@@ -44,7 +44,7 @@ The starting recipe is `artifacts/scalecua50-five-domain-reasoning/training-conf
 
 The two-trajectory smoke verified the first update on one long pair. The pilot still needs a second backward pass with AdamW state resident and timing from its own length-grouped data.
 
-## 4. Verify the staged package
+## 4. Stage and verify the worker package
 
 1. **Recheck the data contract.** Run the existing audit on the frozen dataset. Expect `PASS` on 348 samples and zero truncation.
 
@@ -62,9 +62,32 @@ The two-trajectory smoke verified the first update on one long pair. The pilot s
    .venv/bin/python -m pytest -q tests/training/test_data.py tests/training/test_trajectory.py \
      tests/training/test_acceptance.py tests/training/test_pilot.py
    bash -n scripts/nersc/train-pilot.slurm
+   bash -n scripts/nersc/train-manifest-pilot.slurm
    ```
 
-   Verify exact coverage of 50 trajectories per epoch, the short final group, sequential/batched gradient equivalence, and deterministic sampler order after skipping completed batches. Use the staged worker directory to test relative paths and compare recipe and export hashes. Set `code_revision` from the source actually staged and record the shipped-file manifest with its hash. Check the exact Slurm invocation, container digest, account reservation, storage access, and destination hashes before submission.
+   Verify exact coverage of 50 trajectories per epoch, the short final group, sequential/batched gradient equivalence, and deterministic sampler order after skipping completed batches.
+
+3. **Stage from the repository root.** Choose a new destination. Supply `--warmup-ratio 0.0` only after choosing zero warmup. Omitting the flag snapshots the source recipe's warmup.
+
+   ```bash
+   pilot=artifacts/scalecua50-five-domain-reasoning
+   bundle=artifacts/scalecua50-perlmutter-pilot
+   .venv/bin/python scripts/nersc/manifest_pilot.py stage "$pilot/training-config.json" "$bundle" \
+     --eval-archive artifacts/osworld-baseline-modal/heldout10 \
+     --merge-reference artifacts/chrome-single-trace-overfit/live-eval/merge.py
+   ```
+
+   Retain the printed `bundle_sha256` independently of the transferred bundle. The bundle records the source commit, the digest of the actual shipped source, the frozen export and relative screenshots, `batch-plan.json`, and the ten-task evaluation snapshot with thinking enabled. Transfer the bundle to a new Perlmutter directory. The model and pinned CUA checkout stay in their existing scratch directories and are mounted read-only by Slurm.
+
+4. **Prepare a segment from the transferred bundle.** Set `bundle_sha` to the source digest, `authorization_ref` to the approved allocation record, and `stage_dir` to the absolute path of the transferred bundle. Use the Python 3.12 environment on Perlmutter or the compatible container. The prep command reserves the segment in its local ledger and prints the relative config path and its SHA-256.
+
+   ```bash
+   cd "$stage_dir"
+   python scripts/nersc/manifest_pilot.py prepare "$bundle_sha" step2 \
+     --target 2 --seconds 6600 --reservation-note "$authorization_ref"
+   ```
+
+   A local staging check can use links to the pinned model and CUA checkout at `Qwen3.5-4B` and `.upstream/cua-lite` inside a staging copy. Run `python scripts/nersc/manifest_pilot.py check "$bundle_sha" segments/step2/config.json "$config_sha" fresh` with the printed `config_sha256`. Then run the staged `scripts/train_sft.py --check-processor` on the same config. The wrapper repeats the bundle and config hashes, base-model hashes, native checkout revision, reservation, and processor checks in the allocated job before training.
 
 ## 5. Train and resume within six GPU-hours
 
@@ -73,8 +96,19 @@ The two-trajectory smoke verified the first update on one long pair. The pilot s
 3. Use **2 → 4 → 7** as the initial segment targets, with up to two hours per segment. Refit the remaining estimates using actual segment throughput and the expected work by update. At the measured smoke rate of 87.3 input tokens/sec, the exact frozen sampler order projects about **72, 88, and 97 minutes** of token work in the three segments, before startup and checkpoint overhead. The last segment has the least wall-time margin. Adjust the segment boundaries if needed while keeping seven total updates, the confirmed scheduler, and the cumulative six GPU-hour ceiling including failed attempts and restarts. If 40 GB runs out of memory, use a verified checkpoint or restart the same recipe on 80 GB only if the remaining allowance fits. A changed batch policy, warmup, or export requires a new lineage.
 4. Record the resolved configs, parent checkpoint hashes, actual GPU model and memory, five-second utilization, `training.jsonl`, `microbatches.jsonl`, Slurm logs, and allocation usage. Reconcile cumulative counts **16 → 32 → 50** at the planned boundaries and 348 turns across the completed epoch. Verify the applied learning rates continue across each restart. Export and rehash the complete step-7 checkpoint and its accepted adapter before evaluation.
 
+From the transferred bundle, set `account` to the confirmed allocation, `image_id` to the local Podman image ID from `podman-hpc image inspect --format '{{.Id}}'`, and `model_dir` and `cua_dir` to the existing host directories. Start the first segment with:
+
+```bash
+sbatch --parsable --account "$account" --time 02:00:00 \
+  --output "$stage_dir/segments/step2/slurm-%j.log" \
+  scripts/nersc/train-manifest-pilot.slurm "$stage_dir" "$bundle_sha" \
+  segments/step2/config.json "$config_sha" "$image_id" "$model_dir" "$cua_dir" fresh
+```
+
+Prepare each subsequent segment with a new ID, target, and adjusted time limit. Pass its own config path and SHA-256 to the same wrapper and use `resume "$checkpoint" "$checkpoint_sha"` in place of `fresh`. Use the bundle-relative parent checkpoint path (for example `segments/step2/results/step2/checkpoints/checkpoint-2`) and the digest from `segments/step2/results/step2/checkpoint-2.sha256`. Worker preflight, image identity, package versions, and GPU metrics are retained under each segment's `worker/` directory.
+
 ## 6. Compare the preselected step 7 with the base
 
 - **Primary benchmark** — Use the ten exact tasks in `artifacts/osworld-baseline-modal/heldout10/configs/osworld-heldout-10.json`. Exact training task IDs and recorded source parent IDs each have zero intersection with these benchmark IDs. Freeze the task manifest and the evaluation settings before seeing either model's results. Rerun the base with thinking enabled because the archived ten-task base used thinking off. Use the same task resets, seeds/repeats, serving stack and dtype, reasoning parser, decoding limits, history, and action caps for both arms. Record the base, adapter, and merged checkpoint identities.
-- **Execution and evidence** — Reuse the pinned Lite.OSWorld harness in `artifacts/osworld-baseline-modal/heldout10/{baseline.py,setup.sh,proxy.py}` and the reasoning-serving and merge reference in `artifacts/chrome-single-trace-overfit/live-eval/{launch.py,merge.py}`. Verify the task catalog and a matched reset/inference fixture before launching the full comparison. Record per-task paired verifier scores, task-macro reward, valid/attempted counts, and traces. Log infrastructure failures separately from agent failures. Keep Tetris in the frozen aggregate, check its verifier on an untouched reset, and report the sensitivity with that task removed. Verify worker teardown, reconcile evaluation costs separately from NERSC, and link the evidence in `docs/G1_RUN_LOG.md`.
+- **Execution and evidence** — Use the staged `evaluation/` snapshot of the pinned Lite.OSWorld harness and the thinking-enabled protocol. The Chrome run's merge reference needs the actual step-7 adapter and its merged-file hashes for the adapter arm. Verify the task catalog and a matched reset/inference fixture before launching the full comparison. Record per-task paired verifier scores, task-macro reward, valid/attempted counts, and traces. Log infrastructure failures separately from agent failures. Keep Tetris in the frozen aggregate, check its verifier on an untouched reset, and report the sensitivity with that task removed. Verify worker teardown, reconcile evaluation costs separately from NERSC, and link the evidence in `docs/G1_RUN_LOG.md`.
 - **Secondary diagnostic** — `configs/eval/lite-scalecua-overfit-five.json` has zero exact task-ID overlap, but Calc, Chrome, GIMP, and VLC each share a recorded parent family with the pilot. Report it separately as near-transfer evidence if run. The ten-task result is a pilot estimate, and `manifest_pilot` does not satisfy the current General SFT LR gate in `g1/training/pilot.py`.

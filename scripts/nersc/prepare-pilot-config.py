@@ -15,6 +15,7 @@ def main():
     parser.add_argument("run_dir", type=Path)
     parser.add_argument("--target", required=True, type=int)
     parser.add_argument("--seconds", required=True, type=int)
+    parser.add_argument("--reservation-note", default="User-authorized Perlmutter Slurm continuation")
     args = parser.parse_args()
 
     config = load_config(args.original)
@@ -32,7 +33,7 @@ def main():
         raise SystemExit(f"Run already prepared: {args.run_dir}")
     write_json(policy_path, {"cap_usd": 0, "protected_evaluation_usd": 0})
     BudgetLedger(ledger_path, 0, 0).reserve(
-        config["job_id"], "W4", "nersc", "User-authorized Perlmutter Slurm continuation", 0)
+        config["job_id"], "W4", "nersc", args.reservation_note, 0)
     write_json(recipe, config)
 
 

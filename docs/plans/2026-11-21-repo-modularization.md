@@ -1,6 +1,6 @@
 # G1 repository modularization plan
 
-**Status** — Revised proposal, 2026-11-21. Repository changes and GPU submission are pending.
+**Status** — Pre-pilot cleanup implemented and locally verified, 2026-11-21. Perlmutter execution and paid evaluation are pending.
 
 **Goal** — Make the active SFT workflow easy to find, package, and reproduce before running the [50-trace reasoning pilot](2026-11-21-scalecua50-reasoning-pilot-handoff.md). Use that workflow to identify which interfaces are worth sharing with future methods.
 
@@ -18,36 +18,36 @@ Use the current packages as the starting architecture. `g1/contracts/` already o
 
 ### 1. Freeze the working baseline
 
-- [ ] Capture the working source, including the unpublished reasoning, batching, and audit changes in `g1/training/`, `scripts/`, `tests/training/`, and `configs/`. Record the Git revision and the identity of the exact reviewed source snapshot shipped to NERSC. A tag of the current HEAD would omit the working-tree changes.
-- [ ] Run `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 .venv/bin/python -m pytest -q`. Record the result and skips. Use the native tests in the README when the pinned CUA checkout and Qwen processor are available.
-- [ ] Run the full frozen export audit from the [pilot handoff](2026-11-21-scalecua50-reasoning-pilot-handoff.md). Record the export, selected-manifest, and sidecar hashes and the exact seed-42 batch order. Keep the export and its referenced images together.
-- [ ] Save a training preflight report for the original recipe. On a CPU host, expect accepted data, dependency, and processor checks to pass, with the CUDA check blocked. Keep an evaluation fixture result from the existing test suite for comparison.
+- [x] Commit the working SFT source, configs, and tests as `e84e381824f66832a30b494019f2e2ddbe7c6278`.
+- [x] Run the baseline suite with native tests enabled. It passed 229 tests with one source-shard test skipped. The supplied shard was included in the post-cleanup rerun.
+- [x] Recheck the frozen export, including its selection and sidecar hashes. The staged `batch-plan.json` records the full seed-42 order.
+- [x] Confirm baseline training preflight accepts the data, dependencies, and processor on a CPU host. The CUDA check remains blocked there.
 
 **Done when** the exact lines of code, inputs, and tests used as the baseline can be recovered. Record the proposed warmup change separately from the checkout and workspace cleanup.
 
-**Planning checks on the current working tree** — 226 tests passed with four opt-in tests skipped. The native test run passed five with one skipped for lack of a supplied source shard. The export audit passed all 348 samples with matching processor files and zero over-length rows. A temporary copy of the export preserved the recipe and export hashes and the order of all 50 trajectories. Repeat these checks against the reviewed source snapshot and the final worker package.
+**Post-cleanup checks** — 236 tests passed, including native source-shard coverage and the Slurm and worker dispatch tests. A relocated bundle passed the input, model-weight, and source checks and the 348-sample audit. Its evaluation snapshot reproduced the archived fixture's per-task scores and aggregate.
 
 ### 2. Make the active workflow discoverable
 
-- [ ] Make the README start with the [SFT protocol](../G1_SFT_PROTOCOL.md), the [pilot handoff](2026-11-21-scalecua50-reasoning-pilot-handoff.md), and the [run log](../G1_RUN_LOG.md). Include the CPU preflight, and link to the full provider-specific run instructions from there. Group the existing G0 commands under a compatibility heading.
-- [ ] Document the current owners and paths. Data export and audit use `scripts/prepare_scalecua.py`, `scripts/audit_sft_chain.py`, and `g1/data/`. Training uses `scripts/train_sft.py` and `g1/training/`. NERSC submission lives under `scripts/nersc/`. The ten-task Lite.OSWorld harness is the pinned Modal runner referenced by the handoff. Canonical OSWorld and G0 stay discoverable through their own runtime docs.
-- [ ] Use a unique directory under the existing ignored `artifacts/` for each new run. Store its resolved config, package/input hashes, logs, and checkpoint manifests alongside the outputs. Link the retained evidence from `docs/G1_RUN_LOG.md`. Keep existing `results/` and `artifacts/` paths, including the historical reproducibility links. `Qwen3.5-4B/` and `.upstream/` are already Git-ignored and used by existing commands.
+- [x] Lead the README with the [SFT protocol](../G1_SFT_PROTOCOL.md), the [pilot handoff](2026-11-21-scalecua50-reasoning-pilot-handoff.md), and the [run log](../G1_RUN_LOG.md). Show the CPU preflight and group G0 commands under compatibility.
+- [x] Document the entry points for data, training, the Slurm wrapper, and the ten-task Lite.OSWorld comparison.
+- [x] Use a unique ignored `artifacts/` directory for the local staging bundle. The worker records each run's configs, hashes, logs, and checkpoint proof in its own segment directory.
 
 **Done when** a reader can find preparation, training, and evaluation from the README, and historical commands still resolve with the original paths.
 
 ### 3. Package and preflight the pilot through the existing runner
 
-- [ ] Reuse `scripts/nersc/Containerfile`, `scripts/nersc/prepare-pilot-config.py`, and the checks in `scripts/nersc/train-pilot.slurm`. Add a pilot wrapper with explicit fresh and resume modes and an explicit config, account, walltime, and image. Retain the existing resume-only invocation for the historical run. Accept a caller-supplied target and checkpoint path. Keep the old 211-trace job names, step counts, and output paths out of the new entry point.
-- [ ] Build an explicit package manifest for the code actually run, resolved JSON config, immutable export and image paths, and pinned model/processor and native CUA inputs. Include the baseline checkpoint hash manifest explicitly, since the current Slurm wrapper reads it from a Git-ignored archive. Record the container image identity and package versions. Keep credentials, unrelated artifacts, caches, and previous logs out of the bundle. Verify the staged bytes on the destination before training.
-- [ ] Validate from a relocated staging root using the worker's intended working directory. Run the existing `train_sft.py --check-processor` and accepted-input checks against the staged config. Keep the original and staged `resume_identity` equal when only paths, IDs, execution limits, and segment targets change. Record the fully resolved config hash independently. Fail before executing on missing or mismatched inputs, a stale checkpoint, an existing output directory, or missing reservation.
-- [ ] Exercise both shell paths with stubbed provider subprocesses. Run `bash -n` for the old and new wrappers. Verify the fresh path omits `--resume-from`, the resume path verifies full checkpoint state and checksum, and both modes invoke the same staged trainer. An intentional warmup or batch-policy change gets a new recipe hash and a fresh adapter.
+- [x] Add `scripts/nersc/manifest_pilot.py` and `scripts/nersc/train-manifest-pilot.slurm` for explicit fresh and resume modes. Reuse the image recipe, per-segment config preparer, and existing trainer.
+- [x] Build a hash manifest for the source, config, export and screenshots, batch order, and evaluation snapshot. The worker verifies the model-file hashes and native CUA pin, and logs the container image ID and package versions.
+- [x] Validate from a relocated staging root using the worker's intended working directory. The original and staged `resume_identity` match for relocation. The resolved config has its own hash.
+- [x] Exercise both shell and trainer paths with stubs and run `bash -n` for the old and new wrappers. Verify that a resume requires the complete checkpoint and its digest.
 
 **Done when** the exact worker bundle is locally verifiable, the existing entry points still work, and the new wrapper needs only a confirmed experiment configuration and an authorized allocation to submit.
 
 ### 4. Verify parity and hand off
 
-- [ ] Repeat the baseline test suite and export audit. Compare data, processor, renderer, and recipe identities and the seed-42 trajectory order. Confirm 50 distinct trajectories and update sizes `8, 8, 8, 8, 8, 8, 2`. Reuse the existing sequential/batched gradient and sampler tests. The existing sampler test checks skipping batches, so verify actual checkpoint restoration in the segment run. A small CPU Trainer canary is appropriate if changes touch the actual training or restore path.
-- [ ] Check the old and staged paths against the same evaluation fixture. Compare task IDs, per-attempt status and scores, and aggregate results. Expect a config snapshot hash to change on relocation. Require byte-identical frozen inputs, exact CPU comparisons where deterministic, and numeric tolerances for cross-device runs. Use checkpoint hashes for identity and integrity.
+- [x] Repeat the baseline test suite and export audit. Confirm 50 distinct trajectories and update sizes `8, 8, 8, 8, 8, 8, 2`.
+- [x] Compare the old and staged evaluation runner against the same archived ten-task fixture. Per-task results and aggregate match.
 - [ ] Before training submission, confirm that the matching ten-task evaluation can be staged. Freeze its task and protocol configs, verify that the runner and merge inputs are available, and record the evaluation budget separately.
 - [ ] Apply the [pilot handoff](2026-11-21-scalecua50-reasoning-pilot-handoff.md) for launch, resume, evaluation, and closeout. Treat actual GPU memory, timing, and continuation as pilot results. A local wrapper check cannot establish them.
 

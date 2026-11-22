@@ -1,8 +1,22 @@
-> **Active plan (2026-11-01):** [Revised specification](docs/specs/G1_Codex_Project_Spec_2026-11-01.md) · [Repository gap analysis](docs/G1_GAP_ANALYSIS.md) · [Current run log](docs/G1_RUN_LOG.md). The G0 documentation below is historical; exact Lite.ScaleCUA GPT-5.5 LoRA SFT is now the priority.
-
 # G1 — computer-use model experiments
 
-G0's portable implementation is available. **G0 is not accepted:** no real GPU/official-VM loop, CUDA optimization, or measured evaluation cost case has run. Baseline and final benchmark scores remain unmeasured. See [the specification](G1_SPEC.md), [progress](docs/status.md), and [verification report](reports/implementation.md).
+The active workflow trains Qwen3.5-4B on verified Lite.ScaleCUA GPT-5.5 traces and compares the adapter with the base on Lite.OSWorld. See the [SFT protocol](docs/G1_SFT_PROTOCOL.md), [50-trace pilot handoff](docs/plans/2026-11-21-scalecua50-reasoning-pilot-handoff.md), and [run log](docs/G1_RUN_LOG.md).
+
+| Step | Entry point |
+|---|---|
+| Prepare and verify data | `scripts/prepare_scalecua.py` and `scripts/audit_sft_chain.py` |
+| Preflight and train | `scripts/train_sft.py` and `g1/training/` |
+| Stage and run on Perlmutter | [NERSC manifest pilot workflow](docs/plans/2026-11-21-scalecua50-reasoning-pilot-handoff.md#4-stage-and-verify-the-worker-package) |
+| Compare on Lite.OSWorld | [Pinned ten-task evaluation](docs/plans/2026-11-21-scalecua50-reasoning-pilot-handoff.md#6-compare-the-preselected-step-7-with-the-base) |
+
+Check the frozen pilot inputs and local processor with the existing preflight:
+
+```bash
+.venv/bin/python scripts/train_sft.py --check-processor \
+  --config artifacts/scalecua50-five-domain-reasoning/training-config.json
+```
+
+On a CPU host, the accepted export, dependency, and processor checks should pass. The overall preflight exits 2 when CUDA is unavailable. Keep new pilot logs, input hashes, and checkpoints in a unique directory under `artifacts/`, and link retained evidence from the run log.
 
 ## Local verification
 
@@ -25,7 +39,9 @@ G1_RUN_NATIVE_TESTS=1 uv run --no-sync python -m pytest -q
 
 The existing `Qwen3.5-4B/` directory contains local weights/processor files and is excluded from Git. Native tests execute the real processor and adapter with synthetic images and fixture server/VM responses. They do not establish model or benchmark performance.
 
-## G0 commands
+## G0 compatibility
+
+G0's portable implementation is available. Its release gate remains open. See [the original specification](G1_SPEC.md), [progress](docs/status.md), and [verification report](reports/implementation.md).
 
 ```bash
 python scripts/budget.py summary
