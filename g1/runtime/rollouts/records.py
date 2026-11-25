@@ -11,12 +11,19 @@ _THINK_RE = re.compile(r"<think>(.*?)</think>", re.DOTALL)
 
 
 def extract_think_chars(response_text: str) -> int:
-    """Count characters inside <think>...</think> blocks (or open <think> prefix)."""
+    """Count reasoning characters for Qwen3.5 thinking responses.
+
+    Supports both full `<think>...</think>` blocks and chat-template prompts where
+    `<think>\\n` ends the prompt so `response_text` begins with reasoning and ends
+    with `</think>`.
+    """
     matches = _THINK_RE.findall(response_text)
     if matches:
         return sum(len(m) for m in matches)
     if "<think>" in response_text:
         return len(response_text.split("<think>", 1)[1])
+    if "</think>" in response_text:
+        return len(response_text.split("</think>", 1)[0])
     return 0
 
 

@@ -220,3 +220,11 @@ def test_turn_input_alignment_and_learner_update_and_record_roundtrip(tmp_path):
     v1_dir = learner.publish_adapter(1)
     assert (v1_dir / "adapter_model.bin").is_file()
     assert (v1_dir / "g1_adapter_meta.json").is_file()
+
+
+def test_extract_think_chars_qwen35_prompt_prefix_format():
+    assert extract_think_chars("<think>hello world</think>action") == 11
+    assert extract_think_chars("reasoning from prompt prefix</think>\n<tool_call>") == len("reasoning from prompt prefix")
+    assert extract_think_chars("<think>unterminated") == len("unterminated")
+    assert extract_think_chars("no think tags") == 0
+

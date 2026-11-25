@@ -90,7 +90,9 @@ if [[ "$SUBMODE" == "qual" ]]; then
             --output-dir "$OUT_DIR/qual-4b" \
             --pool-url "$POOL_URL" \
             --pool-ca-cert "$CA_CERT" \
-            --sglang-url "http://127.0.0.1:${PORT}"
+            --sglang-url "http://127.0.0.1:${PORT}" \
+            --route-name base_4b \
+            --agent-model-id Qwen/Qwen3.5-4B
     stop_sglang
 
     echo "=== [Gate C.1b] Teacher Qualification: Qwen3.5-9B Teacher on 13 Dev Tasks x 2 Seeds ==="
@@ -107,7 +109,9 @@ if [[ "$SUBMODE" == "qual" ]]; then
             --output-dir "$OUT_DIR/qual-9b" \
             --pool-url "$POOL_URL" \
             --pool-ca-cert "$CA_CERT" \
-            --sglang-url "http://127.0.0.1:${PORT}"
+            --sglang-url "http://127.0.0.1:${PORT}" \
+            --route-name teacher_9b \
+            --agent-model-id Qwen/Qwen3.5-9B
     stop_sglang
     echo "GATE_C_QUAL_COMPLETE"
 
