@@ -221,3 +221,60 @@ def test_wave_sync_update_weights_from_disk_mode(tmp_path, monkeypatch):
     assert len(admin.disk_updates) == 1
     assert admin.disk_updates[0][1] is True and admin.disk_updates[0][2] == "v1"
 
+
+def test_wave_sync_invalid_action_rate_is_per_turn(tmp_path):
+    import json
+    splits_path = tmp_path / "splits.json"
+    splits_path.write_text(json.dumps({
+        "splits_by_application": {"chrome": {"train": [f"t{i}" for i in range(8)], "dev": [], "heldout": []}}
+    }))
+
+    class _OneBadEpRunner:
+        def __init__(self):
+            self.calls = 0
+
+        async def run_episode(self, *, run_id, application, task_id, split, seed, policy_version, lora_path, output_dir, **_kw):
+            self.calls += 1
+            ep_dir = Path(output_dir)
+            ep_dir.mkdir(parents=True, exist_ok=True)
+            turns = [
+                TurnRecord(
+                    turn_index=i + 1, prompt_text="p", image_paths=[], response_text="<think>abcde</think>done",
+                    output_ids=[4, 5, 6], behavior_logprobs=[-2.7, -2.7, -2.7], finish_reason="stop", think_chars=5,
+                )
+                for i in range(4)
+            ]
+            status = "model_failure" if self.calls == 1 else "completed"
+            ep = EpisodeRecord(
+                episode_id=f"ep-{self.calls}", run_id=run_id, task_id=task_id, application=application,
+                split=split, seed=seed, policy_version=policy_version, lora_path=lora_path,
+                status=status, reward=1.0, success=True, instruction="Solve", turns=turns, episode_dir=str(ep_dir),
+            )
+            save_episode_record(ep, ep_dir / "episode.json")
+            return ep
+
+    cfg = {
+        "run_id": "test-invalid-turn-rate",
+        "splits_path": str(splits_path),
+        "domains": ["chrome"],
+        "epochs": 1,
+        "batch_size": 8,
+        "max_concurrency": 4,
+        "max_updates": 1,
+        "drift_halt_threshold": 5.0,
+        "weight_sync_mode": "lora_adapter",
+        "eval_every_epoch": False,
+        "seed": 42,
+        "server": {"base_url": "http://127.0.0.1:30000"},
+    }
+    learner = OPDLoRALearner(
+        model_path="x", processor=_TinyProc(), target_modules=["l1", "l2"],
+        output_dir=tmp_path / "run_inv", device="cpu", lr=1e-2, total_updates=1, model=_TinyModel(),
+    )
+    res = asyncio.run(run_wave_sync(cfg, tmp_path / "run_inv", rollout_runner=_OneBadEpRunner(), teacher=_FakeTeacher(), learner=learner, sglang_admin=_FakeSGLangAdmin()))
+    # 1 model_failure out of 8 episodes (32 turns) => 1/32 = 0.0312 <= 0.10 => must NOT false-positive halt!
+    assert res["passed"] is True
+    assert res["updates"][0]["invalid_action_rate"] == round(1 / 32, 4)
+    assert res["updates"][0]["model_failure_episode_rate"] == 0.125
+
+

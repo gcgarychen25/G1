@@ -471,7 +471,9 @@ async def run_wave_sync(
             if base_think_chars is None:
                 base_think_chars = wave_think
             think_ratio = (wave_think / base_think_chars) if (base_think_chars and base_think_chars > 0) else 1.0
-            invalid_rate = invalid_actions / max(len(batch_eps), 1)
+            total_turns_in_wave = sum(len(e.turns) for e in batch_eps)
+            invalid_turn_rate = invalid_actions / max(total_turns_in_wave, 1)
+            invalid_episode_rate = invalid_actions / max(len(batch_eps), 1)
             probe_kl = await asyncio.to_thread(learner.compute_probe_kl_to_base, probe_turns) if probe_turns else 0.0
 
             # Atomic publish + resumable checkpoint save + live SGLang sync.
@@ -494,7 +496,8 @@ async def run_wave_sync(
                 "wave": wave_idx,
                 "cursor": cursor,
                 "infra_failures": infra_failures,
-                "invalid_action_rate": round(invalid_rate, 4),
+                "invalid_action_rate": round(invalid_turn_rate, 4),
+                "model_failure_episode_rate": round(invalid_episode_rate, 4),
                 "mean_think_chars": round(wave_think, 1),
                 "think_ratio_vs_wave1": round(think_ratio, 3),
                 "probe_kl_to_base": probe_kl,
@@ -522,8 +525,8 @@ async def run_wave_sync(
                 if think_ratio < 0.60:
                     halted_reason = f"CoT collapse detected: think_ratio={think_ratio:.3f} < 0.60"
                     break
-                if invalid_rate > 0.10 and len(batch_eps) >= 8:
-                    halted_reason = f"Invalid-action spike detected: rate={invalid_rate:.3f} > 0.10"
+                if invalid_turn_rate > 0.10 and total_turns_in_wave >= 8:
+                    halted_reason = f"Invalid-action spike detected: turn_rate={invalid_turn_rate:.3f} > 0.10"
                     break
 
             # Per-epoch dev evaluation if enabled and epoch boundary reached.

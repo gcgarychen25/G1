@@ -117,7 +117,7 @@ Type=simple
 WorkingDirectory=$HARBOR_ROOT/pool
 EnvironmentFile=/etc/g1-harbor/pool.env
 Environment=PYTHONPATH=$HARBOR_ROOT/pool/g1/runtime/rollouts
-ExecStart=$HARBOR_ROOT/pool-venv/bin/uvicorn harbor_pool:app --host 0.0.0.0 --port 443 --ssl-certfile /etc/g1-harbor/tls.crt --ssl-keyfile /etc/g1-harbor/tls.key
+ExecStart=$HARBOR_ROOT/pool-venv/bin/uvicorn harbor_pool:app --host 0.0.0.0 --port 443 --timeout-keep-alive 75 --ssl-certfile /etc/g1-harbor/tls.crt --ssl-keyfile /etc/g1-harbor/tls.key
 Restart=on-failure
 RestartSec=5
 

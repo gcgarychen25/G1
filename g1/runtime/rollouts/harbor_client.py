@@ -92,6 +92,7 @@ class HarborPoolClient:
         self._headers = {
             "Authorization": f"Bearer {self.auth_token}",
             "Content-Type": "application/json",
+            "Connection": "close",
         }
 
     def _request_sync(
