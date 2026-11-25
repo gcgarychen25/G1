@@ -16,7 +16,7 @@ def test_opd_splits_exact_counts_disjoint_and_leakage_free():
         ],
     )
     assert manifest["summary"] == {
-        "chrome": {"train": 32, "dev": 4, "heldout": 10, "reserve": 0},
+        "chrome": {"train": 31, "dev": 4, "heldout": 10, "reserve": 0},
         "libreoffice": {"train": 75, "dev": 9, "heldout": 18, "reserve": 15},
     }
     by_app = manifest["splits_by_application"]

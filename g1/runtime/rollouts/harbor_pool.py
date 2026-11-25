@@ -53,7 +53,8 @@ task_dir = Path(sys.argv[1])
 t0 = time.monotonic()
 
 async def main():
-    session = await OSWorldSession.from_local_vm(task_dir=task_dir)
+    Path("/logs/agent").mkdir(parents=True, exist_ok=True)
+    session = await OSWorldSession.from_local_vm(task_dir=task_dir, logs_dir=Path("/logs/agent"))
     try:
         await session.wait_ready(attempts=30, interval=2.0)
         await session.run_initial_setup()

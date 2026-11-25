@@ -18,7 +18,8 @@ POOL_URL="${3:?Missing POOL_URL}"
 shift 3
 
 REPO_DIR="${G1_REPO_DIR:-/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/G1}"
-IMAGE="${G1_OPD_IMAGE:-localhost/g1-opd:perlmutter}"
+IMAGE="${G1_OPD_IMAGE:-docker.io/lmsysorg/sglang:v0.5.9-cu129-amd64}"
+TRAIN_PY="${G1_TRAIN_PYTHON:-/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/train-venv/bin/python}"
 MODEL_4B="${G1_MODEL_4B:-/pscratch/sd/u/YOUR_NERSC_USER/g1-scalecua211/Qwen3.5-4B}"
 LORA_TARGETS="${G1_LORA_TARGETS:-q_proj k_proj v_proj o_proj gate_proj up_proj down_proj out_proj}"
 PORT="${G1_SGLANG_PORT:-30000}"
@@ -78,7 +79,7 @@ podman-hpc run --rm --gpu --net=host --ipc=host --shm-size=16g \
     -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
     -w "$REPO_DIR" \
     "$IMAGE" \
-    /opt/g1-train-venv/bin/python scripts/train_opd.py \
+    "$TRAIN_PY" scripts/train_opd.py \
         --mode wave-sync \
         --config "$CONFIG" \
         --output-dir "$OUTPUT_DIR" \

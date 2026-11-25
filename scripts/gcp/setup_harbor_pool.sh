@@ -2,8 +2,7 @@
 # Bootstrap the 8-worker pre-warmed Harbor OSWorld pool on GCP g1-opd-harbor-pool.
 set -euo pipefail
 
-STATIC_IP="${1:?Usage: setup_harbor_pool.sh STATIC_IP AUTH_TOKEN}"
-AUTH_TOKEN="${2:?Usage: setup_harbor_pool.sh STATIC_IP AUTH_TOKEN}"
+STATIC_IP="${1:?Usage: setup_harbor_pool.sh STATIC_IP}"
 HARBOR_ROOT=/opt/g1-harbor
 HARBOR_REV=39c2219a41b3caa7a689cef1882263b5a93ae93f
 IMAGE_TAG="g1-harbor-osworld:39c2219a"
@@ -37,8 +36,10 @@ fi
 
 echo "[3/7] Build shared Harbor OSWorld worker image once"
 if ! sudo docker image inspect "$IMAGE_TAG" >/dev/null 2>&1; then
-    sudo docker build -t "$IMAGE_TAG" \
-        "$HARBOR_ROOT/harbor/adapters/osworld/src/osworld/task-template/environment"
+    ENV_DIR="$HARBOR_ROOT/harbor/adapters/osworld/src/osworld/task-template/environment"
+    # Support legacy docker build (no buildx) by rewriting COPY --chmod=755 into COPY + RUN chmod.
+    sed 's|^COPY --chmod=755 \(.*\) \(.*\)$|COPY \1 \2\nRUN chmod 755 \2|' "$ENV_DIR/Dockerfile" > /tmp/g1-osworld.Dockerfile
+    sudo docker build -t "$IMAGE_TAG" -f /tmp/g1-osworld.Dockerfile "$ENV_DIR"
 fi
 sudo docker volume create harbor-osworld-cache >/dev/null
 
@@ -86,6 +87,10 @@ if [[ ! -f /etc/g1-harbor/tls.crt || ! -f /etc/g1-harbor/tls.key ]]; then
 fi
 
 echo "[7/7] Install and start g1-harbor-pool systemd service on TCP 443"
+if [[ ! -s /etc/g1-harbor/pool.token ]]; then
+    sudo sh -c 'umask 077 && openssl rand -hex 32 > /etc/g1-harbor/pool.token'
+fi
+AUTH_TOKEN="$(sudo cat /etc/g1-harbor/pool.token)"
 sudo tee /etc/g1-harbor/pool.env >/dev/null <<EOF
 G1_HARBOR_ROOT=$HARBOR_ROOT
 G1_HARBOR_TASKS_DIR=$HARBOR_ROOT/tasks
@@ -111,8 +116,8 @@ Requires=docker.service
 Type=simple
 WorkingDirectory=$HARBOR_ROOT/pool
 EnvironmentFile=/etc/g1-harbor/pool.env
-Environment=PYTHONPATH=$HARBOR_ROOT/pool
-ExecStart=$HARBOR_ROOT/pool-venv/bin/uvicorn g1.runtime.rollouts.harbor_pool:app --host 0.0.0.0 --port 443 --ssl-certfile /etc/g1-harbor/tls.crt --ssl-keyfile /etc/g1-harbor/tls.key
+Environment=PYTHONPATH=$HARBOR_ROOT/pool/g1/runtime/rollouts
+ExecStart=$HARBOR_ROOT/pool-venv/bin/uvicorn harbor_pool:app --host 0.0.0.0 --port 443 --ssl-certfile /etc/g1-harbor/tls.crt --ssl-keyfile /etc/g1-harbor/tls.key
 Restart=on-failure
 RestartSec=5
 

@@ -16,9 +16,15 @@ PINNED_DEV_TASKS = {
     "chrome": ["bb5e4c0d-f964-439c-97b6-bdb9747de3f4"],
 }
 
+# Tasks present in older OSWorld catalog snapshots but retired from Harbor's pinned
+# xlang-ai/OSWorld/main/evaluation_examples/test_all.json index.
+RETIRED_UPSTREAM_TASKS = {
+    "chrome": {"da46d875-6b82-4681-9284-653b0c7ae241"},
+}
+
 # Preserve previously held-out Chrome / LibreOffice tasks inside heldout (zero leakage).
 TARGET_COUNTS = {
-    "chrome": {"train": 32, "dev": 4, "heldout": 10, "reserve": 0},
+    "chrome": {"train": 31, "dev": 4, "heldout": 10, "reserve": 0},
     "libreoffice_writer": {"train": 14, "dev": 3, "heldout": 6, "reserve": 0},
     "libreoffice_calc": {"train": 31, "dev": 3, "heldout": 6, "reserve": 7},
     "libreoffice_impress": {"train": 30, "dev": 3, "heldout": 6, "reserve": 8},
@@ -49,7 +55,8 @@ def build_opd_splits(
 
     splits_by_app: dict[str, dict[str, list[str]]] = {}
     for app, counts in TARGET_COUNTS.items():
-        all_ids = sorted(set(catalog.get(app, [])))
+        retired = RETIRED_UPSTREAM_TASKS.get(app, set())
+        all_ids = sorted(tid for tid in set(catalog.get(app, [])) if tid not in retired)
         expected_total = sum(counts.values())
         if len(all_ids) != expected_total:
             raise ContractError(f"{app}: expected {expected_total} tasks in catalog, got {len(all_ids)}")
