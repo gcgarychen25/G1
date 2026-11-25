@@ -55,6 +55,8 @@ Use the current packages as the starting architecture. `g1/contracts/` already o
 
 ## After the pilot
 
+The [target layout](../repository-layout.md#target-post-training-layout) is visible in the repo through directory READMEs. They assign ownership for new dataset sources, rollout collection, and each training method. Move the active SFT modules when import and bundle parity can be checked together.
+
 1. **Consolidate the entry points.** If the pilot reveals duplicated setup, add a thin `python -m g1` dispatcher over the verified data, train, and eval commands. Let the subcommand choose the stage and validate the existing stage config. Keep historical commands as wrappers. Keep cluster submission in provider-specific launchers until a second workflow needs the same operations.
 2. **Extract concrete boundaries.** Split out model loading/serving once a second supported model requires it. Separate harness action semantics from evaluator orchestration where the two OSWorld paths already differ. Share evaluation protocols and aggregators by benchmark contract so the same evaluator can compare base, SFT, and RL checkpoints. Keep trainer logic independent of cloud SDKs.
 3. **Make later methods drive their interfaces.** For async GRPO, first specify rollout identity, policy version and staleness, verifier outcomes, and resume semantics. For MOPD, first specify the objective and the required training records. Start each with a vertical slice, then extract shared code with two real callers. Avoid replicating the stage tree for every method.

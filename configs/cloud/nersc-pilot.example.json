@@ -1,0 +1,12 @@
+{
+  "bundle": "artifacts/scalecua50-perlmutter-pilot-post-cleanup",
+  "warmup_ratio": null,
+  "ssh_host": "perlmutter",
+  "stage_dir": null,
+  "account": null,
+  "authorization_ref": null,
+  "model_dir": null,
+  "cua_dir": null,
+  "image_ref": null,
+  "remote_python": "python3"
+}

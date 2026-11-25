@@ -6,7 +6,7 @@ import io
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from g1.contracts import canonical_json, hash_config, hash_file, load_config, write_json
+from g1.contracts import canonical_json, hash_file, load_config, write_json
 from g1.data.native import NativeRenderer
 
 

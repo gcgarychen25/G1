@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 108" role="img" aria-labelledby="title desc">
+  <title id="title">Post-training stages</title>
+  <desc id="desc">A base checkpoint feeds supervised fine-tuning. Reinforcement learning and MOPD are future stages.</desc>
+  <style>
+    svg { --ink:#172c29; --muted:#46615b; --neutral:#f5f7f7; --border:#bfcfcc; --active:#e3f5ed; --accent:#1a735b; --arrow:#657a74; }
+    @media (prefers-color-scheme:dark) {
+      svg { --ink:#edf7f3; --muted:#b3c7c0; --neutral:#1c2928; --border:#4b6460; --active:#143a31; --accent:#80d9b6; --arrow:#94aba5; }
+    }
+    text { font-family:system-ui,sans-serif; }
+    .label { fill:var(--ink); font-size:23px; font-weight:650; }
+    .note { fill:var(--muted); font-size:16px; }
+    .card { fill:var(--neutral); stroke:var(--border); }
+    .active { fill:var(--active); stroke:var(--accent); }
+    .link { fill:none; stroke:var(--arrow); stroke-width:1.7; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="var(--arrow)"/>
+    </marker>
+  </defs>
+  <path class="link" d="M213 54H246" marker-end="url(#arrow)"/>
+  <path class="link" d="M461 54H494" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+  <path class="link" d="M709 54H742" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+  <rect class="card" x="1" y="10" width="212" height="88" rx="12"/>
+  <rect class="active" x="249" y="10" width="212" height="88" rx="12"/>
+  <rect class="card" x="497" y="10" width="212" height="88" rx="12"/>
+  <rect class="card" x="745" y="10" width="214" height="88" rx="12"/>
+  <text class="label" x="21" y="47">Base model</text>
+  <text class="note" x="21" y="74">Starting checkpoint</text>
+  <text class="label" x="269" y="47">SFT</text>
+  <text class="note" x="269" y="74">Current pilot</text>
+  <text class="label" x="517" y="47">RL</text>
+  <text class="note" x="517" y="74">Planned</text>
+  <text class="label" x="765" y="47">MOPD</text>
+  <text class="note" x="765" y="74">Planned</text>
+</svg>

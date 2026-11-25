@@ -6,7 +6,7 @@ import hashlib
 import io
 from pathlib import Path
 
-from g1.contracts import ContractError, canonical_json, hash_config, hash_file, read_jsonl, write_json
+from g1.contracts import ContractError, canonical_json, hash_file, read_jsonl, write_json
 from .audit import audit_manifest, load_native_row
 
 

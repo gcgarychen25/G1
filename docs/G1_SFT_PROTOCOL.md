@@ -12,25 +12,9 @@ Primary protocol: `scalecua.reasoning.json` plus `renderer.paper-reasoning.json`
 
 ## First executable stages
 
-Use the existing isolated Python3.12 environment and pinned source/model directories. For a new installation use `uv sync --frozen --extra test --extra sft --extra data --extra native-check`. Run from project root. Stage the exact shard filenames from the catalog, preserving source pin and hashes; the first verified local shard is in `artifacts/source-audit-20261101/`.
+Use the [SFT runbook](runbooks/sft.md#smoke-and-overfit) for export, preflight, and execution. The single-trajectory smoke reads `artifacts/real-cua-smoke-v2/`. The 20-trajectory reasoning overfit uses `configs/sft/real_cua_overfit_reasoning.json` and reads `artifacts/scalecua-reasoning-overfit/`. Both stages train from stored screenshots and actions.
 
-```bash
-.venv/bin/python scripts/prepare_scalecua.py \
-  --config configs/data/scalecua.reasoning.json \
-  --shard-root artifacts/source-audit-20261101 \
-  --stage smoke --output artifacts/real-cua-smoke
-.venv/bin/python scripts/train_sft.py --config configs/sft/real_cua_smoke.json
-```
-
-Outputs are immutable: use a new directory and update the corresponding training paths if an output already exists. The second command is preflight, not training. On an authorized BF16-capable CUDA host with an active W4 budget reservation:
-
-```bash
-.venv/bin/python scripts/train_sft.py --config configs/sft/real_cua_smoke.json --execute
-```
-
-This runs one optimizer update on one actual source trajectory and retains evidence for finite loss/nonzero LoRA gradients, full hybrid-attention+MLP adapter coverage, frozen vision/base weights, changed adapter weights, save/reload equality and postreload generation/native parsing. A failed generation is recorded as a failed acceptance check even if optimization succeeded. A genuine source trajectory is not a new project-collected environment rollout.
-
-For20 trajectories, use the same preparation command with `--stage overfit --output artifacts/real-cua-overfit`, followed by `configs/sft/real_cua_overfit.json`. Preserve1/20 results even if main training cannot run. Neither first stage needs a running GUI environment; the public screenshots/actions provide the SFT inputs. Environment infrastructure is needed for later held-out evaluation/RL.
+The smoke runs one optimizer update on a real source trajectory. Retain finite loss and nonzero adapter gradients, full hybrid-attention and MLP adapter coverage, frozen vision and base weights, changed adapter weights, exact save/reload, and valid post-reload native action generation. Keep these same-task diagnostics separate from held-out benchmark results. Held-out evaluation and online RL also need a task environment.
 
 ## Main run contract
 

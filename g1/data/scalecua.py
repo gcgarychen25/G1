@@ -240,7 +240,7 @@ def prepare_scalecua(config, shard_root, output_dir, *, stage="smoke", renderer=
     for shard, index, raw in source_rows_with_identity():
         source_rows += 1
         try:
-            reason, metadata, messages = metadata_filter(raw)
+            reason, metadata, _ = metadata_filter(raw)
         except (ContractError, ValueError, TypeError):
             reason = "invalid_source_json"
         if reason:

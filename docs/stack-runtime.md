@@ -74,6 +74,21 @@ python scripts/smoke.py --config configs/runtime/g0.json \
 
 This command is executable only after preflight passes. Exit 0 means the real loop/evaluator completed; task success is reported separately. Failed prerequisites exit 2. Execution failure exits 1. A local invocation of the smoke command was stopped by preflight before VM/inference execution. No live cloud command above has been run in this workspace.
 
+## G0 compatibility commands
+
+Run from the repository root using the local Python environment:
+
+```bash
+.venv/bin/python scripts/budget.py summary
+.venv/bin/python scripts/eval.py validate-splits --tasks data/manifests/tasks.jsonl
+.venv/bin/python scripts/doctor.py --config configs/runtime/g0.json
+.venv/bin/python scripts/prepare_compatibility.py --output artifacts/g0-compatibility
+.venv/bin/python scripts/train_sft.py --config configs/sft/g0.json
+.venv/bin/python scripts/check_g0.py
+```
+
+`prepare_compatibility.py` requires a new output directory. The generated traces and adapters are for synthetic G0 optimizer diagnostics. See the [original specification](../G1_SPEC.md), [progress](status.md), and [verification report](../reports/implementation.md).
+
 ## Evidence and teardown
 
 Each attempt stores config/task/preflight snapshots, reset details and screenshot, per-turn exact prompts and ordered image files, raw SGLang response, parsed actions, step timings, native LiteSample with ordered PNG references, evaluator reward, redacted environment log, attempt record and teardown outcome. Unknown token counts stay null. Fixture integration records explicitly use `execution_mode=fixture`; only the production entry point uses `real`.

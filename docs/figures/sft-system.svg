@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 358" role="img" aria-labelledby="title desc">
+  <title id="title">SFT training and evaluation system</title>
+  <desc id="desc">CUA-Lite renders dataset demonstrations. The NERSC worker trains an adapter on a base model. Modal serves each arm and runs held-out tasks in Docker desktops. The verifier produces scores.</desc>
+  <style>
+    svg { --ink:#142b2e; --muted:#486368; --train:#eef7f3; --eval:#eff5f9; --border:#bfcdce; --card:#fff; --arrow:#49727a; --accent:#116c55; }
+    @media (prefers-color-scheme:dark) {
+      svg { --ink:#f0f7f7; --muted:#b4c4ca; --train:#182c27; --eval:#192b35; --border:#4a656a; --card:#223538; --arrow:#9ab7c0; --accent:#81dcbc; }
+    }
+    text { font-family:system-ui,sans-serif; }
+    .panel-title { font-size:28px; font-weight:650; fill:var(--ink); }
+    .label { font-size:18px; font-weight:650; fill:var(--ink); }
+    .note { font-size:15px; fill:var(--muted); }
+    .card { fill:var(--card); stroke:var(--border); }
+    .link { fill:none; stroke:var(--arrow); stroke-width:1.7; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M0 0L8 4L0 8Z" fill="var(--arrow)"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="426" height="356" rx="16" fill="var(--train)" stroke="var(--border)"/>
+  <rect x="533" y="1" width="426" height="356" rx="16" fill="var(--eval)" stroke="var(--border)"/>
+  <text class="panel-title" x="25" y="44">Train</text>
+  <text class="note" x="25" y="69">NERSC Perlmutter · Slurm</text>
+  <text class="panel-title" x="557" y="44">Evaluate</text>
+  <text class="note" x="557" y="69">Modal · base and adapted model</text>
+
+  <path class="link" d="M113 147V169" marker-end="url(#arrow)"/>
+  <path class="link" d="M113 231V266" marker-end="url(#arrow)"/>
+  <path class="link" d="M311 147V266" marker-end="url(#arrow)"/>
+  <path class="link" d="M403 298H551" marker-end="url(#arrow)"/>
+  <path class="link" d="M845 147V169" marker-end="url(#arrow)"/>
+  <path class="link" d="M626 235V266" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M845 235V266" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+
+  <rect class="card" x="25" y="89" width="176" height="58" rx="9"/>
+  <rect class="card" x="219" y="89" width="184" height="58" rx="9"/>
+  <rect class="card" x="25" y="172" width="176" height="59" rx="9"/>
+  <rect class="card" x="25" y="270" width="378" height="56" rx="9"/>
+  <rect class="card" x="753" y="89" width="182" height="58" rx="9"/>
+  <rect class="card" x="557" y="172" width="378" height="59" rx="9"/>
+  <rect class="card" x="557" y="270" width="137" height="56" rx="9"/>
+  <rect class="card" x="753" y="270" width="182" height="56" rx="9"/>
+
+  <text class="label" x="39" y="113">Dataset</text>
+  <text class="note" x="39" y="134">Pinned demonstrations</text>
+  <text class="label" x="233" y="113">Base model</text>
+  <text class="note" x="233" y="134">Pinned weights</text>
+  <text class="label" x="39" y="197">CUA-Lite harness</text>
+  <text class="note" x="39" y="218">Native renderer</text>
+  <text class="label" x="39" y="303">LoRA trainer</text>
+  <text class="note" x="389" y="303" text-anchor="end">Podman-HPC worker</text>
+  <text x="480" y="286" text-anchor="middle" fill="var(--accent)" font-size="16" font-weight="650">Adapter</text>
+
+  <text class="label" x="767" y="113">Held-out tasks</text>
+  <text class="note" x="767" y="134">Frozen task manifest</text>
+  <text class="label" x="571" y="197">CUA-Lite harness</text>
+  <text class="note" x="571" y="218">Prompts, actions, and observations</text>
+  <text class="label" x="571" y="294">SGLang</text>
+  <text class="note" x="571" y="315">GPU sandbox</text>
+  <text class="label" x="767" y="294">Lite.OSWorld</text>
+  <text class="note" x="767" y="315">Docker desktop · VM</text>
+  <text class="note" x="935" y="346" text-anchor="end">Verifier → per-task scores</text>
+</svg>

@@ -9,7 +9,7 @@ import unicodedata
 from collections import Counter
 from pathlib import Path
 
-from g1.contracts import ContractError, canonical_json, hash_config, hash_file, parse_json, read_jsonl, validate_record
+from g1.contracts import ContractError, hash_config, hash_file, parse_json, read_jsonl
 from g1.evaluation.splits import validate_splits
 
 

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from g1.contracts import (BudgetLedger, ContractError, hash_config, hash_file,
-                         load_config, parse_json, read_jsonl, validate_record)
+                         parse_json, read_jsonl, validate_record)
 from g1.evaluation import choose_scope, eligible_tasks, select_stratified_tasks
 from g1.evaluation.protocol import inference_hash
 

@@ -2,6 +2,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -111,3 +112,78 @@ def test_worker_uses_same_trainer_for_both_modes(tmp_path, monkeypatch, mode):
         training_args += ["--resume-from", "parent"]
     assert commands[-1] == training_args
     assert (output / "checkpoint-4.sha256").read_text() == "verified\n"
+
+
+def test_workstation_launcher_transfers_only_manifest_files_and_submits_once(tmp_path, monkeypatch):
+    local_rsync = shutil.which("rsync")
+    if not local_rsync:
+        pytest.skip("workstation launch requires rsync")
+    bundle = tmp_path / "bundle"
+    scripts = bundle / "scripts/nersc"
+    scripts.mkdir(parents=True)
+    worker = scripts / "manifest_pilot.py"
+    worker.write_text(
+        "import json, pathlib, sys\n"
+        "assert sys.argv[1] == 'prepare' and sys.argv[3] == 'step2'\n"
+        "pathlib.Path('segments/step2').mkdir(parents=True)\n"
+        "print(json.dumps({'config_sha256': 'config-sha'}))\n"
+    )
+    job_script = scripts / "train-manifest-pilot.slurm"
+    job_script.write_text("# worker\n")
+    recipe = bundle / "recipe.json"
+    write_json(recipe, {"warmup_ratio": 0.1})
+    manifest = bundle / "bundle.json"
+    write_json(manifest, {"files": {
+        p.relative_to(bundle).as_posix(): hash_file(p) for p in (worker, job_script, recipe)
+    }})
+    write_json(bundle.with_suffix(".receipt.json"), {"bundle_sha256": hash_file(manifest)})
+    (bundle / "unrelated.txt").write_text("outside the manifest\n")
+    stage = tmp_path / "remote-stage"
+    model = tmp_path / "model"
+    model.mkdir()
+    (model / "revision.txt").write_text("pinned\n")
+    cua = tmp_path / "cua"
+    (cua / ".git").mkdir(parents=True)
+    settings = {
+        "bundle": str(bundle), "warmup_ratio": 0.1, "ssh_host": "fixture",
+        "stage_dir": str(stage), "account": "example", "authorization_ref": "fixture 'approval'",
+        "model_dir": str(model), "cua_dir": str(cua), "image_ref": "test:image",
+        "remote_python": sys.executable,
+    }
+    config = tmp_path / "launch.json"
+    write_json(config, settings)
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    scheduler_log = tmp_path / "scheduler-args"
+    for name, body in {
+        "ssh": 'test "$1" = fixture && exec bash -c "$2"',
+        "podman-hpc": "printf '%s\\n' sha256:" + "a" * 64,
+        "sbatch": 'printf \'%s\\n\' "$@" >> "$SCHEDULER_LOG"; printf \'%s\\n\' "42;fixture"',
+    }.items():
+        stub = bin_dir / name
+        stub.write_text(f"#!/bin/bash\n{body}\n")
+        stub.chmod(0o755)
+    rsync = bin_dir / "rsync"
+    rsync.write_text(
+        f"#!{sys.executable}\nimport os, sys\n"
+        "args = sys.argv[1:]\n"
+        "args[-1] = args[-1].removeprefix('fixture:')\n"
+        f"os.execv({local_rsync!r}, [{local_rsync!r}, *args])\n"
+    )
+    rsync.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin:/bin")
+    monkeypatch.setenv("SCHEDULER_LOG", str(scheduler_log))
+    command = [sys.executable, str(SCRIPT.with_name("launch_pilot.py")), str(config)]
+    subprocess.run([*command, "--check"], check=True)
+    assert not stage.exists()
+    subprocess.run(command, check=True)
+    arguments = scheduler_log.read_text().splitlines()
+    assert arguments[-5:] == ["config-sha", "sha256:" + "a" * 64, str(model), str(cua), "fresh"]
+    assert (stage / "segments/step2/job-id").read_text() == "42;fixture\n"
+    assert not (stage / "unrelated.txt").exists()
+    assert subprocess.run(command, capture_output=True).returncode == 2
+    assert scheduler_log.read_text().splitlines() == arguments
+    write_json(config, {**settings, "warmup_ratio": 0.0}, overwrite=True)
+    mismatch = subprocess.run([*command, "--check"], capture_output=True, text=True)
+    assert mismatch.returncode == 2 and "confirmed launch setting" in mismatch.stderr
