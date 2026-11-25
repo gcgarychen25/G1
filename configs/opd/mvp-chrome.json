@@ -2,7 +2,7 @@
   "run_id": "g1-opd-gate-b-mvp-chrome",
   "student_model_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-scalecua211/Qwen3.5-4B",
   "teacher_model_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/Qwen3.5-9B",
-  "cua_lite_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-chrome25-batch4-seed44/.upstream/cua-lite",
+  "cua_lite_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/cua-lite",
   "pool_urls": [],
   "pool_auth_token_env": "G1_POOL_AUTH_TOKEN",
   "pool_ca_cert": "/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/harbor-tls.crt",
@@ -53,11 +53,7 @@
       "gate_proj",
       "up_proj",
       "down_proj",
-      "out_proj",
-      "in_proj_qkv",
-      "in_proj_z",
-      "in_proj_a",
-      "in_proj_b"
+      "out_proj"
     ]
   },
   "optimizer": {

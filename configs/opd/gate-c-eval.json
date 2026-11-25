@@ -1,7 +1,7 @@
 {
   "run_id": "g1-opd-gate-c-teacher-qual",
   "processor_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-scalecua211/Qwen3.5-4B",
-  "cua_lite_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-chrome25-batch4-seed44/.upstream/cua-lite",
+  "cua_lite_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/cua-lite",
   "splits_path": "configs/eval/osworld-opd-splits.json",
   "domains": ["chrome", "libreoffice_writer", "libreoffice_calc", "libreoffice_impress"],
   "split": "dev",

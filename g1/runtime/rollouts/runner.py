@@ -309,7 +309,7 @@ class HarborRolloutRunner:
                 loop_detect_n=int(self.env_config.get("loop_detect_n", 5)),
             )
             agent = bindings.make_agent(
-                "qwen3_5",
+                self.agent_config.get("model_id", "Qwen/Qwen3.5-4B"),
                 env=bridge,
                 processor=self.processor,
                 generate_fn=client,

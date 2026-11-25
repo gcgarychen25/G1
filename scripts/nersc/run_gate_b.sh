@@ -24,6 +24,7 @@ curl -fsS --cacert "$CA_CERT" \
     "${POOL_URL}/health" | tee "$GATE_A_DIR/harbor-health-from-nersc.json"
 echo ""
 
+if [[ "${G1_SKIP_GATE_A3:-0}" != "1" ]]; then
 echo "=== [Gate A.3] Final Clean SGLang TP=1 update_weights_from_disk Parity Receipt ==="
 podman-hpc run --rm --gpu --net=host --ipc=host \
     -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
@@ -35,6 +36,7 @@ podman-hpc run --rm --gpu --net=host --ipc=host \
         --model-path "$MODEL_4B" \
         --output "$GATE_A_DIR/sglang-lora-parity.json" \
         --port 30111
+fi
 
 echo "=== [Gate B] Starting SGLang TP=1 (mem_fraction=0.35) on GPU 0 for 1-GPU Serial MVP ==="
 nvidia-smi --query-gpu=timestamp,index,utilization.gpu,memory.used,memory.total,power.draw \

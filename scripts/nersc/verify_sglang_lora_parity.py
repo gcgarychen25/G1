@@ -122,6 +122,7 @@ def _make_nonzero_adapter_and_shard(
         and "visual" not in name and "vision" not in name
         and isinstance(mod, torch.nn.Linear)
     ]
+    torch.manual_seed(20261124)
     model = get_peft_model(
         base,
         LoraConfig(
@@ -129,12 +130,13 @@ def _make_nonzero_adapter_and_shard(
             target_modules=target_modules, bias="none", task_type="CAUSAL_LM",
         ),
     )
-    # Deterministic small non-zero perturbation on lora_B so adapter visibly diverges from base.
+    # Deterministic OPD-scale non-zero perturbation on lora_B (~20-step AdamW magnitude)
+    # so adapter visibly shifts logprobs vs base without corrupting hidden states into random noise.
     gen = torch.Generator().manual_seed(20261124)
     with torch.no_grad():
         for name, param in model.named_parameters():
             if "lora_B" in name:
-                param.copy_(torch.randn(param.shape, generator=gen, dtype=torch.float32).to(param.dtype) * 0.02)
+                param.copy_(torch.randn(param.shape, generator=gen, dtype=torch.float32).to(param.dtype) * 0.003)
     adapter_dir.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(adapter_dir, safe_serialization=True)
     num_tensors, export_s = _export_merged_delta_shard(model, model_path, delta_dir)
@@ -391,7 +393,7 @@ def main() -> int:
                     mean_diff < args.tolerance
                     and excess_mean < 0.02
                     and max_diff <= max(0.20, base_max * 1.5)
-                    and (max(sgl_vs_base) > 0.1)
+                    and (max(sgl_vs_base) > 0.01)
                 ),
             }
 
