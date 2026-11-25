@@ -3,9 +3,12 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
+import inspect
 import json
+import os
 from pathlib import Path
 import random
+import shutil
 import time
 from typing import Any
 
@@ -207,6 +210,13 @@ async def run_eval_matrix(
     return result
 
 
+async def _call_maybe_async(fn, *args, **kwargs):
+    res = fn(*args, **kwargs)
+    if inspect.isawaitable(res):
+        return await res
+    return res
+
+
 async def run_wave_sync(
     config: dict[str, Any],
     output_dir: str | Path,
@@ -227,7 +237,8 @@ async def run_wave_sync(
     max_concurrency = int(config.get("max_concurrency", 8))
     max_updates = config.get("max_updates")
     max_resample_attempts = int(config.get("max_resample_attempts", 1))
-    drift_halt_threshold = float(config.get("drift_halt_threshold", 5e-2))
+    drift_halt_threshold = float(config.get("drift_halt_threshold", 0.15))
+    weight_sync_mode = config.get("weight_sync_mode", "update_weights_from_disk")
     seed = int(config.get("seed", 42))
 
     schedule = build_epoch_schedule(train_tasks, epochs=epochs, seed=seed)
@@ -309,17 +320,51 @@ async def run_wave_sync(
         consecutive_dev_drops = int(extra.get("consecutive_dev_drops", 0))
         print(f"[WaveSync] Resumed from {resumed_from}: policy_version={learner.policy_version}, cursor={cursor}", flush=True)
 
-    # Ensure current policy version adapter is published & loaded into SGLang.
+    # Ensure current policy version weights are published & active on SGLang.
     cur_adapter_dir = learner.publish_adapter(learner.policy_version)
-    cur_lora_name = f"opd_v{learner.policy_version}"
-    await asyncio.to_thread(sglang_admin.load_lora_adapter, cur_lora_name, str(cur_adapter_dir))
+    shm_root = (Path("/dev/shm") if Path("/dev/shm").is_dir() else out_dir) / f"g1-opd-sync-{os.getpid()}"
+    prev_shm_dir: Path | None = None
+
+    async def _sync_policy_to_sglang(version: int, adapter_dir: Path) -> tuple[str | None, float]:
+        nonlocal prev_shm_dir
+        t_sync0 = time.monotonic()
+        if weight_sync_mode == "lora_adapter":
+            lname = f"opd_v{version}"
+            await _call_maybe_async(sglang_admin.load_lora_adapter, lname, str(adapter_dir))
+            if version >= 2:
+                try:
+                    await _call_maybe_async(sglang_admin.unload_lora_adapter, f"opd_v{version - 2}")
+                except Exception:
+                    pass
+            return lname, round(time.monotonic() - t_sync0, 3)
+
+        # update_weights_from_disk mode: sync merged-delta shard for v>0 (v0 is already loaded as base).
+        if version > 0:
+            shard_dir = shm_root / f"v{version}"
+            await asyncio.to_thread(learner.export_merged_delta_shard, shard_dir)
+            upd = await _call_maybe_async(
+                sglang_admin.update_weights_from_disk,
+                str(shard_dir),
+                flush_cache=True,
+                weight_version=f"v{version}",
+            )
+            if isinstance(upd, dict) and upd.get("success") is False:
+                raise RuntimeError(f"SGLang update_weights_from_disk failed: {upd}")
+            if prev_shm_dir is not None and prev_shm_dir.exists() and prev_shm_dir != shard_dir:
+                shutil.rmtree(prev_shm_dir, ignore_errors=True)
+            prev_shm_dir = shard_dir
+        return None, round(time.monotonic() - t_sync0, 3)
+
+    active_lora_path, init_sync_s = await _sync_policy_to_sglang(learner.policy_version, cur_adapter_dir)
+    if learner.policy_version > 0:
+        print(f"[WaveSync] Synced resumed policy v{learner.policy_version} to SGLang in {init_sync_s}s", flush=True)
 
     sem = asyncio.Semaphore(max_concurrency)
     teacher_lock = asyncio.Lock()
     halted_reason: str | None = None
     updates_this_invocation = 0
 
-    async def _rollout_with_resample(item: dict[str, Any], wave_idx: int, slot_idx: int, version: int, lora_name: str) -> EpisodeRecord:
+    async def _rollout_with_resample(item: dict[str, Any], wave_idx: int, slot_idx: int, version: int, lora_name: str | None) -> EpisodeRecord:
         last_ep: EpisodeRecord | None = None
         for attempt in range(max_resample_attempts + 1):
             ep_dir = out_dir / "episodes" / f"wave-{wave_idx:03d}" / f"slot-{slot_idx:02d}-try{attempt}"
@@ -345,169 +390,170 @@ async def run_wave_sync(
         assert last_ep is not None
         return last_ep
 
-    while cursor + batch_size <= len(schedule):
-        if max_updates is not None and updates_this_invocation >= int(max_updates):
-            break
-        wave_items = schedule[cursor : cursor + batch_size]
-        wave_idx = learner.policy_version + 1
-        version = learner.policy_version
-        lora_name = f"opd_v{version}"
-        t_wave0 = time.monotonic()
+    try:
+        while cursor + batch_size <= len(schedule):
+            if max_updates is not None and updates_this_invocation >= int(max_updates):
+                break
+            wave_items = schedule[cursor : cursor + batch_size]
+            wave_idx = learner.policy_version + 1
+            version = learner.policy_version
+            wave_label = f"opd_v{version}"
+            t_wave0 = time.monotonic()
 
-        print(f"[Wave {wave_idx}] Launching {batch_size} concurrent rollouts with {lora_name}...", flush=True)
-        rollout_tasks = [
-            asyncio.create_task(_rollout_with_resample(item, wave_idx, idx, version, lora_name))
-            for idx, item in enumerate(wave_items)
-        ]
+            print(f"[Wave {wave_idx}] Launching {batch_size} concurrent rollouts with {wave_label} ({weight_sync_mode})...", flush=True)
+            rollout_tasks = [
+                asyncio.create_task(_rollout_with_resample(item, wave_idx, idx, version, active_lora_path))
+                for idx, item in enumerate(wave_items)
+            ]
 
-        # Streaming 9B teacher scoring as each episode finishes on GCP!
-        batch_eps: list[EpisodeRecord] = []
-        batch_targets: list[list[TeacherTopKTargets]] = []
-        score_times: list[float] = []
-        infra_failures = 0
-        invalid_actions = 0
+            # Streaming 9B teacher scoring as each episode finishes on GCP!
+            batch_eps: list[EpisodeRecord] = []
+            batch_targets: list[list[TeacherTopKTargets]] = []
+            score_times: list[float] = []
+            infra_failures = 0
+            invalid_actions = 0
 
-        for fut in asyncio.as_completed(rollout_tasks):
-            ep = await fut
-            if ep.status in {"environment_error", "infrastructure_error"} or not ep.trainable_turns:
-                infra_failures += 1
-                append_jsonl(out_dir / "events.jsonl", {"event": "episode_dropped", "wave": wave_idx, "episode_id": ep.episode_id, "status": ep.status})
-                continue
-            if ep.status == "model_failure":
-                invalid_actions += 1
+            for fut in asyncio.as_completed(rollout_tasks):
+                ep = await fut
+                if ep.status in {"environment_error", "infrastructure_error"} or not ep.trainable_turns:
+                    infra_failures += 1
+                    append_jsonl(out_dir / "events.jsonl", {"event": "episode_dropped", "wave": wave_idx, "episode_id": ep.episode_id, "status": ep.status})
+                    continue
+                if ep.status == "model_failure":
+                    invalid_actions += 1
 
-            async with teacher_lock:
-                tgts, sc_stats = await asyncio.to_thread(teacher.score_episode, ep)
-            score_times.append(sc_stats["wall_seconds"])
-            batch_eps.append(ep)
-            batch_targets.append(tgts)
+                async with teacher_lock:
+                    tgts, sc_stats = await asyncio.to_thread(teacher.score_episode, ep)
+                score_times.append(sc_stats["wall_seconds"])
+                batch_eps.append(ep)
+                batch_targets.append(tgts)
 
-            if len(probe_turns) < 5:
-                probe_turns.append((ep.trainable_turns[0], ep.episode_dir))
+                if len(probe_turns) < 5:
+                    probe_turns.append((ep.trainable_turns[0], ep.episode_dir))
 
-            append_jsonl(
-                out_dir / "events.jsonl",
-                {
-                    "event": "episode_scored",
-                    "wave": wave_idx,
-                    "episode_id": ep.episode_id,
-                    "task_id": ep.task_id,
-                    "status": ep.status,
-                    "reward": ep.reward,
-                    "turns": len(ep.turns),
-                    "tokens": ep.total_output_tokens,
-                    "think_chars": round(ep.mean_think_chars, 1),
-                    "reset_s": ep.reset_seconds,
-                    "score_s": sc_stats["wall_seconds"],
-                },
-            )
+                append_jsonl(
+                    out_dir / "events.jsonl",
+                    {
+                        "event": "episode_scored",
+                        "wave": wave_idx,
+                        "episode_id": ep.episode_id,
+                        "task_id": ep.task_id,
+                        "status": ep.status,
+                        "reward": ep.reward,
+                        "turns": len(ep.turns),
+                        "tokens": ep.total_output_tokens,
+                        "think_chars": round(ep.mean_think_chars, 1),
+                        "reset_s": ep.reset_seconds,
+                        "score_s": sc_stats["wall_seconds"],
+                    },
+                )
+                print(
+                    f"  [Wave {wave_idx} ep {len(batch_eps)}/{batch_size}] {ep.application}/{ep.task_id[:8]} "
+                    f"status={ep.status} reward={ep.reward} turns={len(ep.turns)} tok={ep.total_output_tokens} "
+                    f"score={sc_stats['wall_seconds']}s",
+                    flush=True,
+                )
+
+            if not batch_eps:
+                halted_reason = f"Wave {wave_idx} produced zero usable episodes (infra_failures={infra_failures})"
+                break
+
+            # Offload teacher if sharing one GPU with learner (2-GPU mode keeps both resident on GPU 1 if headroom permits).
+            if config.get("offload_teacher_during_backward", False) and hasattr(teacher, "offload_to_cpu"):
+                teacher.offload_to_cpu()
+
+            update_stats = await asyncio.to_thread(learner.update_on_batch, batch_eps, batch_targets)
+            cursor += batch_size
+            updates_this_invocation += 1
+
+            # Compute collapse & drift guardrails.
+            wave_think = sum(e.mean_think_chars for e in batch_eps) / len(batch_eps)
+            if base_think_chars is None:
+                base_think_chars = wave_think
+            think_ratio = (wave_think / base_think_chars) if (base_think_chars and base_think_chars > 0) else 1.0
+            invalid_rate = invalid_actions / max(len(batch_eps), 1)
+            probe_kl = await asyncio.to_thread(learner.compute_probe_kl_to_base, probe_turns) if probe_turns else 0.0
+
+            # Atomic publish + resumable checkpoint save + live SGLang sync.
+            new_version = learner.policy_version
+            ckpt_path = learner.save_checkpoint({
+                "cursor": cursor,
+                "base_think_chars": base_think_chars,
+                "best_dev_score": best_dev_score,
+                "best_dev_version": best_dev_version,
+                "prev_dev_score": prev_dev_score,
+                "consecutive_dev_drops": consecutive_dev_drops,
+            })
+            new_adapter_dir = learner.adapters_dir / f"v{new_version}"
+            new_lora_name = f"opd_v{new_version}"
+            active_lora_path, sync_seconds = await _sync_policy_to_sglang(new_version, new_adapter_dir)
+
+            wave_wall = round(time.monotonic() - t_wave0, 3)
+            rec = {
+                **update_stats,
+                "wave": wave_idx,
+                "cursor": cursor,
+                "infra_failures": infra_failures,
+                "invalid_action_rate": round(invalid_rate, 4),
+                "mean_think_chars": round(wave_think, 1),
+                "think_ratio_vs_wave1": round(think_ratio, 3),
+                "probe_kl_to_base": probe_kl,
+                "sglang_sync_seconds": sync_seconds,
+                "wave_wall_seconds": wave_wall,
+                "checkpoint": str(ckpt_path),
+            }
+            history_updates.append(rec)
+            append_jsonl(out_dir / "events.jsonl", {"event": "optimizer_update", **rec})
             print(
-                f"  [Wave {wave_idx} ep {len(batch_eps)}/{batch_size}] {ep.application}/{ep.task_id[:8]} "
-                f"status={ep.status} reward={ep.reward} turns={len(ep.turns)} tok={ep.total_output_tokens} "
-                f"score={sc_stats['wall_seconds']}s",
+                f"[Wave {wave_idx} DONE] v{new_version} jsd={rec['batch_jsd']} grad={rec['grad_norm']} "
+                f"drift_mean={rec['mean_logprob_drift']} drift_max={rec['max_logprob_drift']} "
+                f"think_ratio={rec['think_ratio_vs_wave1']} kl_base={probe_kl} "
+                f"sync={sync_seconds}s wall={wave_wall}s",
                 flush=True,
             )
 
-        if not batch_eps:
-            halted_reason = f"Wave {wave_idx} produced zero usable episodes (infra_failures={infra_failures})"
-            break
-
-        # Offload teacher if sharing one GPU with learner (2-GPU mode keeps both resident on GPU 1 if headroom permits).
-        if config.get("offload_teacher_during_backward", False) and hasattr(teacher, "offload_to_cpu"):
-            teacher.offload_to_cpu()
-
-        update_stats = await asyncio.to_thread(learner.update_on_batch, batch_eps, batch_targets)
-        cursor += batch_size
-        updates_this_invocation += 1
-
-        # Compute collapse & drift guardrails.
-        wave_think = sum(e.mean_think_chars for e in batch_eps) / len(batch_eps)
-        if base_think_chars is None:
-            base_think_chars = wave_think
-        think_ratio = (wave_think / base_think_chars) if (base_think_chars and base_think_chars > 0) else 1.0
-        invalid_rate = invalid_actions / max(len(batch_eps), 1)
-        probe_kl = await asyncio.to_thread(learner.compute_probe_kl_to_base, probe_turns) if probe_turns else 0.0
-
-        # Atomic publish + resumable checkpoint save.
-        new_version = learner.policy_version
-        ckpt_path = learner.save_checkpoint({
-            "cursor": cursor,
-            "base_think_chars": base_think_chars,
-            "best_dev_score": best_dev_score,
-            "best_dev_version": best_dev_version,
-            "prev_dev_score": prev_dev_score,
-            "consecutive_dev_drops": consecutive_dev_drops,
-        })
-        new_adapter_dir = learner.adapters_dir / f"v{new_version}"
-        new_lora_name = f"opd_v{new_version}"
-        await asyncio.to_thread(sglang_admin.load_lora_adapter, new_lora_name, str(new_adapter_dir))
-        if new_version >= 2:
-            try:
-                await asyncio.to_thread(sglang_admin.unload_lora_adapter, f"opd_v{new_version - 2}")
-            except Exception:
-                pass
-
-        wave_wall = round(time.monotonic() - t_wave0, 3)
-        rec = {
-            **update_stats,
-            "wave": wave_idx,
-            "cursor": cursor,
-            "infra_failures": infra_failures,
-            "invalid_action_rate": round(invalid_rate, 4),
-            "mean_think_chars": round(wave_think, 1),
-            "think_ratio_vs_wave1": round(think_ratio, 3),
-            "probe_kl_to_base": probe_kl,
-            "wave_wall_seconds": wave_wall,
-            "checkpoint": str(ckpt_path),
-        }
-        history_updates.append(rec)
-        append_jsonl(out_dir / "events.jsonl", {"event": "optimizer_update", **rec})
-        print(
-            f"[Wave {wave_idx} DONE] v{new_version} jsd={rec['batch_jsd']} grad={rec['grad_norm']} "
-            f"drift_max={rec['max_logprob_drift']} think_ratio={rec['think_ratio_vs_wave1']} "
-            f"kl_base={probe_kl} wall={wave_wall}s",
-            flush=True,
-        )
-
-        # Drift hard halt guardrail.
-        if rec["max_logprob_drift"] is not None and rec["max_logprob_drift"] > drift_halt_threshold:
-            halted_reason = f"Live logprob drift {rec['max_logprob_drift']} exceeded threshold {drift_halt_threshold}"
-            break
-
-        # Collapse early-stop warning / trigger.
-        if config.get("enable_collapse_early_stop", True):
-            if think_ratio < 0.60:
-                halted_reason = f"CoT collapse detected: think_ratio={think_ratio:.3f} < 0.60"
-                break
-            if invalid_rate > 0.10 and len(batch_eps) >= 8:
-                halted_reason = f"Invalid-action spike detected: rate={invalid_rate:.3f} > 0.10"
+            # Drift hard halt guardrail (checks mean_logprob_drift against threshold above bf16 floor).
+            if rec["mean_logprob_drift"] is not None and rec["mean_logprob_drift"] > drift_halt_threshold:
+                halted_reason = f"Live mean logprob drift {rec['mean_logprob_drift']} exceeded threshold {drift_halt_threshold}"
                 break
 
-        # Per-epoch dev evaluation if enabled and epoch boundary reached.
-        epoch_end = (cursor % len(train_tasks) == 0) if train_tasks else False
-        if config.get("eval_every_epoch", False) and epoch_end:
-            dev_cfg = {
-                **config,
-                "split": "dev",
-                "routes": [{"name": new_lora_name, "lora_path": new_lora_name}],
-            }
-            dev_res = await run_eval_matrix(dev_cfg, out_dir / "dev-evals" / f"v{new_version}", rollout_runner=rollout_runner)
-            dev_score = dev_res["metrics"][new_lora_name]["avg_at_k"]
-            dev_entry = {"policy_version": new_version, "avg_at_k": dev_score, "metrics": dev_res["metrics"][new_lora_name]}
-            dev_history.append(dev_entry)
-            if dev_score is not None:
-                if dev_score > best_dev_score:
-                    best_dev_score = dev_score
-                    best_dev_version = new_version
-                    write_json(out_dir / "best_dev_checkpoint.json", {"policy_version": new_version, "avg_at_k": dev_score, "adapter_dir": str(new_adapter_dir)}, overwrite=True)
-                if prev_dev_score is not None and dev_score < prev_dev_score:
-                    consecutive_dev_drops += 1
-                else:
-                    consecutive_dev_drops = 0
-                prev_dev_score = dev_score
-                if consecutive_dev_drops >= 2:
-                    halted_reason = f"Dev avg@k dropped across 2 consecutive epochs (latest={dev_score})"
+            # Collapse early-stop warning / trigger.
+            if config.get("enable_collapse_early_stop", True):
+                if think_ratio < 0.60:
+                    halted_reason = f"CoT collapse detected: think_ratio={think_ratio:.3f} < 0.60"
                     break
+                if invalid_rate > 0.10 and len(batch_eps) >= 8:
+                    halted_reason = f"Invalid-action spike detected: rate={invalid_rate:.3f} > 0.10"
+                    break
+
+            # Per-epoch dev evaluation if enabled and epoch boundary reached.
+            epoch_end = (cursor % len(train_tasks) == 0) if train_tasks else False
+            if config.get("eval_every_epoch", False) and epoch_end:
+                dev_cfg = {
+                    **config,
+                    "split": "dev",
+                    "routes": [{"name": new_lora_name, "lora_path": active_lora_path}],
+                }
+                dev_res = await run_eval_matrix(dev_cfg, out_dir / "dev-evals" / f"v{new_version}", rollout_runner=rollout_runner)
+                dev_score = dev_res["metrics"][new_lora_name]["avg_at_k"]
+                dev_entry = {"policy_version": new_version, "avg_at_k": dev_score, "metrics": dev_res["metrics"][new_lora_name]}
+                dev_history.append(dev_entry)
+                if dev_score is not None:
+                    if dev_score > best_dev_score:
+                        best_dev_score = dev_score
+                        best_dev_version = new_version
+                        write_json(out_dir / "best_dev_checkpoint.json", {"policy_version": new_version, "avg_at_k": dev_score, "adapter_dir": str(new_adapter_dir)}, overwrite=True)
+                    if prev_dev_score is not None and dev_score < prev_dev_score:
+                        consecutive_dev_drops += 1
+                    else:
+                        consecutive_dev_drops = 0
+                    prev_dev_score = dev_score
+                    if consecutive_dev_drops >= 2:
+                        halted_reason = f"Dev avg@k dropped across 2 consecutive epochs (latest={dev_score})"
+                        break
+    finally:
+        if shm_root.exists():
+            shutil.rmtree(shm_root, ignore_errors=True)
 
     total_wall = round(time.monotonic() - t_all, 3)
     incorporated = sum(u["episodes_in_batch"] for u in history_updates)

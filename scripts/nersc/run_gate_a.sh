@@ -15,23 +15,22 @@ mkdir -p "$OUT_DIR"
 echo "=== [Gate A.1] Node, GPU & Outbound Egress Identity ==="
 hostname
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
-EGRESS_IP="$(curl -fsS --max-time 15 https://ifconfig.me || echo UNKNOWN)"
-echo "PERLMUTTER_COMPUTE_EGRESS_IP=$EGRESS_IP" | tee "$OUT_DIR/egress-ip.txt"
+EGRESS_IP4="$(curl -4 -fsS --max-time 15 https://ifconfig.me || echo UNKNOWN)"
+echo "PERLMUTTER_COMPUTE_EGRESS_IP4=$EGRESS_IP4" | tee "$OUT_DIR/egress-ip.txt"
 
 echo "=== [Gate A.2] Kernel Throughput Benchmark (Qwen3.5-4B + 9B) ==="
-podman-hpc run --rm --gpu --ipc=host --shm-size=16g \
+podman-hpc run --rm --gpu --ipc=host \
     -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
     -w "$REPO_DIR" \
     -e PYTHONPATH="$REPO_DIR" \
     "$IMAGE" \
     "$TRAIN_PY" scripts/nersc/benchmark_kernels.py \
-        --model-path "$MODEL_4B" \
+        --student-path "$MODEL_4B" \
         --teacher-path "$MODEL_9B" \
-        --attn-implementation sdpa \
         --output "$OUT_DIR/kernel-bench.json"
 
 echo "=== [Gate A.3] SGLang TP=1 vs PEFT Unmerged LoRA Parity (r=16) ==="
-podman-hpc run --rm --gpu --net=host --ipc=host --shm-size=16g \
+podman-hpc run --rm --gpu --net=host --ipc=host \
     -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
     -w "$REPO_DIR" \
     -e PYTHONPATH="$REPO_DIR" \

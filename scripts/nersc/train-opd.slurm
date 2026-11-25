@@ -4,7 +4,7 @@
 #SBATCH --constraint=gpu&hbm80g
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=32
+#SBATCH --cpus-per-task=64
 #SBATCH --gpus=2
 #SBATCH --time=03:00:00
 #SBATCH --job-name=g1-opd-wave
@@ -21,7 +21,6 @@ REPO_DIR="${G1_REPO_DIR:-/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/G1}"
 IMAGE="${G1_OPD_IMAGE:-docker.io/lmsysorg/sglang:v0.5.9-cu129-amd64}"
 TRAIN_PY="${G1_TRAIN_PYTHON:-/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/train-venv/bin/python}"
 MODEL_4B="${G1_MODEL_4B:-/pscratch/sd/u/YOUR_NERSC_USER/g1-scalecua211/Qwen3.5-4B}"
-LORA_TARGETS="${G1_LORA_TARGETS:-q_proj k_proj v_proj o_proj gate_proj up_proj down_proj out_proj}"
 PORT="${G1_SGLANG_PORT:-30000}"
 
 mkdir -p "$OUTPUT_DIR" /pscratch/sd/u/YOUR_NERSC_USER/g1-opd/logs
@@ -36,8 +35,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "Starting SGLang TP=1 LoRA rollout server on GPU 0 (port $PORT)..."
-podman-hpc run --rm --gpu --net=host --ipc=host --shm-size=16g \
+echo "Starting SGLang TP=1 rollout server on GPU 0 (port $PORT, hot-reload via /update_weights_from_disk)..."
+podman-hpc run --rm --gpu --net=host --ipc=host \
     -e CUDA_VISIBLE_DEVICES=0 \
     -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
     "$IMAGE" \
@@ -47,11 +46,6 @@ podman-hpc run --rm --gpu --net=host --ipc=host --shm-size=16g \
         --port "$PORT" \
         --tp-size 1 \
         --dtype bfloat16 \
-        --enable-lora \
-        --max-loras-per-batch 2 \
-        --max-lora-rank 16 \
-        --lora-target-modules $LORA_TARGETS \
-        --disable-radix-cache \
         --mem-fraction-static 0.80 \
         --log-level warning \
     > "$OUTPUT_DIR/sglang.log" 2>&1 &
@@ -71,11 +65,15 @@ for i in $(seq 1 120); do
     sleep 2
 done
 
+if [[ -z "${G1_POOL_AUTH_TOKEN:-}" && -f /pscratch/sd/u/YOUR_NERSC_USER/g1-opd/.pool.token ]]; then
+    G1_POOL_AUTH_TOKEN="$(cat /pscratch/sd/u/YOUR_NERSC_USER/g1-opd/.pool.token)"
+fi
+
 echo "Starting OPD wave-sync trainer on GPU 1..."
-podman-hpc run --rm --gpu --net=host --ipc=host --shm-size=16g \
+podman-hpc run --rm --gpu --net=host --ipc=host \
     -e CUDA_VISIBLE_DEVICES=1 \
     -e PYTHONPATH="$REPO_DIR" \
-    -e G1_POOL_AUTH_TOKEN="${G1_POOL_AUTH_TOKEN:?Export G1_POOL_AUTH_TOKEN before sbatch}" \
+    -e G1_POOL_AUTH_TOKEN="${G1_POOL_AUTH_TOKEN:?Export G1_POOL_AUTH_TOKEN or stage /pscratch/sd/u/YOUR_NERSC_USER/g1-opd/.pool.token}" \
     -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
     -w "$REPO_DIR" \
     "$IMAGE" \
@@ -84,5 +82,6 @@ podman-hpc run --rm --gpu --net=host --ipc=host --shm-size=16g \
         --config "$CONFIG" \
         --output-dir "$OUTPUT_DIR" \
         --pool-url "$POOL_URL" \
+        --pool-ca-cert "${G1_POOL_CA_CERT:-/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/harbor-tls.crt}" \
         --sglang-url "http://127.0.0.1:${PORT}" \
         "$@"

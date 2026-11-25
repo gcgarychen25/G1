@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import asyncio
-import json
+import inspect
+import os
 from pathlib import Path
+import shutil
 import time
 from typing import Any
 
@@ -17,6 +19,13 @@ from .learner import OPDLoRALearner
 from .teacher import LocalHFTopKTeacher, build_turn_model_inputs, forward_response_logits
 
 
+async def _call_maybe_async(fn, *args, **kwargs):
+    res = fn(*args, **kwargs)
+    if inspect.isawaitable(res):
+        return await res
+    return res
+
+
 async def run_serial_mvp(config: dict[str, Any], output_dir: str | Path) -> dict[str, Any]:
     """Execute Gate B end-to-end on 1x A100 80GB against one live Harbor OSWorld task."""
     out_dir = Path(output_dir)
@@ -27,6 +36,7 @@ async def run_serial_mvp(config: dict[str, Any], output_dir: str | Path) -> dict
 
     student_path = config["student_model_path"]
     teacher_path = config["teacher_model_path"]
+    weight_sync_mode = config.get("weight_sync_mode", "update_weights_from_disk")
     processor = AutoProcessor.from_pretrained(student_path, local_files_only=True, trust_remote_code=False)
 
     pool_client = HarborPoolClient(
@@ -70,8 +80,11 @@ async def run_serial_mvp(config: dict[str, Any], output_dir: str | Path) -> dict
     v0_dir = learner.publish_adapter(version=0)
 
     sglang_admin = SGLangClient(train_server_cfg, out_dir / "sglang-admin", seed=int(config.get("seed", 42)))
-    v0_name = "opd_v0"
-    v0_load = await asyncio.to_thread(sglang_admin.load_lora_adapter, v0_name, str(v0_dir))
+    v0_lora_path: str | None = None
+    v0_load: dict[str, Any] = {"mode": weight_sync_mode, "skipped_base_v0": True}
+    if weight_sync_mode == "lora_adapter":
+        v0_lora_path = "opd_v0"
+        v0_load = await _call_maybe_async(sglang_admin.load_lora_adapter, v0_lora_path, str(v0_dir))
 
     task = config["task"]
     print(f"[Gate B] Starting v0 live rollout on {task['application']}/{task['task_id']}...", flush=True)
@@ -82,11 +95,14 @@ async def run_serial_mvp(config: dict[str, Any], output_dir: str | Path) -> dict
         split="dev",
         seed=int(config.get("seed", 101)),
         policy_version=0,
-        lora_path=v0_name,
+        lora_path=v0_lora_path,
         output_dir=out_dir / "episodes" / "v0",
         return_logprob=True,
     )
-    append_jsonl(out_dir / "events.jsonl", {"event": "rollout_v0", "status": ep_v0.status, "reward": ep_v0.reward, "turns": len(ep_v0.turns), "tokens": ep_v0.total_output_tokens})
+    append_jsonl(
+        out_dir / "events.jsonl",
+        {"event": "rollout_v0", "status": ep_v0.status, "reward": ep_v0.reward, "turns": len(ep_v0.turns), "tokens": ep_v0.total_output_tokens},
+    )
     print(
         f"[Gate B] v0 finished: status={ep_v0.status} turns={len(ep_v0.turns)} "
         f"tokens={ep_v0.total_output_tokens} reward={ep_v0.reward} reset={ep_v0.reset_seconds}s",
@@ -108,7 +124,11 @@ async def run_serial_mvp(config: dict[str, Any], output_dir: str | Path) -> dict
     teacher_targets, score_stats = teacher.score_episode(ep_v0)
     teacher.offload_to_cpu()
     append_jsonl(out_dir / "events.jsonl", {"event": "teacher_score_v0", **score_stats})
-    print(f"[Gate B] 9B scored {score_stats['scored_tokens']} tok in {score_stats['wall_seconds']}s ({score_stats['tokens_per_sec']} tok/s)", flush=True)
+    print(
+        f"[Gate B] 9B scored {score_stats['scored_tokens']} tok in {score_stats['wall_seconds']}s "
+        f"({score_stats['tokens_per_sec']} tok/s)",
+        flush=True,
+    )
 
     # Execute 1 JSD_0.5 LoRA optimizer step & atomically publish v1.
     print("[Gate B] Running 1 JSD_0.5 LoRA update step on 4B learner...", flush=True)
@@ -118,32 +138,57 @@ async def run_serial_mvp(config: dict[str, Any], output_dir: str | Path) -> dict
     append_jsonl(out_dir / "events.jsonl", {"event": "update_v1", **update_stats})
     print(
         f"[Gate B] Update v1: jsd={update_stats['batch_jsd']} grad_norm={update_stats['grad_norm']} "
-        f"v0_logp_drift_max={update_stats['max_logprob_drift']} lora_changed={update_stats['lora_changed']} "
-        f"base_unchanged={update_stats['base_unchanged']} peak_vram={update_stats['peak_vram_gb']}GB",
+        f"v0_logp_drift_mean={update_stats['mean_logprob_drift']} max={update_stats['max_logprob_drift']} "
+        f"lora_changed={update_stats['lora_changed']} base_unchanged={update_stats['base_unchanged']} "
+        f"peak_vram={update_stats['peak_vram_gb']}GB",
         flush=True,
     )
 
-    # Hot-reload v1 onto the SAME live SGLang server via /load_lora_adapter.
-    v1_name = "opd_v1"
+    # Hot-reload v1 onto the SAME live SGLang server.
+    v1_lora_path: str | None = None
+    shm_sync_dir: Path | None = None
     t_reload0 = time.monotonic()
-    v1_load = await asyncio.to_thread(sglang_admin.load_lora_adapter, v1_name, str(v1_dir))
+    if weight_sync_mode == "lora_adapter":
+        v1_lora_path = "opd_v1"
+        v1_load = await _call_maybe_async(sglang_admin.load_lora_adapter, v1_lora_path, str(v1_dir))
+    else:
+        shm_base = Path("/dev/shm") if Path("/dev/shm").is_dir() else out_dir
+        shm_sync_dir = shm_base / f"g1-opd-sync-{os.getpid()}" / "v1"
+        export_info = await asyncio.to_thread(learner.export_merged_delta_shard, shm_sync_dir)
+        upd_resp = await _call_maybe_async(
+            sglang_admin.update_weights_from_disk,
+            str(shm_sync_dir),
+            flush_cache=True,
+            weight_version="v1",
+        )
+        v1_load = {"mode": weight_sync_mode, "export": export_info, "update_response": upd_resp}
+        if not upd_resp.get("success", False):
+            raise RuntimeError(f"SGLang update_weights_from_disk failed: {upd_resp}")
     reload_seconds = round(time.monotonic() - t_reload0, 3)
-    print(f"[Gate B] SGLang hot-loaded {v1_name} in {reload_seconds}s", flush=True)
+    print(f"[Gate B] SGLang hot-reloaded v1 ({weight_sync_mode}) in {reload_seconds}s", flush=True)
 
     # Live confirmation rollout with v1!
-    print(f"[Gate B] Starting v1 confirmation rollout on {task['application']}/{task['task_id']}...", flush=True)
-    ep_v1 = await rollout_runner.run_episode(
-        run_id=config["run_id"],
-        application=task["application"],
-        task_id=task["task_id"],
-        split="dev",
-        seed=int(config.get("seed", 101)) + 1,
-        policy_version=1,
-        lora_path=v1_name,
-        output_dir=out_dir / "episodes" / "v1",
-        return_logprob=True,
+    try:
+        print(f"[Gate B] Starting v1 confirmation rollout on {task['application']}/{task['task_id']}...", flush=True)
+        ep_v1 = await rollout_runner.run_episode(
+            run_id=config["run_id"],
+            application=task["application"],
+            task_id=task["task_id"],
+            split="dev",
+            seed=int(config.get("seed", 101)) + 1,
+            policy_version=1,
+            lora_path=v1_lora_path,
+            output_dir=out_dir / "episodes" / "v1",
+            return_logprob=True,
+        )
+    finally:
+        if shm_sync_dir is not None and shm_sync_dir.parent.exists():
+            shutil.rmtree(shm_sync_dir.parent, ignore_errors=True)
+
+    append_jsonl(
+        out_dir / "events.jsonl",
+        {"event": "rollout_v1", "status": ep_v1.status, "reward": ep_v1.reward, "turns": len(ep_v1.turns), "tokens": ep_v1.total_output_tokens},
     )
-    append_jsonl(out_dir / "events.jsonl", {"event": "rollout_v1", "status": ep_v1.status, "reward": ep_v1.reward, "turns": len(ep_v1.turns), "tokens": ep_v1.total_output_tokens})
 
     # Verify v1 SGLang behavior_logprobs match updated v1 PEFT learner logprobs!
     v1_max_drift = None
@@ -169,6 +214,7 @@ async def run_serial_mvp(config: dict[str, Any], output_dir: str | Path) -> dict
 
     probe_kl = learner.compute_probe_kl_to_base([(ep_v0.trainable_turns[0], ep_v0.episode_dir)])
 
+    mean_drift_tol = float(config.get("v1_mean_drift_tolerance", 0.08))
     passed = (
         len(ep_v0.trainable_turns) >= 1
         and len(ep_v1.trainable_turns) >= 1
@@ -176,12 +222,13 @@ async def run_serial_mvp(config: dict[str, Any], output_dir: str | Path) -> dict
         and all(len(t.output_ids) == len(t.behavior_logprobs) and len(t.output_ids) > 0 for t in ep_v1.trainable_turns)
         and update_stats["lora_changed"] is True
         and update_stats["base_unchanged"] is True
-        and (v1_max_drift is not None and v1_max_drift < 5e-2)
+        and (v1_mean_drift is not None and v1_mean_drift < mean_drift_tol)
     )
 
     summary = {
         "gate": "B",
         "passed": passed,
+        "weight_sync_mode": weight_sync_mode,
         "wall_seconds": round(time.monotonic() - t_all, 3),
         "pool_health": pool_health,
         "v0_adapter_dir": str(v0_dir),

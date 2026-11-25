@@ -132,6 +132,8 @@ class OPDLoRALearner:
                 target_modules=self.target_modules,
             )
             self.model = get_peft_model(base, lora_cfg)
+            if gradient_checkpointing and hasattr(self.model, "enable_input_require_grads"):
+                self.model.enable_input_require_grads()
             self.model.to(self.device)
 
         trainable = [p for p in self.model.parameters() if p.requires_grad]
@@ -260,6 +262,41 @@ class OPDLoRALearner:
             kl = (torch.exp(log_q) * (log_q - log_b)).sum(dim=-1).mean()
             kls.append(float(kl.item()))
         return round(sum(kls) / len(kls), 6)
+
+    def export_merged_delta_shard(self, out_dir: str | Path) -> dict[str, Any]:
+        """Export ONLY LoRA-adapted merged linear weights to a single safetensors shard without mutating self.model."""
+        from peft.tuners.lora import LoraLayer
+        from safetensors.torch import save_file
+
+        t0 = time.monotonic()
+        dst = Path(out_dir)
+        tmp = dst.parent / f".tmp-{dst.name}-{os.getpid()}"
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        tmp.mkdir(parents=True, exist_ok=True)
+        tensors: dict[str, torch.Tensor] = {}
+        with torch.no_grad():
+            for mod_name, mod in self.model.named_modules():
+                if not isinstance(mod, LoraLayer):
+                    continue
+                active = mod.active_adapters[0] if isinstance(mod.active_adapters, (list, tuple)) else mod.active_adapters
+                base_w = mod.base_layer.weight.detach()
+                delta_w = mod.get_delta_weight(active).detach()
+                merged = (base_w.float() + delta_w.float()).to(torch.bfloat16).cpu().contiguous()
+                hf_key = mod_name.removeprefix("base_model.model.") + ".weight"
+                tensors[hf_key] = merged
+        save_file(tensors, str(tmp / "model.safetensors"))
+        base_cfg = Path(self.model_path) / "config.json"
+        if base_cfg.is_file():
+            (tmp / "config.json").symlink_to(base_cfg)
+        if dst.exists():
+            shutil.rmtree(dst)
+        os.replace(tmp, dst)
+        return {
+            "path": str(dst),
+            "num_tensors": len(tensors),
+            "export_seconds": round(time.monotonic() - t0, 3),
+        }
 
     def publish_adapter(self, version: int | None = None) -> Path:
         """Atomically save PEFT adapter to adapters/v{version} via temp dir + os.replace."""

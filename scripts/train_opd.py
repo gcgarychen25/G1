@@ -19,6 +19,8 @@ def main() -> int:
     parser.add_argument("--pool-ca-cert", default=None, help="Override pinned TLS CA cert path")
     parser.add_argument("--sglang-url", default=None, help="Override SGLang base_url")
     parser.add_argument("--resume", default=None, help="Optional checkpoint path to resume from")
+    parser.add_argument("--max-updates", type=int, default=None, help="Optional cap on optimizer waves this invocation")
+    parser.add_argument("--weight-sync-mode", choices=("update_weights_from_disk", "lora_adapter"), default=None)
     args = parser.parse_args()
 
     cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
@@ -30,6 +32,10 @@ def main() -> int:
         cfg.setdefault("server", {})["base_url"] = args.sglang_url
     if args.resume:
         cfg["resume_checkpoint"] = args.resume
+    if args.max_updates is not None:
+        cfg["max_updates"] = args.max_updates
+    if args.weight_sync_mode is not None:
+        cfg["weight_sync_mode"] = args.weight_sync_mode
 
     if args.mode == "serial-mvp":
         summary = asyncio.run(run_serial_mvp(cfg, args.output_dir))

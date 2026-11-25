@@ -62,11 +62,15 @@ class SGLangClient:
             if not credential:
                 raise InfrastructureError("configured inference credential environment variable is missing")
             headers["Authorization"] = "Bearer " + credential
-        request = urllib.request.Request(self.config["url"].rstrip("/") + route,
+        base_url = self.config.get("url") or self.config.get("base_url")
+        if not base_url:
+            raise InfrastructureError("SGLangClient config requires 'url' or 'base_url'")
+        timeout = float(self.config.get("request_timeout_seconds", self.config.get("timeout_seconds", 180.0)))
+        request = urllib.request.Request(base_url.rstrip("/") + route,
                                          data=json.dumps(data).encode() if data is not None else None,
                                          headers=headers)
         try:
-            with urllib.request.urlopen(request, timeout=self.config["request_timeout_seconds"]) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 return json.load(response)
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
             raise InfrastructureError(f"SGLang request failed ({type(exc).__name__})") from exc
@@ -86,6 +90,18 @@ class SGLangClient:
     async def unload_lora_adapter(self, lora_name: str):
         payload = {"lora_name": lora_name}
         return await asyncio.to_thread(self._request, "/unload_lora_adapter", payload)
+
+    async def update_weights_from_disk(
+        self,
+        model_path: str,
+        *,
+        flush_cache: bool = True,
+        weight_version: str | None = None,
+    ):
+        payload: dict = {"model_path": str(model_path), "flush_cache": bool(flush_cache)}
+        if weight_version is not None:
+            payload["weight_version"] = str(weight_version)
+        return await asyncio.to_thread(self._request, "/update_weights_from_disk", payload)
 
     async def __call__(self, *, prompt, images, messages=None, lora_path=None, return_logprob=None, **_):
         turn_dir = self.output_dir / "requests" / f"{self.turn:04d}"

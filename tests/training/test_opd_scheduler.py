@@ -85,6 +85,7 @@ class _FakeSGLangAdmin:
     def __init__(self):
         self.loaded = []
         self.unloaded = []
+        self.disk_updates = []
 
     def load_lora_adapter(self, name, path):
         self.loaded.append((name, path))
@@ -93,6 +94,10 @@ class _FakeSGLangAdmin:
     def unload_lora_adapter(self, name):
         self.unloaded.append(name)
         return {"status": "ok"}
+
+    async def update_weights_from_disk(self, model_path, *, flush_cache=True, weight_version=None):
+        self.disk_updates.append((model_path, flush_cache, weight_version))
+        return {"success": True, "message": "ok"}
 
 
 def test_wave_sync_streaming_resample_and_checkpoint_resume(tmp_path, monkeypatch):
@@ -118,6 +123,7 @@ def test_wave_sync_streaming_resample_and_checkpoint_resume(tmp_path, monkeypatc
         "max_updates": 1,
         "max_resample_attempts": 1,
         "drift_halt_threshold": 5.0,
+        "weight_sync_mode": "lora_adapter",
         "eval_every_epoch": False,
         "seed": 42,
         "server": {"base_url": "http://127.0.0.1:30000"},
@@ -175,3 +181,43 @@ def test_wave_sync_streaming_resample_and_checkpoint_resume(tmp_path, monkeypatc
     assert ev["metrics"]["base"]["total_episodes"] == 4
     assert ev["metrics"]["base"]["avg_at_k"] == 0.5
     assert ev["metrics"]["base"]["pass_at_k"] == 1.0
+
+
+def test_wave_sync_update_weights_from_disk_mode(tmp_path, monkeypatch):
+    import json
+    splits_path = tmp_path / "splits.json"
+    splits_path.write_text(json.dumps({
+        "splits_by_application": {"chrome": {"train": ["t1", "t2"], "dev": [], "heldout": []}}
+    }))
+    cfg = {
+        "run_id": "test-wave-disk",
+        "splits_path": str(splits_path),
+        "domains": ["chrome"],
+        "epochs": 1,
+        "batch_size": 2,
+        "max_concurrency": 2,
+        "max_updates": 1,
+        "drift_halt_threshold": 5.0,
+        "weight_sync_mode": "update_weights_from_disk",
+        "eval_every_epoch": False,
+        "seed": 42,
+        "server": {"base_url": "http://127.0.0.1:30000"},
+    }
+    proc = _TinyProc()
+    admin = _FakeSGLangAdmin()
+    learner = OPDLoRALearner(
+        model_path="x", processor=proc, target_modules=["l1", "l2"],
+        output_dir=tmp_path / "run_disk", device="cpu", lr=1e-2, total_updates=1, model=_TinyModel(),
+    )
+    exported = []
+    def _fake_export(out_dir):
+        Path(out_dir).mkdir(parents=True, exist_ok=True)
+        exported.append(str(out_dir))
+        return {"path": str(out_dir), "num_tensors": 2, "export_seconds": 0.01}
+    monkeypatch.setattr(learner, "export_merged_delta_shard", _fake_export)
+    res = asyncio.run(run_wave_sync(cfg, tmp_path / "run_disk", rollout_runner=_FakeRolloutRunner(), teacher=_FakeTeacher(), learner=learner, sglang_admin=admin))
+    assert res["passed"] is True
+    assert len(exported) == 1
+    assert len(admin.disk_updates) == 1
+    assert admin.disk_updates[0][1] is True and admin.disk_updates[0][2] == "v1"
+
