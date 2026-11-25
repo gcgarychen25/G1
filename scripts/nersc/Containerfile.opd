@@ -1,0 +1,29 @@
+# Perlmutter OPD runtime container:
+#   - System Python (/usr/bin/python3): untouched official SGLang v0.5.9-cu129 (rollout serving)
+#   - Training venv (/opt/g1-train-venv/bin/python): transformers==5.5.0, peft==0.18.1,
+#     accelerate==1.13.0, flash-linear-attention (Triton GatedDeltaNet), causal-conv1d (sm_80),
+#     inheriting torch==2.9.1+cu129 + triton==3.5.1 via --system-site-packages.
+FROM docker.io/lmsysorg/sglang:v0.5.9-cu129-amd64
+
+ENV PIP_NO_CACHE_DIR=1 \
+    DEBIAN_FRONTEND=noninteractive \
+    TORCH_CUDA_ARCH_LIST="8.0" \
+    MAX_JOBS=8
+
+RUN python3 -m venv --system-site-packages /opt/g1-train-venv && \
+    /opt/g1-train-venv/bin/pip install --upgrade pip wheel setuptools packaging ninja && \
+    /opt/g1-train-venv/bin/pip install --ignore-installed \
+        transformers==5.5.0 \
+        tokenizers \
+        huggingface-hub \
+        peft==0.18.1 \
+        accelerate==1.13.0 \
+        qwen-vl-utils \
+        flash-linear-attention \
+        pytest && \
+    CAUSAL_CONV1D_FORCE_BUILD=TRUE /opt/g1-train-venv/bin/pip install --no-build-isolation --no-deps causal-conv1d && \
+    /opt/g1-train-venv/bin/python -c "import torch, transformers, peft, accelerate, fla, causal_conv1d; print('TRAIN_VENV_OK', torch.__version__, transformers.__version__, peft.__version__)" && \
+    /usr/bin/python3 -c "import sglang, transformers; print('SGLANG_SYS_OK', sglang.__version__, transformers.__version__)"
+
+ENV G1_TRAIN_PYTHON=/opt/g1-train-venv/bin/python \
+    G1_SGLANG_PYTHON=/usr/bin/python3

@@ -1,0 +1,11 @@
+# G1 Repository Agent Rules
+
+## Communication & Decision Style
+- Always highlight unresolved placeholders and summarize all decisions/inputs waiting on the user at the end of planning or design responses.
+- When recommending experimental or algorithmic choices (e.g., loss functions, task counts, sampling parameters), back recommendations with concrete empirical evidence or cited literature rather than defaults.
+- When the user delegates an open choice ("pick what makes most sense"), make a single clear opinionated recommendation with rationale instead of leaving it TBD.
+
+## Engineering & Experiment Discipline
+- Optimize for end-to-end training efficiency and wall-clock/budget reality over heavyweight distributed frameworks; prefer simple, debuggable architectures when single-node or 2-GPU setups suffice.
+- Verify hardware kernels, serving parity (e.g., SGLang unmerged LoRA logprob match vs PEFT), network reachability, and teacher-student capability headroom on a small dev slice before launching paid full-scale training.
+- Preserve strict provenance: pin model revisions, dataset/task manifests, seeds, and artifact hashes; never silently truncate sequences or mix evaluation protocols across arms.

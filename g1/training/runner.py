@@ -19,6 +19,17 @@ def directory_hash(path):
     return hash_config({p.relative_to(root).as_posix(): hash_file(p) for p in files})
 
 
+def detect_fast_kernels(attn_implementation: str) -> dict:
+    """Report installed Qwen3.5 Gated DeltaNet and attention fast-path kernels."""
+    import importlib.util
+
+    return {
+        "attn_implementation": attn_implementation,
+        "flash_linear_attention": importlib.util.find_spec("fla") is not None,
+        "causal_conv1d": importlib.util.find_spec("causal_conv1d") is not None,
+    }
+
+
 def train(config, resume_from=None):
     invoked_at = time.monotonic()
     validate_config(config)
@@ -93,10 +104,11 @@ def train(config, resume_from=None):
         for row in (rows[:1] if real else rows):
             collator([row])
         collator.supervised_tokens = collator.visual_inputs = 0
+        attn_impl = config.get("attn_implementation", "sdpa")
         base = AutoModelForImageTextToText.from_pretrained(source, revision=config["model_revision"],
                                                          torch_dtype=torch.bfloat16, trust_remote_code=False,
                                                          local_files_only=config.get("local_files_only", False),
-                                                         attn_implementation="eager")
+                                                         attn_implementation=attn_impl)
         base.config.use_cache = False
         # Restrict adaptation to the text backbone; never accidentally adapt vision qkv layers.
         from .acceptance import target_modules, parameter_report, frozen_digest, generation_diagnostics
@@ -120,7 +132,8 @@ def train(config, resume_from=None):
         torch.cuda.reset_peak_memory_stats()
         evidence = {"nonzero_gradient_observed": False, "finite_loss_observed": False,
                     "changed_adapter_weights": False, "adapter_reload_equal": False,
-                    "execution_mode": "real", "supervised_tokens": 0, "visual_inputs": 0}
+                    "execution_mode": "real", "supervised_tokens": 0, "visual_inputs": 0,
+                    "kernels": detect_fast_kernels(attn_impl)}
         evidence.update(origin)
         counts = {"supervised_tokens": 0, "input_tokens": 0, "visual_inputs": 0, "turns": 0, "trajectories": 0}
         class EvidenceCallback(TrainerCallback):

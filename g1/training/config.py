@@ -44,6 +44,9 @@ def validate_config(config):
     targets = config.get("lora_target_modules")
     if not isinstance(targets, list) or not targets or any(not isinstance(x, str) or not x for x in targets):
         raise ContractError("Explicit LoRA target modules required")
+    attn_impl = config.get("attn_implementation")
+    if attn_impl is not None and attn_impl not in {"sdpa", "flash_attention_2", "eager"}:
+        raise ContractError("attn_implementation must be one of sdpa, flash_attention_2, eager")
     if config.get("mode") not in {"compatibility", "s0", "real_cua_sft"}:
         raise ContractError("Unknown SFT mode")
     if real:
@@ -104,6 +107,8 @@ def resume_identity(config, export_hash):
                                                "warmup_ratio", "min_lr_ratio", "cua_revision")}
     if config.get("trajectory_grouping") == "length":
         recipe["trajectory_grouping"] = "length"
+    if config.get("attn_implementation") is not None:
+        recipe["attn_implementation"] = config["attn_implementation"]
     return {"schema_version": 1, "export_hash": export_hash, "recipe_hash": hash_config(recipe)}
 
 
