@@ -1,0 +1,42 @@
+{
+  "run_id": "g1-opd-gate-c-teacher-qual",
+  "processor_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-scalecua211/Qwen3.5-4B",
+  "cua_lite_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-chrome25-batch4-seed44/.upstream/cua-lite",
+  "splits_path": "configs/eval/osworld-opd-splits.json",
+  "domains": ["chrome", "libreoffice_writer", "libreoffice_calc", "libreoffice_impress"],
+  "split": "dev",
+  "eval_seeds": [101, 202],
+  "max_concurrency": 8,
+  "pool_urls": [],
+  "pool_auth_token_env": "G1_POOL_AUTH_TOKEN",
+  "pool_ca_cert": "/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/harbor-tls.crt",
+  "server": {
+    "base_url": "http://127.0.0.1:30000",
+    "timeout_seconds": 180
+  },
+  "eval_sampling": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repetition_penalty": 1.0,
+    "max_new_tokens": 2048
+  },
+  "agent": {
+    "enable_thinking": true,
+    "history_n": 30,
+    "image_max": 1,
+    "fold_size": 1
+  },
+  "environment": {
+    "screen_width": 1920,
+    "screen_height": 1080,
+    "max_steps": 30,
+    "post_action_delay": 0.5,
+    "loop_detect_n": 5
+  },
+  "routes": [
+    {"name": "base_4b", "lora_path": null}
+  ]
+}

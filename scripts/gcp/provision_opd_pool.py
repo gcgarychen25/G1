@@ -116,8 +116,14 @@ def ensure_cloned_disk(api: ComputeAPI) -> str:
             method="POST",
             body={"name": snap_name, "storageLocations": [REGION]},
         )
-        api.wait_op(op, timeout=300.0)
+        api.wait_op(op, timeout=600.0)
         snap = api.request(f"{BASE_COMPUTE}/global/snapshots/{snap_name}")
+    deadline = time.monotonic() + 600.0
+    while snap.get("status") != "READY" and time.monotonic() < deadline:
+        time.sleep(5.0)
+        snap = api.request(f"{BASE_COMPUTE}/global/snapshots/{snap_name}")
+    if snap.get("status") != "READY":
+        raise RuntimeError(f"Snapshot {snap_name} not READY: {snap.get('status')}")
     op = api.request(
         f"{ZONE_URI}/disks?requestId={uuid.uuid4()}",
         method="POST",

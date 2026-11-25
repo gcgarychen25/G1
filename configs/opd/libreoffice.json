@@ -1,0 +1,82 @@
+{
+  "run_id": "g1-opd-libreoffice-v1",
+  "student_model_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-scalecua211/Qwen3.5-4B",
+  "teacher_model_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/Qwen3.5-9B",
+  "processor_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-scalecua211/Qwen3.5-4B",
+  "cua_lite_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-chrome25-batch4-seed44/.upstream/cua-lite",
+  "splits_path": "configs/eval/osworld-opd-splits.json",
+  "domains": ["libreoffice_writer", "libreoffice_calc", "libreoffice_impress"],
+  "epochs": 3,
+  "batch_size": 8,
+  "max_concurrency": 8,
+  "max_resample_attempts": 1,
+  "eval_every_epoch": true,
+  "eval_seeds": [101, 202],
+  "pool_urls": [],
+  "pool_auth_token_env": "G1_POOL_AUTH_TOKEN",
+  "pool_ca_cert": "/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/harbor-tls.crt",
+  "attn_implementation": "sdpa",
+  "distill_loss": "jsd_0.5",
+  "topk": 64,
+  "tau": 1.0,
+  "seed": 42,
+  "teacher_device": "cuda:0",
+  "learner_device": "cuda:0",
+  "offload_teacher_during_backward": false,
+  "drift_halt_threshold": 0.05,
+  "enable_collapse_early_stop": true,
+  "server": {
+    "base_url": "http://127.0.0.1:30000",
+    "timeout_seconds": 180
+  },
+  "train_sampling": {
+    "temperature": 0.8,
+    "top_p": 0.95,
+    "top_k": 20,
+    "presence_penalty": 0.0,
+    "max_new_tokens": 2048
+  },
+  "eval_sampling": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repetition_penalty": 1.0,
+    "max_new_tokens": 2048
+  },
+  "agent": {
+    "enable_thinking": true,
+    "history_n": 30,
+    "image_max": 1,
+    "fold_size": 1
+  },
+  "environment": {
+    "screen_width": 1920,
+    "screen_height": 1080,
+    "max_steps": 30,
+    "post_action_delay": 0.5,
+    "loop_detect_n": 5
+  },
+  "lora": {
+    "r": 16,
+    "alpha": 32,
+    "dropout": 0.0,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj",
+      "out_proj"
+    ]
+  },
+  "optimizer": {
+    "lr": 1.5e-5,
+    "betas": [0.9, 0.95],
+    "weight_decay": 0.01,
+    "grad_clip": 1.0
+  }
+}

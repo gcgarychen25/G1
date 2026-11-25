@@ -213,5 +213,5 @@ async def run_serial_mvp(config: dict[str, Any], output_dir: str | Path) -> dict
         "v1_sglang_vs_peft_drift": {"mean_abs": v1_mean_drift, "max_abs": v1_max_drift},
         "probe_kl_to_base_v1": probe_kl,
     }
-    write_json(out_dir / "summary.json", summary)
+    write_json(out_dir / "summary.json", summary, overwrite=True)
     return summary
