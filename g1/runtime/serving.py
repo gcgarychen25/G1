@@ -78,7 +78,15 @@ class SGLangClient:
         write_json(self.output_dir / "server-model.json", safe_value(info))
         return info
 
-    async def __call__(self, *, prompt, images, messages=None, **_):
+    async def load_lora_adapter(self, lora_name: str, lora_path: str):
+        payload = {"lora_name": lora_name, "lora_path": str(lora_path)}
+        return await asyncio.to_thread(self._request, "/load_lora_adapter", payload)
+
+    async def unload_lora_adapter(self, lora_name: str):
+        payload = {"lora_name": lora_name}
+        return await asyncio.to_thread(self._request, "/unload_lora_adapter", payload)
+
+    async def __call__(self, *, prompt, images, messages=None, lora_path=None, return_logprob=None, **_):
         turn_dir = self.output_dir / "requests" / f"{self.turn:04d}"
         turn_dir.mkdir(parents=True, exist_ok=False)
         self.turn += 1
@@ -95,13 +103,24 @@ class SGLangClient:
         sampling = {"temperature": self.config["temperature"],
                     "max_new_tokens": self.config["max_new_tokens"],
                     "sampling_seed": self.seed}
+        for opt_key in ("top_p", "top_k", "min_p", "presence_penalty", "repetition_penalty"):
+            if opt_key in self.config and self.config[opt_key] is not None:
+                sampling[opt_key] = self.config[opt_key]
         payload = {"text": prompt, "sampling_params": sampling}
         if encoded:
             payload["image_data"] = encoded
+        active_lora = lora_path if lora_path is not None else self.config.get("lora_path")
+        if active_lora:
+            payload["lora_path"] = active_lora
+        want_logprob = bool(self.config.get("return_logprob", False) if return_logprob is None else return_logprob)
+        if want_logprob:
+            payload["return_logprob"] = True
         # Image bytes live once; input paths preserve request image order.
         write_json(turn_dir / "request.json", safe_value({"text": prompt,
                    "sampling_params": sampling, "image_files": image_files,
-                   "messages": messages}))
+                   "messages": messages,
+                   **({"lora_path": active_lora} if active_lora else {}),
+                   **({"return_logprob": True} if want_logprob else {})}))
         result = await asyncio.to_thread(self._request, "/generate", payload)
         write_json(turn_dir / "response.json", safe_value(result))
         try:
@@ -116,4 +135,27 @@ class SGLangClient:
             value = meta.get(key)
             previous = getattr(self, field)
             setattr(self, field, previous + value if previous is not None and type(value) is int and value >= 0 else None)
-        return {"response": text, "finish_reason": finish}
+        output_ids = result.get("output_ids")
+        behavior_logprobs = None
+        raw_logprobs = meta.get("output_token_logprobs")
+        if isinstance(raw_logprobs, list) and raw_logprobs:
+            parsed_ids = []
+            parsed_lps = []
+            for entry in raw_logprobs:
+                if isinstance(entry, (list, tuple)) and len(entry) >= 2:
+                    lp, tok_id = entry[0], entry[1]
+                    if lp is None or type(tok_id) is not int:
+                        parsed_ids, parsed_lps = [], []
+                        break
+                    parsed_lps.append(float(lp))
+                    parsed_ids.append(tok_id)
+            if parsed_ids:
+                if output_ids is None:
+                    output_ids = parsed_ids
+                behavior_logprobs = parsed_lps
+        out = {"response": text, "finish_reason": finish}
+        if isinstance(output_ids, list):
+            out["output_ids"] = output_ids
+        if isinstance(behavior_logprobs, list):
+            out["behavior_logprobs"] = behavior_logprobs
+        return out
