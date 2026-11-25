@@ -52,6 +52,7 @@ class SGLangClient:
         self.turn = 0
         self.input_tokens: int | None = 0
         self.output_tokens: int | None = 0
+        self.turn_records: list[dict] = []
 
     def _request(self, route, data=None):
         headers = {"Content-Type": "application/json"}
@@ -158,4 +159,15 @@ class SGLangClient:
             out["output_ids"] = output_ids
         if isinstance(behavior_logprobs, list):
             out["behavior_logprobs"] = behavior_logprobs
+        self.turn_records.append({
+            "turn_index": self.turn,
+            "prompt_text": prompt,
+            "image_paths": [str((turn_dir / name).relative_to(self.output_dir)) for name in image_files],
+            "response_text": text,
+            "finish_reason": finish,
+            "output_ids": output_ids or [],
+            "behavior_logprobs": behavior_logprobs or [],
+            "prompt_tokens": meta.get("prompt_tokens"),
+            "completion_tokens": meta.get("completion_tokens"),
+        })
         return out

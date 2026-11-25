@@ -49,7 +49,7 @@ class ComputeAPI:
     def __init__(self) -> None:
         self.tok = _token()
 
-    def request(self, url: str, method: str = "GET", body: dict | None = None) -> dict:
+    def request(self, url: str, method: str = "GET", body: dict | None = None, allow_404: bool = False) -> dict | None:
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(
             url,
@@ -57,18 +57,18 @@ class ComputeAPI:
             method=method,
             headers={"Authorization": "Bearer " + self.tok, "Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=30) as r:
-            raw = r.read().decode()
-            return json.loads(raw) if raw else {}
-
-    def get_optional(self, url: str) -> dict | None:
         try:
-            return self.request(url)
+            with urllib.request.urlopen(req, timeout=30) as r:
+                raw = r.read().decode()
+                return json.loads(raw) if raw else {}
         except urllib.error.HTTPError as exc:
-            if exc.code == 404:
+            if allow_404 and exc.code == 404:
                 return None
             detail = exc.read().decode(errors="replace")
-            raise RuntimeError(f"GET {url} -> {exc.code}: {detail}") from None
+            raise RuntimeError(f"{method} {url} -> HTTP {exc.code}: {detail}") from None
+
+    def get_optional(self, url: str) -> dict | None:
+        return self.request(url, allow_404=True)
 
     def wait_op(self, op: dict, timeout: float = 300.0) -> dict:
         op_url = op["selfLink"]
@@ -103,23 +103,34 @@ def ensure_static_ip(api: ComputeAPI) -> str:
 
 def ensure_cloned_disk(api: ComputeAPI) -> str:
     existing = api.get_optional(f"{ZONE_URI}/disks/{DISK_NAME}")
-    if existing is None:
-        src = api.get_optional(f"{ZONE_URI}/disks/{SOURCE_DISK}")
-        if src is None:
-            raise SystemExit(f"Source cached OSWorld disk {SOURCE_DISK} not found in {ZONE}")
+    if existing is not None:
+        return existing["selfLink"]
+    src = api.get_optional(f"{ZONE_URI}/disks/{SOURCE_DISK}")
+    if src is None:
+        raise SystemExit(f"Source cached OSWorld disk {SOURCE_DISK} not found in {ZONE}")
+    snap_name = "g1-osworld-cache-snap"
+    snap = api.get_optional(f"{BASE_COMPUTE}/global/snapshots/{snap_name}")
+    if snap is None:
         op = api.request(
-            f"{ZONE_URI}/disks?requestId={uuid.uuid4()}",
+            f"{ZONE_URI}/disks/{SOURCE_DISK}/createSnapshot?requestId={uuid.uuid4()}",
             method="POST",
-            body={
-                "name": DISK_NAME,
-                "sizeGb": str(DISK_SIZE_GB),
-                "type": f"{ZONE_URI}/diskTypes/{DISK_TYPE}",
-                "sourceDisk": src["selfLink"],
-                "labels": {"workload": "g1-harbor-opd", "project": "g1"},
-            },
+            body={"name": snap_name, "storageLocations": [REGION]},
         )
         api.wait_op(op, timeout=300.0)
-        existing = api.request(f"{ZONE_URI}/disks/{DISK_NAME}")
+        snap = api.request(f"{BASE_COMPUTE}/global/snapshots/{snap_name}")
+    op = api.request(
+        f"{ZONE_URI}/disks?requestId={uuid.uuid4()}",
+        method="POST",
+        body={
+            "name": DISK_NAME,
+            "sizeGb": str(DISK_SIZE_GB),
+            "type": f"{ZONE_URI}/diskTypes/{DISK_TYPE}",
+            "sourceSnapshot": snap["selfLink"],
+            "labels": {"workload": "g1-harbor-opd", "project": "g1"},
+        },
+    )
+    api.wait_op(op, timeout=300.0)
+    existing = api.request(f"{ZONE_URI}/disks/{DISK_NAME}")
     return existing["selfLink"]
 
 
