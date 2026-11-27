@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
+from collections.abc import Awaitable, Callable
 import inspect
 import json
 import os
@@ -225,6 +226,7 @@ async def run_wave_sync(
     teacher: TeacherScorer | None = None,
     learner: OPDLoRALearner | None = None,
     sglang_admin: Any | None = None,
+    before_rollouts: Callable[[], Awaitable[None]] | None = None,
 ) -> dict[str, Any]:
     """Execute 2-GPU Wave-Sync (lag=0) OPD with streaming 9B scoring, resume, dev checks, and guardrails."""
     out_dir = Path(output_dir)
@@ -232,6 +234,22 @@ async def run_wave_sync(
     t_all = time.monotonic()
 
     train_tasks = load_domain_tasks(config["splits_path"], config["domains"], "train")
+    record_timing = config.get("record_phase_timing", False)
+    clock_offset = time.time() - time.monotonic()
+    sealed_at: dict[str, float] = {}
+
+    def record_phase(phase: str, started: float, *, ended: float | None = None, **details: Any) -> None:
+        if record_timing:
+            end = time.monotonic() if ended is None else ended
+            append_jsonl(out_dir / "phase-timings.jsonl", {
+                "phase": phase,
+                "started_monotonic": started,
+                "ended_monotonic": end,
+                "started_utc": started + clock_offset,
+                "ended_utc": end + clock_offset,
+                **details,
+            })
+
     epochs = int(config.get("epochs", 1))
     batch_size = int(config.get("batch_size", 8))
     max_concurrency = int(config.get("max_concurrency", 8))
@@ -341,13 +359,19 @@ async def run_wave_sync(
         # update_weights_from_disk mode: sync merged-delta shard for v>0 (v0 is already loaded as base).
         if version > 0:
             shard_dir = shm_root / f"v{version}"
+            export_started = time.monotonic()
             await asyncio.to_thread(learner.export_merged_delta_shard, shard_dir)
+            record_phase("weight_export", export_started, wave=version)
+            reload_started = time.monotonic()
             upd = await _call_maybe_async(
                 sglang_admin.update_weights_from_disk,
                 str(shard_dir),
                 flush_cache=True,
                 weight_version=f"v{version}",
             )
+            record_phase("weight_reload", reload_started, wave=version,
+                         requested_version=version,
+                         acknowledged=isinstance(upd, dict) and upd.get("success") is True)
             if isinstance(upd, dict) and upd.get("success") is False:
                 raise RuntimeError(f"SGLang update_weights_from_disk failed: {upd}")
             if prev_shm_dir is not None and prev_shm_dir.exists() and prev_shm_dir != shard_dir:
@@ -356,6 +380,7 @@ async def run_wave_sync(
         return None, round(time.monotonic() - t_sync0, 3)
 
     active_lora_path, init_sync_s = await _sync_policy_to_sglang(learner.policy_version, cur_adapter_dir)
+    record_phase("trainer_startup", t_all)
     if learner.policy_version > 0:
         print(f"[WaveSync] Synced resumed policy v{learner.policy_version} to SGLang in {init_sync_s}s", flush=True)
 
@@ -368,18 +393,33 @@ async def run_wave_sync(
         last_ep: EpisodeRecord | None = None
         for attempt in range(max_resample_attempts + 1):
             ep_dir = out_dir / "episodes" / f"wave-{wave_idx:03d}" / f"slot-{slot_idx:02d}-try{attempt}"
+            attempt_ready = time.monotonic()
+            details = {
+                "wave": wave_idx, "slot": slot_idx, "attempt": attempt,
+                "task_id": item["task_id"], "seed": item["seed"] + attempt * 100000,
+                "policy_version": version,
+            }
             async with sem:
+                admitted = time.monotonic()
                 ep = await rollout_runner.run_episode(
                     run_id=config["run_id"],
                     application=item["application"],
                     task_id=item["task_id"],
                     split="train",
-                    seed=item["seed"] + attempt * 100000,
+                    seed=details["seed"],
                     policy_version=version,
                     lora_path=lora_name,
                     output_dir=ep_dir,
                     return_logprob=True,
                 )
+                sealed = time.monotonic()
+                if record_timing:
+                    sealed_at[ep.episode_id] = sealed
+                record_phase("desktop_slot_wait", attempt_ready, ended=admitted, **details)
+                record_phase("rollout", admitted, ended=sealed, episode_id=ep.episode_id,
+                             status=ep.status, reward=ep.reward, tokens=ep.total_output_tokens,
+                             reset_seconds=ep.reset_seconds, standby_seconds=ep.wait_standby_seconds,
+                             verify_seconds=ep.verify_seconds, **details)
             last_ep = ep
             if ep.status not in {"environment_error", "infrastructure_error"} and ep.trainable_turns:
                 return ep
@@ -391,6 +431,10 @@ async def run_wave_sync(
         return last_ep
 
     try:
+        if before_rollouts is not None:
+            ready_started = time.monotonic()
+            await before_rollouts()
+            record_phase("pool_ready_wait", ready_started)
         while cursor + batch_size <= len(schedule):
             if max_updates is not None and updates_this_invocation >= int(max_updates):
                 break
@@ -399,6 +443,7 @@ async def run_wave_sync(
             version = learner.policy_version
             wave_label = f"opd_v{version}"
             t_wave0 = time.monotonic()
+            sealed_at.clear()
 
             print(f"[Wave {wave_idx}] Launching {batch_size} concurrent rollouts with {wave_label} ({weight_sync_mode})...", flush=True)
             rollout_tasks = [
@@ -423,7 +468,14 @@ async def run_wave_sync(
                     invalid_actions += 1
 
                 async with teacher_lock:
+                    score_started = time.monotonic()
+                    if record_timing:
+                        record_phase("teacher_wait", sealed_at[ep.episode_id], ended=score_started,
+                                     wave=wave_idx, episode_id=ep.episode_id, tokens=ep.total_output_tokens)
                     tgts, sc_stats = await asyncio.to_thread(teacher.score_episode, ep)
+                    record_phase("teacher_score", score_started, wave=wave_idx, episode_id=ep.episode_id,
+                                 tokens=sc_stats.get("scored_tokens"), input_tokens=sc_stats.get("input_tokens"),
+                                 score_seconds=sc_stats["wall_seconds"], reload_seconds=sc_stats.get("reload_seconds"))
                 score_times.append(sc_stats["wall_seconds"])
                 batch_eps.append(ep)
                 batch_targets.append(tgts)
@@ -460,9 +512,15 @@ async def run_wave_sync(
 
             # Offload teacher if sharing one GPU with learner (2-GPU mode keeps both resident on GPU 1 if headroom permits).
             if config.get("offload_teacher_during_backward", False) and hasattr(teacher, "offload_to_cpu"):
+                offload_started = time.monotonic()
                 teacher.offload_to_cpu()
+                record_phase("teacher_offload", offload_started, wave=wave_idx)
 
+            learner_started = time.monotonic()
             update_stats = await asyncio.to_thread(learner.update_on_batch, batch_eps, batch_targets)
+            record_phase("learner_update", learner_started, wave=wave_idx,
+                         forward_backward_seconds=update_stats.get("forward_backward_seconds"),
+                         optimizer_and_digest_seconds=update_stats.get("optimizer_and_digest_seconds"))
             cursor += batch_size
             updates_this_invocation += 1
 
@@ -474,10 +532,13 @@ async def run_wave_sync(
             total_turns_in_wave = sum(len(e.turns) for e in batch_eps)
             invalid_turn_rate = invalid_actions / max(total_turns_in_wave, 1)
             invalid_episode_rate = invalid_actions / max(len(batch_eps), 1)
+            probe_started = time.monotonic()
             probe_kl = await asyncio.to_thread(learner.compute_probe_kl_to_base, probe_turns) if probe_turns else 0.0
+            record_phase("learner_probe", probe_started, wave=wave_idx)
 
             # Atomic publish + resumable checkpoint save + live SGLang sync.
             new_version = learner.policy_version
+            checkpoint_started = time.monotonic()
             ckpt_path = learner.save_checkpoint({
                 "cursor": cursor,
                 "base_think_chars": base_think_chars,
@@ -486,9 +547,14 @@ async def run_wave_sync(
                 "prev_dev_score": prev_dev_score,
                 "consecutive_dev_drops": consecutive_dev_drops,
             })
+            record_phase("checkpoint_save", checkpoint_started, wave=wave_idx)
             new_adapter_dir = learner.adapters_dir / f"v{new_version}"
             new_lora_name = f"opd_v{new_version}"
             active_lora_path, sync_seconds = await _sync_policy_to_sglang(new_version, new_adapter_dir)
+            record_phase("wave", t_wave0, wave=wave_idx, policy_version=version, published_version=new_version,
+                         episode_ids=[ep.episode_id for ep in batch_eps],
+                         episodes_in_batch=update_stats["episodes_in_batch"],
+                         tokens_in_batch=update_stats.get("tokens_in_batch"))
 
             wave_wall = round(time.monotonic() - t_wave0, 3)
             rec = {

@@ -25,9 +25,9 @@ PORT="${G1_SGLANG_PORT:-30000}"
 
 mkdir -p "$OUTPUT_DIR" /pscratch/sd/u/YOUR_NERSC_USER/g1-opd/logs
 
-# Background GPU telemetry every 5 seconds.
-nvidia-smi --query-gpu=timestamp,index,utilization.gpu,memory.used,memory.total,power.draw \
-    --format=csv -l 5 > "$OUTPUT_DIR/gpu-metrics.csv" &
+# UTC timestamps align GPU samples with the trainer's phase records.
+TZ=UTC nvidia-smi --query-gpu=timestamp,index,utilization.gpu,memory.used,memory.total,power.draw \
+    --format=csv -l "${G1_GPU_SAMPLE_SECONDS:-5}" > "$OUTPUT_DIR/gpu-metrics.csv" &
 NSMI_PID=$!
 
 cleanup() {

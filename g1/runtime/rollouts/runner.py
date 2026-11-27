@@ -100,6 +100,7 @@ class HarborBridge:
         self.recent_hashes: list[str] = []
         self.step_actions: list[list[str]] = []
         self.step_wall_seconds: list[float] = []
+        self.step_rpc_seconds: list[float] = []
 
     def _save_png(self, raw: bytes, label: str) -> bytes:
         path = self.output_dir / "observations" / f"{label}.png"
@@ -189,10 +190,12 @@ class HarborBridge:
             else:
                 raise ModelActionError(f"unsupported canonical action: {name}")
 
+        rpc_started = time.monotonic()
         try:
             res = await self.session.step(commands, pause=self.post_action_delay)
         except HarborPoolError as exc:
             raise EnvironmentError(f"Harbor step failed: {exc}") from exc
+        self.step_rpc_seconds.append(time.monotonic() - rpc_started)
 
         raw = self._save_png(res["screenshot_bytes_raw"], f"{index:04d}")
         self.recent_commands.append(tuple(commands))
@@ -370,7 +373,9 @@ class HarborRolloutRunner:
                     model_output_error=hook.model_errors.get(t_idx),
                     prompt_tokens=rec.get("prompt_tokens"),
                     completion_tokens=rec.get("completion_tokens"),
+                    gen_wall_seconds=rec.get("gen_wall_seconds", 0.0),
                     step_wall_seconds=bridge.step_wall_seconds[idx] if (bridge and idx < len(bridge.step_wall_seconds)) else 0.0,
+                    step_rpc_seconds=bridge.step_rpc_seconds[idx] if (bridge and idx < len(bridge.step_rpc_seconds)) else None,
                 )
             )
 

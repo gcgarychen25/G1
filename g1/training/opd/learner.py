@@ -213,11 +213,13 @@ class OPDLoRALearner:
             self.optimizer.zero_grad(set_to_none=True)
             raise FloatingPointError(f"Non-finite gradient norm detected: {grad_norm}")
 
+        optimizer_started = time.monotonic()
         before_digest = _lora_state_digest(self.model)
         self.optimizer.step()
         self.optimizer.zero_grad(set_to_none=True)
         self.policy_version += 1
         after_digest = _lora_state_digest(self.model)
+        optimizer_and_digest_seconds = time.monotonic() - optimizer_started
 
         peak_vram_gb = (
             round(torch.cuda.max_memory_allocated(self.device) / (1024**3), 2)
@@ -242,6 +244,8 @@ class OPDLoRALearner:
             "lora_l2_norm": after_digest["lora_l2_norm"],
             "peak_vram_gb": peak_vram_gb,
             "wall_seconds": round(wall, 3),
+            "forward_backward_seconds": optimizer_started - t0,
+            "optimizer_and_digest_seconds": optimizer_and_digest_seconds,
             "tokens_per_sec": round(total_tokens / max(wall, 1e-6), 1),
         }
 

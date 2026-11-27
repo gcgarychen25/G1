@@ -43,6 +43,7 @@ class TurnRecord:
     completion_tokens: int | None = None
     gen_wall_seconds: float = 0.0
     step_wall_seconds: float = 0.0
+    step_rpc_seconds: float | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "TurnRecord":

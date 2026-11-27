@@ -200,6 +200,7 @@ def test_wave_sync_update_weights_from_disk_mode(tmp_path, monkeypatch):
         "drift_halt_threshold": 5.0,
         "weight_sync_mode": "update_weights_from_disk",
         "eval_every_epoch": False,
+        "record_phase_timing": True,
         "seed": 42,
         "server": {"base_url": "http://127.0.0.1:30000"},
     }
@@ -220,6 +221,13 @@ def test_wave_sync_update_weights_from_disk_mode(tmp_path, monkeypatch):
     assert len(exported) == 1
     assert len(admin.disk_updates) == 1
     assert admin.disk_updates[0][1] is True and admin.disk_updates[0][2] == "v1"
+    phases = [json.loads(line) for line in (tmp_path / "run_disk" / "phase-timings.jsonl").read_text().splitlines()]
+    reload = next(row for row in phases if row["phase"] == "weight_reload")
+    wave = next(row for row in phases if row["phase"] == "wave")
+    assert reload["acknowledged"] and reload["ended_monotonic"] <= wave["ended_monotonic"]
+    assert wave["episodes_in_batch"] == 2
+    assert {row["episode_id"] for row in phases if row["phase"] == "teacher_score"} == set(wave["episode_ids"])
+    assert all(row["ended_utc"] >= row["started_utc"] for row in phases)
 
 
 def test_wave_sync_invalid_action_rate_is_per_turn(tmp_path):

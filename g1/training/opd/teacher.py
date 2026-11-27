@@ -150,21 +150,26 @@ class LocalHFTopKTeacher(TeacherScorer):
 
     @torch.inference_mode()
     def score_episode(self, episode: EpisodeRecord) -> tuple[list[TeacherTopKTargets], dict[str, Any]]:
+        reload_started = time.monotonic()
         self.reload_to_gpu()
         t0 = time.monotonic()
         targets: list[TeacherTopKTargets] = []
         total_tokens = 0
+        total_input_tokens = 0
         for turn in episode.trainable_turns:
             inputs, target_ids = build_turn_model_inputs(self.processor, turn, episode.episode_dir)
             logits = forward_response_logits(self.model, inputs, len(turn.output_ids), self.device)
             tgt = pack_teacher_topk(logits, target_ids, k=self.k, tau=self.tau).cpu()
             targets.append(tgt)
             total_tokens += len(turn.output_ids)
+            total_input_tokens += inputs["input_ids"].shape[-1]
         wall = time.monotonic() - t0
         stats = {
             "episode_id": episode.episode_id,
             "scored_turns": len(targets),
             "scored_tokens": total_tokens,
+            "input_tokens": total_input_tokens,
+            "reload_seconds": t0 - reload_started,
             "wall_seconds": round(wall, 3),
             "tokens_per_sec": round(total_tokens / max(wall, 1e-6), 1),
         }

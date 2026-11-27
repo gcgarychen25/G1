@@ -52,6 +52,7 @@ def test_sglang_client_forwards_opd_decoding_lora_and_extracts_logprobs(tmp_path
     assert out["output_ids"] == [101, 202, 303]
     assert out["behavior_logprobs"] == [-0.1, -0.25, -0.05]
     assert out["finish_reason"] == "stop"
+    assert client.turn_records[0]["gen_wall_seconds"] > 0
 
     res_unload = asyncio.run(client.unload_lora_adapter("chrome_v1"))
     assert res_unload["status"] == "ok"

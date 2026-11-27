@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -138,7 +139,9 @@ class SGLangClient:
                    "messages": messages,
                    **({"lora_path": active_lora} if active_lora else {}),
                    **({"return_logprob": True} if want_logprob else {})}))
+        request_started = time.monotonic()
         result = await asyncio.to_thread(self._request, "/generate", payload)
+        gen_wall_seconds = time.monotonic() - request_started
         write_json(turn_dir / "response.json", safe_value(result))
         try:
             text = result["text"]
@@ -185,5 +188,6 @@ class SGLangClient:
             "behavior_logprobs": behavior_logprobs or [],
             "prompt_tokens": meta.get("prompt_tokens"),
             "completion_tokens": meta.get("completion_tokens"),
+            "gen_wall_seconds": gen_wall_seconds,
         })
         return out
