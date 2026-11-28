@@ -192,6 +192,7 @@ def main() -> int:
     parser.add_argument("--lrs", nargs="+", type=float, default=[1e-5, 2e-5, 5e-5])
     parser.add_argument("--ngpu", type=int, default=4)
     parser.add_argument("--warmup-ratio", type=float, default=0.15)
+    parser.add_argument("--baseline-json", default=None, help="Optional precomputed Step-0 ep2 baseline JSON.")
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
 
@@ -207,8 +208,12 @@ def main() -> int:
     print("[Stage 2 Dual-NLL Probe] Building 640-traj (460 office + 180 replay) 20-step subset...", flush=True)
     probe_train_dir = build_probe_train_subset(data_root / "specialist_office", work_dir)
 
-    print("[Stage 2 Dual-NLL Probe] Scoring Step-0 Stage 1 Champion `ep2` on all 3 disjoint val sets...", flush=True)
-    ep2_val = evaluate_multi_val_nll(args.model_path, args.init_adapter_path, val_dirs)
+    if args.baseline_json and Path(args.baseline_json).is_file():
+        print(f"[Stage 2 Dual-NLL Probe] Loading precomputed Step-0 ep2 baseline from {args.baseline_json}", flush=True)
+        ep2_val = json.loads(Path(args.baseline_json).read_text())
+    else:
+        print("[Stage 2 Dual-NLL Probe] Scoring Step-0 Stage 1 Champion `ep2` on all 3 disjoint val sets...", flush=True)
+        ep2_val = evaluate_multi_val_nll(args.model_path, args.init_adapter_path, val_dirs)
     print(f"Step-0 ep2 baseline:\n{json.dumps(ep2_val, indent=2)}", flush=True)
 
     policy = work_dir / "probe-policy.json"

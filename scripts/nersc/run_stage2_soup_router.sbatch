@@ -25,6 +25,10 @@ nvidia-smi --query-gpu=index,name,memory.total --format=csv
 if [ "$MODE" = "router" ]; then
     ROUTER_DIR="${ROUTER_DIR:-/pscratch/sd/u/YOUR_NERSC_USER/g1-stage2-data/router_val_300}"
     OUT="${OUT:-/pscratch/sd/u/YOUR_NERSC_USER/g1-stage2/router-val-300-results.json}"
+    ADAPTER_ARGS=()
+    if [ -n "${ADAPTER_DIR:-}" ]; then
+        ADAPTER_ARGS=(--adapter-dir "$ADAPTER_DIR")
+    fi
     podman-hpc run --rm --gpu --ipc=host \
         -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
         -w "$REPO" -e PYTHONPATH="$REPO" -e HF_HUB_OFFLINE=1 \
@@ -32,6 +36,7 @@ if [ "$MODE" = "router" ]; then
         "$TRAIN_PY" scripts/nersc/stage2_soup_and_router.py router \
             --model-path "$MODEL" \
             --router-dir "$ROUTER_DIR" \
+            "${ADAPTER_ARGS[@]+"${ADAPTER_ARGS[@]}"}" \
             --output "$OUT"
 elif [ "$MODE" = "soup" ]; then
     EP2="${EP2:-/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-gen/runs/stage1-gpt55-5k-2ep-r64-p2/adapter}"

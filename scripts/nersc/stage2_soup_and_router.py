@@ -204,6 +204,7 @@ def cmd_soup(args: argparse.Namespace) -> int:
 def cmd_router(args: argparse.Namespace) -> int:
     import torch
     from PIL import Image
+    from peft import PeftModel
     from transformers import AutoModelForImageTextToText, AutoProcessor
 
     router_dir = Path(args.router_dir)
@@ -220,6 +221,8 @@ def cmd_router(args: argparse.Namespace) -> int:
         trust_remote_code=False,
         attn_implementation="sdpa",
     ).to(device)
+    if args.adapter_dir:
+        model = PeftModel.from_pretrained(model, args.adapter_dir).to(device)
     model.eval()
 
     classes = ("office", "multi_apps", "general")
@@ -298,7 +301,8 @@ def cmd_router(args: argparse.Namespace) -> int:
     lat_sorted = sorted(latencies_ms)
     report = {
         "schema_version": 1,
-        "router_kind": "zero_shot_qwen35_4b_base_nothink",
+        "router_kind": f"adapter_router:{Path(args.adapter_dir).name}" if args.adapter_dir else "zero_shot_qwen35_4b_base_nothink",
+        "adapter_dir": args.adapter_dir,
         "count": total,
         "correct": correct,
         "accuracy": round(correct / total, 4),
@@ -339,6 +343,7 @@ def main() -> int:
     p_router = sub.add_parser("router")
     p_router.add_argument("--model-path", required=True)
     p_router.add_argument("--router-dir", required=True)
+    p_router.add_argument("--adapter-dir", default=None)
     p_router.add_argument("--output", required=True)
     p_router.add_argument("--limit", type=int, default=None)
 

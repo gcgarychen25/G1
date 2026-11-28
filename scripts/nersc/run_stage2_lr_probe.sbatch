@@ -26,6 +26,15 @@ NGPU=$(nvidia-smi --query-gpu=index --format=csv,noheader | wc -l | tr -d ' ')
 echo "[$(date -u +%H:%M:%SZ)] Node=$(hostname) Job=$SLURM_JOB_ID NGPU=$NGPU"
 nvidia-smi --query-gpu=index,name,memory.total --format=csv
 
+LRS="${LRS:-1e-5 2e-5 5e-5}"
+BASELINE_JSON="${BASELINE_JSON:-}"
+OUT_JSON="${OUT_JSON:-$WORK/stage2-lr-probe-results.json}"
+BASE_ARGS=()
+if [ -n "$BASELINE_JSON" ]; then
+    BASE_ARGS=(--baseline-json "$BASELINE_JSON")
+fi
+
+# shellcheck disable=SC2086
 podman-hpc run --rm --gpu --net=host --ipc=host \
     -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
     -w "$REPO" \
@@ -43,9 +52,10 @@ podman-hpc run --rm --gpu --net=host --ipc=host \
         --data-root "$DATA_ROOT" \
         --cua-checkout "$CUA" \
         --work-dir "$WORK" \
-        --lrs 1e-5 2e-5 5e-5 \
+        --lrs $LRS \
         --ngpu "$NGPU" \
         --warmup-ratio 0.15 \
-        --output "$WORK/stage2-lr-probe-results.json"
+        "${BASE_ARGS[@]+"${BASE_ARGS[@]}"}" \
+        --output "$OUT_JSON"
 
 echo "[$(date -u +%H:%M:%SZ)] Stage 2 Dual-NLL probe DONE."
