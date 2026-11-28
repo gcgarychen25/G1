@@ -81,56 +81,69 @@ flowchart LR
 
 ---
 
-### Stage 2 — Domain-Specialized S-LoRA & Concurrent Multi-Adapter Routing (`NEXT — IN PROGRESS`)
-**Objective:** Lift our two highest-headroom, deterministic desktop failure domains (**LibreOffice Suite** + **`multi_apps`**, representing **75% of all Stage 1 unsolved tasks**, deliberately excluding Chrome due to live-website anti-bot noise) while proving **zero off-domain regression** via concurrent multi-adapter S-LoRA serving and **causal specialization lift** over a matched-budget general control.
+### Stage 2 — Domain-Specialized S-LoRA & Concurrent Multi-Adapter Routing (`ACTIVE — SCOUTING MULTI_APPS FIRST`)
+**Objective:** Test whether horizon-weighted, 3-phase domain-annealed S-LoRA specialization + live multi-adapter routing lifts our highest-headroom deterministic failure domains (**`multi_apps`** and **LibreOffice Suite**, representing **75% of all Stage 1 unsolved tasks**, deliberately excluding Chrome due to live-website anti-bot noise) above Stage 1 `ep2` (`43.8%`) and a matched-budget general control — using a **scout-first gate on `specialist_multiapp`** before committing compute to `specialist_office` and `general_matched_ctrl`.
 
 - **Failure-Trace Diagnosis Driving Stage 2 (`ep2_think` audit, `36` failures):**
   - Solved tasks (`28`): mean **`8.8` turns** (matching Stage 1's `8.5`-turn training average).
   - Failures (`36`): **`58%` (`21/36`) false-confidence premature `Done.` (`response` tool) at mean `15.9` turns** (`4/5` Calc failures, `7/14` `multi_apps` failures) + **`42%` (`15/36`) hit `max_steps=30`** (`7/14` `multi_apps`, `3/5` Impress); **`0`** token-cap truncations (max response `1,297` chars).
-- **Data Source & Horizon-Aware Curation (Already Staged, Zero Download):**
-  - Strictly disjoint **`5,945` UNSEEN** verifier-successful `gpt5_5 + <think>` trajectories remaining in `/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-data/raw-shards` (`Stage 2 ∩ Stage 1 = ∅`, zero eval family overlap).
-  - **Length/Complexity-Aware Sampling:** Upsample **medium-to-long-horizon unseen trajectories (`≥ 6–8` turns)** inside LibreOffice and `multi_apps` (retaining a calibrated fraction of shorter trajectories) so Stage 2 directly targets the 10–25 turn reasoning, dialog-handling, and end-of-task verification regime where Stage 1 fails.
-- **3-Phase Smooth Domain Annealing + Cold-Start Protection (Option A — 2 Specialists + 1 Causal Control):**
-  - All 3 runs initialize from Stage 1 Champion **`ep2`** (`init_adapter_path = p2/adapter`, keeping every adapter a standalone **`364 MiB` `safe8` `r=64` LoRA** over the single frozen `Qwen3.5-4B` base), using **`15%` linear warmup** (to protect against AdamW `m_t, v_t` cold-start shock) + **lower cosine peak LR** selected by a **5-min Dual-NLL Mini-Probe** (`LR ∈ {1e-5, 2e-5, 5e-5}` scored simultaneously on family-disjoint **`val_nll_target`** AND **`val_nll_nontarget`**!).
-  - **3-Phase Domain Annealing Schedule** implemented inside super-block `TrajectoryLengthSampler` (preserving `~15,000 tok/s` / `96%` GPU util):
-    - **Phase 1 (first `25%` of steps, warmup → peak LR):** **`50%` target / `50%` general replay** (`16/16` per `GBS=32` step) — gentle manifold entry.
-    - **Phase 2 (middle `50%` of steps, mid cosine):** **`75%` target / `25%` general replay** (`24/8`) — concentrated domain specialization.
-    - **Phase 3 (final `25%` of steps, low-LR cooldown):** **`85%` target / `15%` general replay** (`27/5`) — domain sharpening with a permanent `15%` replay floor blocking late recency forgetting.
-  - **The 3 Stage 2 Adapters (`~4–5` A100-hrs each):**
-    1. **`specialist_office`** (`libreoffice_calc` + `libreoffice_impress` + `libreoffice_writer`; `22/64` eval tasks, `13` unsolved)
-    2. **`specialist_multiapp`** (`multi_apps`; `18/64` eval tasks, `14` unsolved)
-    3. **`general_matched_ctrl`** *(Causal Control)* — exact same optimizer step budget, warmup, LR, and unseen trajectory count, sampled uniformly across all 10 domains.
-- **Free-Lunch LoRA Weight Souping (`WiSE-FT`) Before Live Eval:**
-  - Because `θ_ep2` and `θ_specialist` share linear mode connectivity, interpolate on CPU (`0` GPU-hrs, 2 s): `θ_soup(α) = (1 - α)·θ_ep2 + α·θ_specialist` for `α ∈ {0.5, 0.75, 1.0}` and evaluate on disjoint dual-NLL val (`val_nll_target` vs. `val_nll_nontarget`) to pick the Pareto-optimal adapter before OSWorld evaluation.
-- **Step-0 Router & Evaluation Protocol (`eval64`, `DP=2` `vLLM 0.34.0 --enable-lora` + `pd-balanced` SSD option):**
-  - **Zero-Shot Step-0 Base Router:** Uses the already-loaded `Qwen3.5-4B` base (`lora_request=None`, `enable_thinking=False`, `<10` tokens, `<0.2s`, `0` extra VRAM) to classify `(instruction + initial 1920×1080 screenshot) → {"office", "multi_apps", "general"}` once per episode; validated first on **`300` labeled unseen `gpt5_5` trajectories** (`≥ 90%` accuracy gate; train a 2-min `router_lora` only if zero-shot misses the `office` vs. `multi_apps` boundary).
-  - **Unrouted Evals:** Score `specialist_office`, `specialist_multiapp`, and `general_matched_ctrl` individually across all 64 tasks → transparent target-domain lift vs. non-target forgetting.
-  - **Live Concurrent S-LoRA Routed Eval:** Load `base`, `ep2`, `specialist_office`, and `specialist_multiapp` simultaneously in **ONE `vLLM 0.34.0 --enable-lora` server**, reporting **both** end-to-end **Predicted-Router S-LoRA** (zero oracle leakage) and **Oracle-Routed S-LoRA** (upper bound) plus real mixed-adapter serving latency/throughput!
-- **Stage 2 Estimated Budget:** `~14–18` A100-hrs training + `~4–5` A100-hrs & `~$2.50` GCP evaluation.
+- **Stage 2 Data Export (`COMPLETE`, Job `62165445`, `11m48s`, `0` GPU-hrs, commit `60d5e06`):**
+  - Strictly Stage-1-disjoint unseen pool audited (`5,915` eligible `gpt5_5 + <think>` trajs across 745 shards; `55%` of unseen Calc is trivial `1–5` turns!).
+  - Exported all 7 strictly provenance-verified bundles sharing `35,667` content-addressed PNGs (**`0` Stage 1 overlap**, **`0` train/val parent-family overlap across `23` held-out val families**, **`0` `router_val_300` train overlap**):
+    - `specialist_multiapp`: `1,280` trajs (`920` `multi_apps` + `360` replay, **`78.7% ≥ 6` turns**, mean `10.33` turns)
+    - `specialist_office`: `1,280` trajs (`920` balanced `307/307/306` LibreOffice + `360` replay, **`78.7% ≥ 6` turns**, mean `9.32` turns)
+    - `general_matched_ctrl`: `1,280` trajs (proportional across all 10 domains, **`79.9% ≥ 6` turns**, mean `9.44` turns)
+    - Family-disjoint val splits: `val_office` (`48`), `val_multiapp` (`48`), `val_nontarget` (`48`), plus `router_val_300` (`100/100/100`).
+  - Receipt: [stage2-export-summary.json](../output/stage2-specialists/stage2-export-summary.json).
+- **Dual-NLL Mini-Probe (`COMPLETE`, Jobs `62166962` + `62172811`, commit `d0686e9`):**
+  - Step-0 `ep2` family-disjoint perplexity independently confirmed our domain targeting: `val_nontarget = 0.3211 (ppl 1.379)` < `val_office = 0.3301 (ppl 1.391)` << **`val_multiapp = 0.4012 (ppl 1.494)`**.
+  - 20-step 3-phase annealing probe (`15%` warmup, `50/50 → 75/25 → 87.5/12.5`, `14,800–15,300 tok/s`) established a sharp inverted-U optimum at **`LR = 2e-5`**:
+    - `1e-5`: `Δval_office = -0.00414`, `Δval_nontarget = -0.00390`, `Δval_multiapp = -0.00498`
+    - **`2e-5` (Locked Winner):** **`Δval_office = -0.00455`**, **`Δval_nontarget = -0.00424`** (zero forgetting!), **`Δval_multiapp = -0.00564`**
+    - `5e-5`: `Δval_office = -0.00338`, `Δval_nontarget = -0.00133`, `Δval_multiapp = -0.00358` (overshot on all 3!)
+  - **Scaling-law observation:** Small, broadly symmetric `ΔNLL` (`~-0.0045` vs. Stage 1's `-0.538`) signals SFT is entering its diminishing-returns tail — motivating our **scout-first gate on `specialist_multiapp`** before launching `specialist_office` + `general_matched_ctrl`.
+  - Receipt: [stage2-dual-nll-probe.json](../output/stage2-specialists/stage2-dual-nll-probe.json).
+- **Step-0 Semantic Router (`COMPLETE — PASSED ≥ 90% GATE`, Jobs `62163610` → `62166939` → `62170417`, commits `355ebc6`/`889efee`):**
+  - Zero-shot `Qwen3.5-4B` base (`enable_thinking=False`) scored `75.67%` (`48%` `multi_apps` recall, failing the `≥ 90%` gate due to text-only bias).
+  - Trained a 1-epoch supervised multimodal **`router_lora`** (`safe8 r=64`, `1,950` balanced Step-0 `(screenshot + instruction)` pairs, `26.5 min` on `1× A100`): jumped to **`91.67%` on `router_val_300`** and **`93.57%` on `280` strict parent-family-disjoint unseen trajectories** (`100%` recall on Calc/Impress/Writer, `95.2%` `multi_apps` precision). Served inside the same `vLLM 0.34.0 --enable-lora` engine (`0` extra base VRAM).
+  - Receipts: [router-val-300-results.json](../output/stage2-specialists/router-val-300-results.json) · [router-lora-val-300-results.json](../output/stage2-specialists/router-lora-val-300-results.json).
+- **Scout-First Execution & Free-Lunch LoRA Weight Souping (`WiSE-FT`):**
+  1. **Scout Run (NOW):** Train **`specialist_multiapp`** (`80` steps = `1,280 × 2 ep` @ `LR = 2e-5`, `15%` warmup, 3-phase `50/50 → 75/25 → 87.5/12.5` annealing via `DomainAnnealingTrajectorySampler`, `init_adapter_path = ep2`, `~8.5` A100-hrs).
+  2. **Post-Scout Gate:** Run CPU `WiSE-FT` LoRA souping `θ_soup(α) = (1 - α)·θ_ep2 + α·θ_specialist` (`α ∈ {0.5, 0.75, 1.0}` across Epoch 1 & Epoch 2) on `val_multiapp` / `val_office` / `val_nontarget` (and optionally live `multi_apps` `eval64` check). Decide from measured domain-divergence & rollout lift whether to launch `specialist_office` + `general_matched_ctrl` or pivot directly to Stage 3 Online GRPO!
+- **Stage 2 Evaluation Protocol (`scripts/eval/stage2_slora/`, `DP=2` `vLLM 0.34.0 --enable-lora`):**
+  - Keep all `eval64` evaluations **100% unhinted (`H = 0`)**; log CUA-Lite's continuous partial-credit **MER** alongside binary **Full Solves** to increase ranking SNR without altering eval parity.
+  - Report both unrouted specialist/control scores and live concurrent **Predicted-Router (`router_lora`)** vs. **Oracle-Routed** S-LoRA scores plus mixed-adapter serving latency/throughput.
 
 ---
 
-### Stage 3 — Online Multimodal LoRA GRPO RL (`PLANNED — AFTER STAGE 2`)
-**Objective:** Close the full post-training loop (**SFT → Domain S-LoRA → Online Verifiable RL**) and directly attack SFT's exposure-bias wall (`58%` false-confidence early `Done.` stops + `42%` lack of off-policy recovery) using authentic OSWorld verifier rewards.
+### Stage 3 — Online Multimodal LoRA GRPO RL with Cognitive Hint Annealing (`PLANNED — AFTER STAGE 2`)
+**Objective:** Close the full post-training loop (**SFT → Domain S-LoRA → Online Verifiable RL**) and directly attack SFT's exposure-bias wall (`58%` false-confidence early `Done.` stops + `42%` lack of off-policy recovery) using authentic OSWorld verifier rewards — incorporating **Hinted-Scaling-inspired Cognitive Hint Annealing (`H → 0`)** (adapted from van Adrichem et al., `arXiv:2611.02270`) to overcome `0/G` reward sparsity without brittle GUI click replay.
 
 - **Step 3.0 — Pre-RL `pass@4` Headroom Diagnostic (Industry Best Practice):**
-  - Before spending RL training compute, run `pass@4` (`temperature = 0.7`) on a small slice of tasks where our SFT champion failed at `temperature = 0.0`. Confirms whether failed tasks sit inside the student's sampling distribution (`pass@4 >> pass@1` → high RL signal, directly guiding GRPO task selection!).
-- **Architecture (`g1/training/async_grpo/` — clean, minimal, reusing 100% of verified Stage 0–2 components):**
-  1. **Policy Serving (`vLLM 0.34.0 --enable-lora`):** Serve current LoRA policy `rl_step_k` (`safe8`, `r=64`, initialized from best Stage 1/2 S-LoRA checkpoint). After each GRPO optimizer update, save `rl_step_{k+1}` (`364 MiB`, ~2 s) and **hot-swap `LoRARequest` path with 0-second restart**!
-  2. **Group Rollout Collection (`Lite.OSWorld`):** Sample **`G = 4` (or `8`) rollouts per task** from identical clean OSWorld initial states (`temperature = 0.7`, `top_p = 0.95`) on verifiable training/synthetic tasks (strictly disjoint from held-out eval!), recording exact prompt token IDs, `1920×1080` screenshots, sampled action/`<think>` token IDs, and serving log-probabilities, graded by the authentic OSWorld verifier (`r_i ∈ [0, 1]`).
+  - Before spending RL training compute, run `pass@4` (`temperature = 0.7`) on a slice of tasks where our SFT champion failed at `temperature = 0.0`. Partitions failed tasks cleanly into:
+    - **Active GRPO tasks (`1/4 – 3/4` solves):** immediate non-zero group variance (`std(r) > 0`).
+    - **Dead-reward tasks (`0/4` solves):** prime targets for Cognitive Hint Annealing (`H → 0`).
+- **Step 3.1 — Cognitive Hint Annealing (`H → 0`) & Optional `pass@4` RFT/DPO Warm-Start:**
+  - *Why not GUI pixel/click replay?* Deterministic click replay in OSWorld is brittle to window/focus timing and requires matched Docker verifiers for synthetic traces.
+  - *Cognitive Prompt Hints (`H → 0`):* On `0/4`-dead verifiable OSWorld training tasks, inject concise high-level subgoal hints (no coordinates) at hint level $H \in \{0.5, 0.25\}$ during Wave 1–2 to lift solve rate from `0/4 → 1–3/4` (unlocking real OSWorld verifier signal), then anneal $H \to 0$ in Wave 3–4 (or **context-distill**: collect verified `r = 1` trajectories under $H > 0$ and update the unhinted $H = 0$ policy with importance-clipped GRPO/RFT!). Keep a mix of unhinted $H = 0$ tasks in every wave so the policy also learns self-recovery from its own errors.
+  - *Optional Low-Variance Warm-Start:* Run rejection-sampled SFT / DPO on contrasting `pass@4` win/loss pairs before online GRPO, and explicitly weight negative advantages on premature `Done.` (`response` tool) tokens when `r = 0`.
+- **Architecture (`g1/training/async_grpo/` — reusing 100% of verified Stage 0–2 components):**
+  1. **Policy Serving (`vLLM 0.34.0 --enable-lora`):** Serve current LoRA policy `rl_step_k` (`safe8`, `r=64`, initialized from best Stage 1/2 S-LoRA checkpoint). After each GRPO update, save `rl_step_{k+1}` (`364 MiB`, ~2 s) and **hot-swap `LoRARequest` path with 0-second restart**.
+  2. **Group Rollout Collection (`Lite.OSWorld`):** Sample **`G = 4` (or `8`) rollouts per task** from identical clean OSWorld initial states (`temperature = 0.7`, `top_p = 0.95`) on verifiable training tasks strictly disjoint from held-out eval, recording exact prompt token IDs, `1920×1080` screenshots, sampled action/`<think>` token IDs, and serving log-probabilities, graded by the authentic OSWorld verifier (`r_i ∈ [0, 1]`).
   3. **GRPO Policy Update (`safe8` BF16 LoRA Learner):**
      - Filter zero-variance groups (`std(r) == 0`) to maximize signal-to-noise.
-     - Group-normalized advantages: `A_i = (r_i - mean(r)) / (std(r) + 1e-6)` applied across supervised assistant tokens (directly penalizing false-confidence `Done.` with `A_i < 0` and reinforcing verified completions with `A_i > 0`!).
-     - Clipped PPO/GRPO surrogate objective (`eps_clip = 0.2`) using exact serving `old_logp` + KL penalty (`beta_kl = 0.01–0.04`) against the **frozen SFT reference LoRA** (zero extra base-model memory — just toggle adapter weights!).
-     - Log per-wave reward mean/std, non-zero-variance fraction, policy KL, clip fraction, grad norm, response length, and stale-policy assertions (`0` version mixing).
-  4. **Verification Gate:** Complete **≥ 3–5 end-to-end rollout → verifier reward → GRPO update → LoRA hot-swap → next-wave rollout cycles**, verify checkpoint save/reload integrity, and run matched `eval64` before/after comparison.
+     - Group-normalized advantages: `A_i = (r_i - mean(r)) / (std(r) + 1e-6)` applied across supervised assistant tokens (penalizing false-confidence `Done.` with `A_i < 0` and reinforcing verified completions with `A_i > 0`).
+     - Clipped PPO/GRPO surrogate objective (`eps_clip = 0.2`) using exact serving `old_logp` + KL penalty (`beta_kl = 0.01–0.04`) against the **frozen SFT reference LoRA** (zero extra base-model memory — toggle adapter weights).
+     - Log per-wave reward mean/std, non-zero-variance fraction, hint-level schedule $H$, policy KL, clip fraction, grad norm, response length, and stale-policy assertions (`0` version mixing).
+  4. **Verification Gate:** Complete **≥ 3–5 end-to-end rollout → verifier reward → GRPO update → LoRA hot-swap → next-wave rollout cycles**, verify checkpoint save/reload integrity, and run matched unhinted `eval64` before/after comparison.
 - **Stage 3 Estimated Budget:** `~12–20` A100-hrs + `~$4–6` GCP.
 
 ---
 
 ### Stage 4 — High-N Final Verification (`eval128` / `eval328`) & Portfolio Release (`PLANNED`)
-- Run a **high-N final evaluation (`eval128` or all `328` official Lite.OSWorld tasks)** comparing **`Base + <think>`** vs. **`Stage 1 Generalist (ep2)`** vs. **`Stage 2 Routed S-LoRA`** *(+ `Stage 3 GRPO` if positive)* — shrinking binomial SE from `±6.2%` (`n=64`) to `±2.7%` (`n=328`) for a direct apples-to-apples headline comparison against CUA-Lite's full 328-task benchmark (`~80 min` & `~$2.20` GCP per 328-task arm).
-- Consolidate final publication-grade plots (loss/grad_norm/GPU-util curves, 9-arm domain heatmaps, latency/throughput scaling, S-LoRA vs. full-FT Pareto frontier), reproducible scripts, and release manifest.
+- Run a **100% strictly unhinted (`H = 0`) high-N final evaluation (`eval128` or all `328` official Lite.OSWorld tasks)** comparing **`Base + <think>`** vs. **`Stage 1 Generalist (ep2)`** vs. **`Stage 2 Routed S-LoRA`** *(+ `Stage 3 GRPO` if positive)* — reporting both **Full Solves** and **MER**, shrinking binomial SE from `±6.2%` (`n=64`) to `±2.7%` (`n=328`) for a direct apples-to-apples headline comparison against CUA-Lite's full 328-task benchmark (`~80 min` & `~$2.20` GCP per 328-task arm).
+- **Optional Hinted Capability Profile & `pass@4` Ceiling Diagnostic (inspired by `arXiv:2611.02270`):** On a fixed ~30-task hard slice, plot `Acc(H ∈ {0, 1-hint, 2-hints})` and `pass@4` across `Base → Stage 1 → Stage 2 → Stage 3` to separate *capability ceiling* from *unhinted planning/verification reliability* and quantify post-training lift as leftward shift of the hint-response sigmoid.
+- Consolidate final publication-grade plots (loss/grad_norm/GPU-util curves, domain heatmaps, latency/throughput scaling, S-LoRA vs. full-FT Pareto frontier), reproducible scripts, and release manifest.
 
 ---
 
