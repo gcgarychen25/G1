@@ -33,7 +33,7 @@ def group_trajectories(rows):
         steps = sorted(steps, key=lambda row: row["trajectory_step_index"])
         if [row["trajectory_step_index"] for row in steps] != list(range(len(steps))) or any(row["trajectory_step_count"] != len(steps) for row in steps):
             raise ContractError("Incomplete or duplicate trajectory steps")
-        result.append({"trajectory_id": key, "steps": steps,
+        result.append({"trajectory_id": key, "domain": steps[0].get("domain"), "steps": steps,
                        "supervised_tokens": sum(row["supervised_tokens"] for row in steps)})
     if not result:
         raise ContractError("No trajectories to train")
@@ -100,6 +100,160 @@ class TrajectoryLengthSampler:
 
     def __len__(self):
         return self.size
+
+
+class DomainAnnealingTrajectorySampler:
+    """Global-step domain-ratio annealing with DDP length-matched super-blocks.
+
+    Partitions trajectories into target-domain and general-replay pools, packs each
+    pool into length-sorted super-blocks of `batch_size * world_size` trajectories
+    (eliminating cross-rank turn-count stragglers under Accelerate's BatchSamplerShard),
+    and schedules each global optimizer step according to `phases` (e.g., 50/50 ->
+    75/25 -> 87.5/12.5) across `num_train_epochs`.
+
+    Using multi-pass independently shuffled block queues guarantees that when the
+    dataset's (target, replay) split matches the phase-averaged ratio across epochs,
+    every unique trajectory is visited the exact same number of times (`num_train_epochs`).
+    """
+
+    def __init__(
+        self,
+        trajectories,
+        batch_size,
+        gradient_accumulation_steps,
+        num_train_epochs,
+        seed,
+        *,
+        target_domains,
+        phases,
+        rank=0,
+        world_size=1,
+    ):
+        def length_key(index):
+            steps = trajectories[index]["steps"]
+            return len(steps), max(step["prompt_tokens"] + step["supervised_tokens"] for step in steps)
+
+        self.rank = rank
+        self.world_size = world_size
+        self.seed = seed
+        self.epoch = 0
+        self.num_train_epochs = int(num_train_epochs)
+        self.unit = batch_size * world_size
+        self.step_blocks = int(gradient_accumulation_steps)
+        self.step_trajs = self.unit * self.step_blocks
+
+        if len(trajectories) % self.step_trajs != 0:
+            raise ContractError(
+                f"DomainAnnealingTrajectorySampler requires len(trajectories) ({len(trajectories)}) "
+                f"divisible by global batch size ({self.step_trajs})"
+            )
+
+        target_set = set(target_domains)
+        target_idx = sorted((i for i, t in enumerate(trajectories) if t.get("domain") in target_set), key=length_key)
+        replay_idx = sorted((i for i, t in enumerate(trajectories) if t.get("domain") not in target_set), key=length_key)
+
+        if not target_idx or not replay_idx:
+            raise ContractError("DomainAnnealingTrajectorySampler requires both target and replay trajectories")
+        if len(target_idx) % self.unit != 0 or len(replay_idx) % self.unit != 0:
+            raise ContractError(
+                f"Target ({len(target_idx)}) and replay ({len(replay_idx)}) counts must each be divisible by "
+                f"batch_size * world_size ({self.unit})"
+            )
+
+        target_blocks = [target_idx[i:i + self.unit] for i in range(0, len(target_idx), self.unit)]
+        replay_blocks = [replay_idx[i:i + self.unit] for i in range(0, len(replay_idx), self.unit)]
+
+        steps_per_epoch = len(trajectories) // self.step_trajs
+        total_steps = steps_per_epoch * self.num_train_epochs
+
+        step_plan = []
+        for s in range(total_steps):
+            frac = (s + 1) / total_steps
+            chosen_phase = phases[-1]
+            for phase in phases:
+                if frac <= float(phase["end_fraction"]) + 1e-9:
+                    chosen_phase = phase
+                    break
+            t_b = int(round(float(chosen_phase["target_ratio"]) * self.step_blocks))
+            t_b = max(0, min(self.step_blocks, t_b))
+            r_b = self.step_blocks - t_b
+            step_plan.append((t_b, r_b))
+
+        total_t_needed = sum(t_b for t_b, _ in step_plan)
+        total_r_needed = sum(r_b for _, r_b in step_plan)
+
+        def build_queue(blocks, needed, salt):
+            queue = []
+            pass_idx = 0
+            while len(queue) < needed:
+                rng_p = random.Random(seed + 10007 * pass_idx + salt)
+                shuffled = [list(b) for b in blocks]
+                rng_p.shuffle(shuffled)
+                for b in shuffled:
+                    if world_size > 1:
+                        chunks = [b[i:i + batch_size] for i in range(0, len(b), batch_size)]
+                        rng_p.shuffle(chunks)
+                        queue.append(list(chain.from_iterable(chunks)))
+                    else:
+                        queue.append(b)
+                pass_idx += 1
+            return queue[:needed]
+
+        t_queue = build_queue(target_blocks, total_t_needed, salt=1)
+        r_queue = build_queue(replay_blocks, total_r_needed, salt=2)
+
+        t_cursor = r_cursor = 0
+        self.epoch_schedules = []
+        self.step_records = []
+        for ep in range(self.num_train_epochs):
+            ep_indices = []
+            for local_s in range(steps_per_epoch):
+                global_s = ep * steps_per_epoch + local_s
+                t_b, r_b = step_plan[global_s]
+                blocks_for_step = t_queue[t_cursor:t_cursor + t_b] + r_queue[r_cursor:r_cursor + r_b]
+                t_cursor += t_b
+                r_cursor += r_b
+                rng_s = random.Random(seed + 31337 + global_s)
+                rng_s.shuffle(blocks_for_step)
+                for b in blocks_for_step:
+                    ep_indices.extend(b)
+                self.step_records.append({
+                    "step": global_s + 1,
+                    "epoch": ep,
+                    "target_trajs": t_b * self.unit,
+                    "replay_trajs": r_b * self.unit,
+                    "target_ratio": round((t_b * self.unit) / self.step_trajs, 4),
+                })
+            self.epoch_schedules.append(ep_indices)
+
+        self.size = len(trajectories)
+        self._target_count = len(target_idx)
+        self._replay_count = len(replay_idx)
+
+    def set_epoch(self, epoch):
+        self.epoch = epoch
+
+    def __iter__(self):
+        idx = self.epoch if 0 <= self.epoch < len(self.epoch_schedules) else (self.epoch % len(self.epoch_schedules))
+        return iter(self.epoch_schedules[idx])
+
+    def __len__(self):
+        return self.size
+
+    def schedule_summary(self):
+        from collections import Counter
+        visits = Counter(i for sched in self.epoch_schedules for i in sched)
+        visit_hist = dict(sorted(Counter(visits.values()).items()))
+        return {
+            "total_trajectories": self.size,
+            "target_trajectories": self._target_count,
+            "replay_trajectories": self._replay_count,
+            "num_train_epochs": self.num_train_epochs,
+            "total_steps": len(self.step_records),
+            "step_trajectories": self.step_trajs,
+            "visit_count_histogram": {str(k): v for k, v in visit_hist.items()},
+            "steps": self.step_records,
+        }
 
 
 def _batched_trajectory_step(
@@ -229,6 +383,7 @@ def make_trajectory_trainer_class():
         log_microbatch = None
         g1_loss_objective = LOSS_OBJECTIVE
         g1_use_logits_to_keep = False
+        g1_domain_annealing = None
 
         def training_step(self, model, inputs, num_items_in_batch=None):
             if self.log_microbatch is None:
@@ -265,6 +420,18 @@ def make_trajectory_trainer_class():
             if self.group_trajectories_by_length:
                 dataset = self.train_dataset if train_dataset is None else train_dataset
                 seed = self.args.data_seed if self.args.data_seed is not None else self.args.seed
+                if self.g1_domain_annealing is not None:
+                    return DomainAnnealingTrajectorySampler(
+                        dataset,
+                        self.args.per_device_train_batch_size,
+                        self.args.gradient_accumulation_steps,
+                        int(round(self.args.num_train_epochs)),
+                        seed,
+                        target_domains=self.g1_domain_annealing["target_domains"],
+                        phases=self.g1_domain_annealing["phases"],
+                        rank=self.args.process_index,
+                        world_size=self.args.world_size,
+                    )
                 return TrajectoryLengthSampler(
                     dataset,
                     self.args.per_device_train_batch_size,

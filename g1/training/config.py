@@ -96,6 +96,30 @@ def validate_config(config):
             raise ContractError("require_fast_kernels must be boolean")
         if config.get("skip_reload_generation") is not None and type(config["skip_reload_generation"]) is not bool:
             raise ContractError("skip_reload_generation must be boolean")
+        annealing = config.get("domain_annealing")
+        if annealing is not None:
+            if config.get("stage") != "slora" or grouping != "length":
+                raise ContractError("domain_annealing requires stage='slora' with trajectory_grouping='length'")
+            if not isinstance(annealing, dict):
+                raise ContractError("domain_annealing must be a dict")
+            t_doms = annealing.get("target_domains")
+            phases = annealing.get("phases")
+            if not isinstance(t_doms, list) or not t_doms or any(not isinstance(x, str) or not x for x in t_doms):
+                raise ContractError("domain_annealing.target_domains must be a nonempty list of strings")
+            if not isinstance(phases, list) or not phases:
+                raise ContractError("domain_annealing.phases must be a nonempty list")
+            prev_end = 0.0
+            for phase in phases:
+                if not isinstance(phase, dict):
+                    raise ContractError("Each domain_annealing phase must be a dict")
+                end_f, ratio = phase.get("end_fraction"), phase.get("target_ratio")
+                if type(end_f) not in (int, float) or not math.isfinite(end_f) or not (prev_end < end_f <= 1.0):
+                    raise ContractError("domain_annealing phase end_fraction must strictly increase into (0, 1]")
+                if type(ratio) not in (int, float) or not math.isfinite(ratio) or not (0.0 <= ratio <= 1.0):
+                    raise ContractError("domain_annealing phase target_ratio must lie in [0, 1]")
+                prev_end = float(end_f)
+            if not math.isclose(prev_end, 1.0, abs_tol=1e-6):
+                raise ContractError("Final domain_annealing phase must have end_fraction == 1.0")
         for name in ("adam_beta1", "adam_beta2", "weight_decay", "warmup_ratio", "min_lr_ratio"):
             value = config.get(name)
             if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value < 1:
@@ -125,6 +149,8 @@ def resume_identity(config, export_hash):
         recipe["attn_implementation"] = config["attn_implementation"]
     if config.get("init_adapter_path") is not None:
         recipe["init_adapter_path"] = config["init_adapter_path"]
+    if config.get("domain_annealing") is not None:
+        recipe["domain_annealing"] = config["domain_annealing"]
     return {"schema_version": 1, "export_hash": export_hash, "recipe_hash": hash_config(recipe)}
 
 

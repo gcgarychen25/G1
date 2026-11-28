@@ -311,10 +311,19 @@ def train(config, resume_from=None):
 
             trainer.log_microbatch = log_microbatch
             trainer.group_trajectories_by_length = config.get("trajectory_grouping") == "length"
+            trainer.g1_domain_annealing = config.get("domain_annealing")
             trainer.g1_step_collator, trainer.g1_counts = collator, counts
             trainer.g1_started, trainer.g1_max_seconds = started, config["max_seconds"]
             trainer.g1_loss_objective = config.get("loss_objective", LOSS_OBJECTIVE)
             trainer.g1_use_logits_to_keep = True
+            if is_main and config.get("domain_annealing") is not None:
+                sched_summary = trainer._get_train_sampler().schedule_summary()
+                write_json(output / "annealing-schedule.json", sched_summary)
+                evidence["domain_annealing"] = {
+                    "target_domains": config["domain_annealing"]["target_domains"],
+                    "phases": config["domain_annealing"]["phases"],
+                    "visit_count_histogram": sched_summary["visit_count_histogram"],
+                }
         trainer.train(resume_from_checkpoint=resume_from)
         if world_size > 1 and torch.distributed.is_available() and torch.distributed.is_initialized():
             dev = torch.device(f"cuda:{local_rank}")
@@ -433,7 +442,8 @@ def train(config, resume_from=None):
             run["optimizer_steps"] = trainer.state.global_step if trainer is not None else 0
             run["training_executed"] = run["optimizer_steps"] > 0
             for name in ("parameters.json", "training.jsonl", "compatibility.json", "reload-generation.json",
-                         "lr-decision-evidence.json", "export-metadata.json", "microbatches.jsonl"):
+                         "lr-decision-evidence.json", "export-metadata.json", "microbatches.jsonl",
+                         "annealing-schedule.json"):
                 artifact = str(output / name)
                 if Path(artifact).is_file() and artifact not in run["artifact_uris"]:
                     run["artifact_uris"].append(artifact)
