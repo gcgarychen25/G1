@@ -10,26 +10,35 @@ FULL_ATTENTION = {"q_proj", "k_proj", "v_proj", "o_proj"}
 LINEAR_ATTENTION = {"in_proj_qkv", "in_proj_z", "in_proj_a", "in_proj_b", "out_proj"}
 MLP = {"gate_proj", "up_proj", "down_proj"}
 ALL_TARGETS = FULL_ATTENTION | LINEAR_ATTENTION | MLP
+SAFE8_TARGETS = FULL_ATTENTION | MLP | {"out_proj"}
+ATTN_MLP7_TARGETS = FULL_ATTENTION | MLP
+ALLOWED_TARGET_SETS = {
+    "full12": ALL_TARGETS,
+    "safe8": SAFE8_TARGETS,
+    "attn_mlp7": ATTN_MLP7_TARGETS,
+}
 
 
 def target_modules(base, config):
     import torch
+    configured = set(config["lora_target_modules"])
     names = [name for name, module in base.named_modules()
-             if name.rsplit(".", 1)[-1] in config["lora_target_modules"]
+             if name.rsplit(".", 1)[-1] in configured
              and "visual" not in name and "vision" not in name and isinstance(module, torch.nn.Linear)]
     if not names:
         raise ContractError("No configured LoRA text modules found")
     if config["mode"] == "real_cua_sft":
         layers = base.config.text_config.layer_types
-        expected = Counter({key: len(layers) for key in MLP})
-        for family, targets in (("full_attention", FULL_ATTENTION), ("linear_attention", LINEAR_ATTENTION)):
+        expected = Counter({key: len(layers) for key in (MLP & configured)})
+        for family, targets in (("full_attention", FULL_ATTENTION & configured),
+                                ("linear_attention", LINEAR_ATTENTION & configured)):
             expected.update({key: layers.count(family) for key in targets})
         actual = Counter(name.rsplit(".", 1)[-1] for name in names)
         if actual != expected:
             raise ContractError("LoRA coverage does not include every hybrid-attention and MLP projection")
         for index, layer_type in enumerate(layers):
             layer_names = [name for name in names if re.search(rf"\.layers\.{index}\.", name)]
-            required = MLP | (FULL_ATTENTION if layer_type == "full_attention" else LINEAR_ATTENTION)
+            required = (MLP & configured) | ((FULL_ATTENTION if layer_type == "full_attention" else LINEAR_ATTENTION) & configured)
             if Counter(name.rsplit(".", 1)[-1] for name in layer_names) != Counter(required):
                 raise ContractError("LoRA layer coverage is incomplete or duplicated")
     return names

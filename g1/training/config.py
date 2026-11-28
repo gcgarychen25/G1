@@ -29,7 +29,8 @@ def validate_config(config):
     if type(microbatch) is not int or microbatch <= 0 or not real and microbatch != 1:
         raise ContractError("Only real CUA SFT supports multiple trajectories per microbatch")
     grouping = config.get("trajectory_grouping", "random")
-    if grouping not in ("random", "length") or grouping == "length" and (not real or microbatch < 2):
+    allow_mbs1_length = real and config.get("stage") == "slora"
+    if grouping not in ("random", "length") or grouping == "length" and (not real or (microbatch < 2 and not allow_mbs1_length)):
         raise ContractError("Length grouping requires real CUA SFT with multiple trajectories per microbatch")
     trajectories_per_update = microbatch * config["gradient_accumulation_steps"]
     for name in ("learning_rate", "lora_dropout"):
@@ -50,16 +51,20 @@ def validate_config(config):
     if config.get("mode") not in {"compatibility", "s0", "real_cua_sft"}:
         raise ContractError("Unknown SFT mode")
     if real:
-        from .acceptance import ALL_TARGETS
+        from .acceptance import ALL_TARGETS, ALLOWED_TARGET_SETS
+        from .trajectory import VALID_LOSS_OBJECTIVES
         if config["model_revision"] != MODEL_REVISION:
             raise ContractError("Revised-spec SFT must use the pinned Qwen3.5-4B base")
-        if set(targets) != ALL_TARGETS or len(targets) != len(ALL_TARGETS):
+        if config.get("stage") not in {"smoke", "overfit", "pilot", "general", "manifest_pilot", "slora"}:
+            raise ContractError("Unknown real CUA SFT stage")
+        if config["stage"] == "slora":
+            if len(targets) != len(set(targets)) or set(targets) not in ALLOWED_TARGET_SETS.values():
+                raise ContractError("S-LoRA stage requires a validated target profile (full12, safe8, or attn_mlp7)")
+        elif set(targets) != ALL_TARGETS or len(targets) != len(ALL_TARGETS):
             raise ContractError("Real CUA SFT requires complete hybrid-attention and MLP targets")
         for name in ("num_train_epochs", "expected_trajectories", "generation_max_new_tokens"):
             if type(config.get(name)) is not int or config[name] <= 0:
                 raise ContractError(f"{name} must be a positive integer")
-        if config.get("stage") not in {"smoke", "overfit", "pilot", "general", "manifest_pilot"}:
-            raise ContractError("Unknown real CUA SFT stage")
         if config["stage"] == "smoke" and (config["expected_trajectories"] not in (1, 2) or config["max_steps"] != config["expected_trajectories"] or trajectories_per_update != 1):
             raise ContractError("Smoke requires one or two trajectories, one optimizer update per trajectory")
         if config["stage"] == "smoke" and config.get("warmup_ratio") != 0:
@@ -80,8 +85,17 @@ def validate_config(config):
                 raise ContractError("Pilot stop must be an optimizer update within the epoch")
         if config["stage"] == "general" and (config["expected_trajectories"], config["num_train_epochs"], trajectories_per_update, config["max_steps"]) != (5000, 2, 32, -1):
             raise ContractError("General SFT requires 5000 trajectories, two epochs, global batch32")
-        if config.get("loss_objective") != "mean_trajectories(mean_assistant_tokens_within_trajectory)":
+        if config.get("loss_objective") not in VALID_LOSS_OBJECTIVES:
             raise ContractError("Explicit trajectory loss objective required")
+        workers = config.get("dataloader_num_workers", 0)
+        if type(workers) is not int or workers < 0:
+            raise ContractError("dataloader_num_workers must be a nonnegative integer")
+        if config.get("init_adapter_path") is not None and (not isinstance(config["init_adapter_path"], str) or not config["init_adapter_path"]):
+            raise ContractError("init_adapter_path must be a nonempty path string")
+        if config.get("require_fast_kernels") is not None and type(config["require_fast_kernels"]) is not bool:
+            raise ContractError("require_fast_kernels must be boolean")
+        if config.get("skip_reload_generation") is not None and type(config["skip_reload_generation"]) is not bool:
+            raise ContractError("skip_reload_generation must be boolean")
         for name in ("adam_beta1", "adam_beta2", "weight_decay", "warmup_ratio", "min_lr_ratio"):
             value = config.get(name)
             if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value < 1:
@@ -109,6 +123,8 @@ def resume_identity(config, export_hash):
         recipe["trajectory_grouping"] = "length"
     if config.get("attn_implementation") is not None:
         recipe["attn_implementation"] = config["attn_implementation"]
+    if config.get("init_adapter_path") is not None:
+        recipe["init_adapter_path"] = config["init_adapter_path"]
     return {"schema_version": 1, "export_hash": export_hash, "recipe_hash": hash_config(recipe)}
 
 
@@ -125,9 +141,19 @@ def accepted_inputs(config):
     elif meta.get("accepted") is not True or meta.get("synthetic") is True or meta.get("synthetic_input") is True:
         raise ContractError("Export is not accepted for training")
     if real:
-        exact = {"input_kind": "real_cua_sft", "dataset_id": "cua-lite/Lite.ScaleCUA", "teacher_id": "gpt5_5",
-                 "shard_pattern": "desktop/use/train/desktop.use.train.gpt5_5/*",
+        exact = {"input_kind": "real_cua_sft", "dataset_id": "cua-lite/Lite.ScaleCUA",
                  "native_renderer": True, "synthetic_input": False, "training_eligible": True}
+        if config.get("stage") == "slora":
+            allowed_teachers = {
+                "gpt5_5": "desktop/use/train/desktop.use.train.gpt5_5/*",
+                "qwen3_8_27b": "desktop/use/train/desktop.use.train.qwen3_8_27b/*",
+                "qwen3_5_27b": "desktop/use/train/desktop.use.train.qwen3_5_27b/*",
+            }
+            teacher_id = meta.get("teacher_id")
+            if teacher_id not in allowed_teachers or meta.get("shard_pattern") != allowed_teachers[teacher_id]:
+                raise ContractError("S-LoRA export requires a reviewed Lite.ScaleCUA teacher cohort")
+        else:
+            exact.update(teacher_id="gpt5_5", shard_pattern="desktop/use/train/desktop.use.train.gpt5_5/*")
         if any(meta.get(key) != value for key, value in exact.items()):
             raise ContractError("Real CUA SFT requires provenance-verified GPT5.5 native export")
         if meta.get("source_revision") != "40c2acc496df283f175929313686255b2baa6869":

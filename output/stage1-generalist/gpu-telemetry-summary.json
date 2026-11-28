@@ -1,0 +1,82 @@
+{
+  "p1": {
+    "total_csv_lines": 54149,
+    "aggregate_util_mean_pct": 96.84,
+    "aggregate_power_mean_w": 370.4,
+    "max_gpu_mem_gib": 31.89,
+    "per_gpu": {
+      "gpu_0": {
+        "active_samples": 13309,
+        "util_mean_pct": 96.67,
+        "util_p50_pct": 100.0,
+        "util_p95_pct": 100.0,
+        "peak_mem_gib": 29.81,
+        "mean_power_w": 373.1
+      },
+      "gpu_1": {
+        "active_samples": 13319,
+        "util_mean_pct": 96.89,
+        "util_p50_pct": 100.0,
+        "util_p95_pct": 100.0,
+        "peak_mem_gib": 31.89,
+        "mean_power_w": 366.1
+      },
+      "gpu_2": {
+        "active_samples": 13319,
+        "util_mean_pct": 96.82,
+        "util_p50_pct": 100.0,
+        "util_p95_pct": 100.0,
+        "peak_mem_gib": 27.5,
+        "mean_power_w": 378.2
+      },
+      "gpu_3": {
+        "active_samples": 13319,
+        "util_mean_pct": 96.99,
+        "util_p50_pct": 100.0,
+        "util_p95_pct": 100.0,
+        "peak_mem_gib": 30.42,
+        "mean_power_w": 364.3
+      }
+    }
+  },
+  "p2": {
+    "total_csv_lines": 44505,
+    "aggregate_util_mean_pct": 95.92,
+    "aggregate_power_mean_w": 368.7,
+    "max_gpu_mem_gib": 26.7,
+    "per_gpu": {
+      "gpu_0": {
+        "active_samples": 10893,
+        "util_mean_pct": 93.42,
+        "util_p50_pct": 99.0,
+        "util_p95_pct": 100.0,
+        "peak_mem_gib": 26.7,
+        "mean_power_w": 374.9
+      },
+      "gpu_1": {
+        "active_samples": 10904,
+        "util_mean_pct": 96.72,
+        "util_p50_pct": 100.0,
+        "util_p95_pct": 100.0,
+        "peak_mem_gib": 24.44,
+        "mean_power_w": 364.7
+      },
+      "gpu_2": {
+        "active_samples": 10903,
+        "util_mean_pct": 96.68,
+        "util_p50_pct": 100.0,
+        "util_p95_pct": 100.0,
+        "peak_mem_gib": 24.67,
+        "mean_power_w": 372.2
+      },
+      "gpu_3": {
+        "active_samples": 10903,
+        "util_mean_pct": 96.86,
+        "util_p50_pct": 100.0,
+        "util_p95_pct": 100.0,
+        "peak_mem_gib": 25.3,
+        "mean_power_w": 363.0
+      }
+    }
+  }
+}

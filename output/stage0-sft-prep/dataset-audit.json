@@ -1,0 +1,55 @@
+{
+  "stage": "stage0_dataset_and_schema_audit",
+  "source_revision": "40c2acc496df283f175929313686255b2baa6869",
+  "teachers_audited": {
+    "desktop.use.train.gpt5_5": {
+      "total_shards": 745,
+      "total_gb": 64.19,
+      "full_corpus_eligible_trajectories": 10945,
+      "full_corpus_full_reward_trajectories": 10580,
+      "has_reasoning_content": true,
+      "reasoning_route": "internalized_cot_in_reasoning_content",
+      "sample_shard": "shard-00000-of-00745.parquet",
+      "sample_rows": 59,
+      "sample_nonempty_extra_tool_schemas": 0,
+      "sample_extra_tool_schemas_row0": [],
+      "upstream_328_eval_highr_i1_reasoning": 0.4665,
+      "upstream_328_eval_lowr_i4_action_only": 0.3673
+    },
+    "desktop.use.train.qwen3_8_27b": {
+      "total_shards": 1103,
+      "has_reasoning_content": false,
+      "sample_shard": "shard-00000-of-01103.parquet",
+      "sample_rows": 26,
+      "sample_eligible": 24,
+      "sample_eligible_with_reasoning": 0,
+      "sample_nonempty_extra_tool_schemas": 26,
+      "upstream_328_eval_lowr_i4_action_only": 0.409,
+      "upstream_328_eval_highr_i1_action_only": 0.4069
+    },
+    "desktop.use.train.qwen3_5_27b": {
+      "total_shards": 1255,
+      "has_reasoning_content": true,
+      "reasoning_route": "native_think_from_collection",
+      "sample_shard": "shard-00000-of-01255.parquet",
+      "sample_rows": 29,
+      "sample_eligible": 29,
+      "sample_eligible_with_reasoning": 29,
+      "sample_nonempty_extra_tool_schemas": 29,
+      "upstream_328_eval_highr_i1_reasoning": 0.3649
+    }
+  },
+  "schema_parity_finding": {
+    "train_export_contract": "Upstream lite.train.export.export_sft replays row metadata.extra_tool_schemas verbatim.",
+    "eval_contract": "Lite.OSWorld eval configs declare env_kwargs.extra_tools=['response', 'terminate'].",
+    "decision": "Keep upstream verbatim metadata surface (verified to reach 0.4665 on 328 tasks with gpt5_5+think highr.i1) and strictly match screenshot profile YAML (highr.i1.reasoning) between train and eval."
+  },
+  "stage1_selected_recipe": {
+    "teacher": "desktop.use.train.gpt5_5",
+    "profile": "desktop.use.highr.i1.reasoning (1920x1080 -> 1920x1088, image_max=1, fold_size=1, history_n=100, enable_thinking=True)",
+    "trajectories": 5000,
+    "epochs": 2,
+    "global_batch_trajectories": 32,
+    "loss_objective": "mean_assistant_tokens"
+  }
+}

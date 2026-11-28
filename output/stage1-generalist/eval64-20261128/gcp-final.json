@@ -1,0 +1,7 @@
+{
+  "lastStartTimestamp": "2026-11-28T06:54:35.287-08:00",
+  "lastStopTimestamp": "2026-11-28T08:53:25.872-08:00",
+  "machineType": "https://www.googleapis.com/compute/v1/projects/your-gcp-project-1/zones/us-central1-a/machineTypes/n2-standard-4",
+  "name": "g1-harbor-cpu",
+  "status": "TERMINATED"
+}

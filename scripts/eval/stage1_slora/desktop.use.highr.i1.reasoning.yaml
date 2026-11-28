@@ -1,0 +1,16 @@
+# Qwen3.5 desktop.use — native 1920x1080 screenshot, image_max 1, native <think> reasoning.
+# Byte-identical protocol to upstream desktop.use.highr.i1.reasoning.yaml and configs/data/renderer.paper-reasoning.json.
+agent_id: "qwen3_5"
+agent_kwargs:
+  sampling_kwargs:
+    temperature: 0.0
+  enable_thinking: true
+  protocol_kwargs:
+    history_n: 100
+    image_max: 1
+    fold_size: 1
+
+env_kwargs:
+  max_steps: 30
+  loop_detect: 5
+  extra_tools: ["response", "terminate"]

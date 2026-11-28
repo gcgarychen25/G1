@@ -1,0 +1,10 @@
+{
+  "slurm_job_id": "62151942",
+  "nersc_node": "nid001157_replaced_by_nid001344",
+  "node": "nid001344",
+  "ngpu": 4,
+  "nersc_work": "g1-stage1-eval64-20261128",
+  "gcp_run": "run-20261128T1455Z",
+  "relay_upstream_port": 18227,
+  "relay_listen_port": 18228
+}

@@ -29,7 +29,7 @@ def main():
         if args.report:
             write_json(args.report, result)
         print(json.dumps(result, indent=2))
-        return 0 if result["status"] == "PASS" else 2
+        return 0 if result["status"] in {"PASS", "PARTIAL"} else 2
     except (ContractError, OSError, ImportError) as exc:
         result = {"schema_version": 1, "status": "BLOCKED", "error_type": type(exc).__name__,
                   "training_executed": "UNKNOWN" if args.execute else False, "cloud_compatibility": "NOT_VERIFIED"}

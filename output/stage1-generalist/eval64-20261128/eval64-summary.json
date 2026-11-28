@@ -1,0 +1,321 @@
+{
+  "arms": {
+    "base_nothink": {
+      "arm": "base_nothink",
+      "solves": 13,
+      "n": 64,
+      "rate_pct": 20.31,
+      "valid": 64,
+      "mean_turns": 14.8,
+      "med_turns": 13.0,
+      "term": 58,
+      "trunc": 6,
+      "parse_fail": 0,
+      "wall_min": 19.57,
+      "t_start": 1795881428.94005,
+      "t_end": 1795882603.098717,
+      "dom_tot": {
+        "gimp": 3,
+        "libreoffice_impress": 9,
+        "multi_apps": 18,
+        "vs_code": 3,
+        "libreoffice_calc": 9,
+        "chrome": 8,
+        "libreoffice_writer": 4,
+        "thunderbird": 3,
+        "os": 4,
+        "vlc": 3
+      },
+      "dom_ok": {
+        "gimp": 2,
+        "libreoffice_impress": 3,
+        "multi_apps": 2,
+        "vs_code": 1,
+        "libreoffice_calc": 0,
+        "chrome": 1,
+        "libreoffice_writer": 0,
+        "thunderbird": 0,
+        "os": 3,
+        "vlc": 1
+      },
+      "n_reqs": 947,
+      "http_ok": 947,
+      "p50_s": 1.3,
+      "mean_s": 1.35,
+      "p95_s": 1.79
+    },
+    "base_think": {
+      "arm": "base_think",
+      "solves": 19,
+      "n": 64,
+      "rate_pct": 29.69,
+      "valid": 64,
+      "mean_turns": 14.05,
+      "med_turns": 12.0,
+      "term": 59,
+      "trunc": 5,
+      "parse_fail": 0,
+      "wall_min": 13.09,
+      "t_start": 1795880602.565641,
+      "t_end": 1795881388.102011,
+      "dom_tot": {
+        "gimp": 3,
+        "libreoffice_impress": 9,
+        "multi_apps": 18,
+        "vs_code": 3,
+        "libreoffice_calc": 9,
+        "chrome": 8,
+        "libreoffice_writer": 4,
+        "thunderbird": 3,
+        "os": 4,
+        "vlc": 3
+      },
+      "dom_ok": {
+        "gimp": 2,
+        "libreoffice_impress": 2,
+        "multi_apps": 3,
+        "vs_code": 2,
+        "libreoffice_calc": 1,
+        "chrome": 2,
+        "libreoffice_writer": 1,
+        "thunderbird": 2,
+        "os": 2,
+        "vlc": 2
+      },
+      "n_reqs": 899,
+      "http_ok": 899,
+      "p50_s": 4.47,
+      "mean_s": 4.53,
+      "p95_s": 6.19
+    },
+    "ep2_nothink": {
+      "arm": "ep2_nothink",
+      "solves": 18,
+      "n": 64,
+      "rate_pct": 28.12,
+      "valid": 64,
+      "mean_turns": 13.27,
+      "med_turns": 10.5,
+      "term": 59,
+      "trunc": 5,
+      "parse_fail": 0,
+      "wall_min": 33.19,
+      "t_start": 1795882652.376833,
+      "t_end": 1795884643.701025,
+      "dom_tot": {
+        "gimp": 3,
+        "libreoffice_impress": 9,
+        "multi_apps": 18,
+        "vs_code": 3,
+        "libreoffice_calc": 9,
+        "chrome": 8,
+        "libreoffice_writer": 4,
+        "thunderbird": 3,
+        "os": 4,
+        "vlc": 3
+      },
+      "dom_ok": {
+        "gimp": 1,
+        "libreoffice_impress": 3,
+        "multi_apps": 4,
+        "vs_code": 1,
+        "libreoffice_calc": 2,
+        "chrome": 2,
+        "libreoffice_writer": 0,
+        "thunderbird": 1,
+        "os": 3,
+        "vlc": 1
+      },
+      "n_reqs": 849,
+      "http_ok": 849,
+      "p50_s": 1.71,
+      "mean_s": 1.98,
+      "p95_s": 3.02
+    },
+    "ep1_think": {
+      "arm": "ep1_think",
+      "solves": 26,
+      "n": 64,
+      "rate_pct": 40.62,
+      "valid": 63,
+      "mean_turns": 14.8,
+      "med_turns": 13.0,
+      "term": 51,
+      "trunc": 13,
+      "parse_fail": 1,
+      "wall_min": 23.23,
+      "t_start": 1795879162.220587,
+      "t_end": 1795880556.031827,
+      "dom_tot": {
+        "gimp": 3,
+        "libreoffice_impress": 9,
+        "multi_apps": 18,
+        "vs_code": 3,
+        "libreoffice_calc": 9,
+        "chrome": 8,
+        "libreoffice_writer": 4,
+        "thunderbird": 3,
+        "os": 4,
+        "vlc": 3
+      },
+      "dom_ok": {
+        "gimp": 3,
+        "libreoffice_impress": 3,
+        "multi_apps": 4,
+        "vs_code": 2,
+        "libreoffice_calc": 4,
+        "chrome": 3,
+        "libreoffice_writer": 0,
+        "thunderbird": 1,
+        "os": 4,
+        "vlc": 2
+      },
+      "n_reqs": 947,
+      "http_ok": 947,
+      "p50_s": 2.26,
+      "mean_s": 2.43,
+      "p95_s": 3.71
+    },
+    "ep2_think": {
+      "arm": "ep2_think",
+      "solves": 28,
+      "n": 64,
+      "rate_pct": 43.75,
+      "valid": 64,
+      "mean_turns": 16.09,
+      "med_turns": 13.0,
+      "term": 49,
+      "trunc": 15,
+      "parse_fail": 0,
+      "wall_min": 16.85,
+      "t_start": 1795878089.42809,
+      "t_end": 1795879100.627062,
+      "dom_tot": {
+        "gimp": 3,
+        "libreoffice_impress": 9,
+        "multi_apps": 18,
+        "vs_code": 3,
+        "libreoffice_calc": 9,
+        "chrome": 8,
+        "libreoffice_writer": 4,
+        "thunderbird": 3,
+        "os": 4,
+        "vlc": 3
+      },
+      "dom_ok": {
+        "gimp": 3,
+        "libreoffice_impress": 4,
+        "multi_apps": 4,
+        "vs_code": 1,
+        "libreoffice_calc": 4,
+        "chrome": 3,
+        "libreoffice_writer": 1,
+        "thunderbird": 2,
+        "os": 4,
+        "vlc": 2
+      },
+      "n_reqs": 1030,
+      "http_ok": 1030,
+      "p50_s": 2.31,
+      "mean_s": 2.47,
+      "p95_s": 3.81
+    }
+  },
+  "paired": [
+    {
+      "a": "ep2_think",
+      "b": "base_think",
+      "net": 9,
+      "delta_pts": 14.1,
+      "wins": 11,
+      "losses": 2,
+      "ci95": [
+        4.7,
+        25.0
+      ],
+      "mcnemar_p": 0.0225
+    },
+    {
+      "a": "ep2_think",
+      "b": "base_nothink",
+      "net": 15,
+      "delta_pts": 23.4,
+      "wins": 16,
+      "losses": 1,
+      "ci95": [
+        12.5,
+        34.4
+      ],
+      "mcnemar_p": 0.0003
+    },
+    {
+      "a": "ep2_think",
+      "b": "ep2_nothink",
+      "net": 10,
+      "delta_pts": 15.6,
+      "wins": 13,
+      "losses": 3,
+      "ci95": [
+        4.7,
+        28.1
+      ],
+      "mcnemar_p": 0.0213
+    },
+    {
+      "a": "ep2_think",
+      "b": "ep1_think",
+      "net": 2,
+      "delta_pts": 3.1,
+      "wins": 6,
+      "losses": 4,
+      "ci95": [
+        -6.2,
+        12.5
+      ],
+      "mcnemar_p": 0.7539
+    },
+    {
+      "a": "ep1_think",
+      "b": "base_think",
+      "net": 7,
+      "delta_pts": 10.9,
+      "wins": 12,
+      "losses": 5,
+      "ci95": [
+        -1.6,
+        23.4
+      ],
+      "mcnemar_p": 0.1435
+    },
+    {
+      "a": "ep2_nothink",
+      "b": "base_nothink",
+      "net": 5,
+      "delta_pts": 7.8,
+      "wins": 11,
+      "losses": 6,
+      "ci95": [
+        -4.7,
+        20.3
+      ],
+      "mcnemar_p": 0.3323
+    },
+    {
+      "a": "base_think",
+      "b": "base_nothink",
+      "net": 6,
+      "delta_pts": 9.4,
+      "wins": 9,
+      "losses": 3,
+      "ci95": [
+        0.0,
+        20.3
+      ],
+      "mcnemar_p": 0.146
+    }
+  ],
+  "total_http_requests": 4672,
+  "http_status_counts": {
+    "200": 4672
+  }
+}

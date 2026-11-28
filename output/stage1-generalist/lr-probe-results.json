@@ -1,0 +1,100 @@
+{
+  "profile": "safe8",
+  "rank": 64,
+  "alpha": 128,
+  "steps": 8,
+  "global_batch_trajs": 32,
+  "split": {
+    "train_trajectories": 256,
+    "val_trajectories": 64,
+    "val_parent_families": 55,
+    "parent_overlap": 0
+  },
+  "base_val": {
+    "val_token_nll": 0.868034,
+    "val_perplexity": 2.3822,
+    "val_traj_mean_nll": 0.905852,
+    "val_tokens": 66503,
+    "val_trajectories": 64,
+    "eval_seconds": 312.24
+  },
+  "results": [
+    {
+      "lr": 2e-05,
+      "exit_code": 0,
+      "train_wall_s": 1204.4,
+      "status": "PASS",
+      "train_loss_first": 0.923797,
+      "train_loss_last": 0.592687,
+      "train_losses": [
+        0.9238,
+        0.9046,
+        0.8231,
+        0.723,
+        0.6688,
+        0.6085,
+        0.5896,
+        0.5927
+      ],
+      "val_token_nll": 0.620064,
+      "val_perplexity": 1.859,
+      "val_traj_mean_nll": 0.622031,
+      "val_tokens": 66503,
+      "val_trajectories": 64,
+      "eval_seconds": 305.98,
+      "delta_val_nll_vs_base": -0.24797
+    },
+    {
+      "lr": 5e-05,
+      "exit_code": 0,
+      "train_wall_s": 1105.76,
+      "status": "PASS",
+      "train_loss_first": 0.923797,
+      "train_loss_last": 0.520459,
+      "train_losses": [
+        0.9238,
+        0.9046,
+        0.7037,
+        0.6274,
+        0.5872,
+        0.5408,
+        0.5251,
+        0.5205
+      ],
+      "val_token_nll": 0.546986,
+      "val_perplexity": 1.728,
+      "val_traj_mean_nll": 0.538229,
+      "val_tokens": 66503,
+      "val_trajectories": 64,
+      "eval_seconds": 295.59,
+      "delta_val_nll_vs_base": -0.321048
+    },
+    {
+      "lr": 0.0001,
+      "exit_code": 0,
+      "train_wall_s": 1108.15,
+      "status": "PASS",
+      "train_loss_first": 0.923797,
+      "train_loss_last": 0.483701,
+      "train_losses": [
+        0.9238,
+        0.9046,
+        0.6504,
+        0.5829,
+        0.5403,
+        0.5012,
+        0.4914,
+        0.4837
+      ],
+      "val_token_nll": 0.509976,
+      "val_perplexity": 1.6653,
+      "val_traj_mean_nll": 0.495534,
+      "val_tokens": 66503,
+      "val_trajectories": 64,
+      "eval_seconds": 308.6,
+      "delta_val_nll_vs_base": -0.358058
+    }
+  ],
+  "recommended_lr": 0.0001,
+  "best_val_token_nll": 0.509976
+}

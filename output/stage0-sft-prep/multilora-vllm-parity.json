@@ -1,0 +1,224 @@
+{
+  "model_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-scalecua211/Qwen3.5-4B",
+  "vllm_python": "/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/flash-next-smoke/env-034/bin/python",
+  "rank": 64,
+  "alpha": 128,
+  "profiles": {
+    "full12": {
+      "profile": "full12",
+      "adapted_module_count": 248,
+      "rank": 64,
+      "server_started": true,
+      "concurrent_ok": true,
+      "parity": {
+        "base": {
+          "num_tokens": 14,
+          "mean_abs_diff": 0.066978,
+          "max_abs_diff": 0.508483
+        },
+        "adapter_a": {
+          "num_tokens": 14,
+          "mean_abs_diff": 0.067266,
+          "max_abs_diff": 0.247586,
+          "excess_mean_diff_vs_base": 0.000288,
+          "peft_mean_shift_from_base": 0.374238,
+          "vllm_mean_shift_from_base": 0.424113,
+          "strict_excess_pass_1e2": true
+        },
+        "adapter_b": {
+          "num_tokens": 14,
+          "mean_abs_diff": 0.093948,
+          "max_abs_diff": 0.514049,
+          "excess_mean_diff_vs_base": 0.02697,
+          "peft_mean_shift_from_base": 0.439772,
+          "vllm_mean_shift_from_base": 0.371606,
+          "strict_excess_pass_1e2": false
+        },
+        "adapter_a_vs_b_vllm_mean_diff": 0.551775,
+        "adapter_a_vs_b_distinct": true,
+        "within_vllm_unmerged_vs_merged_a": {
+          "num_tokens": 14,
+          "mean_abs_diff": 0.032747,
+          "median_abs_diff": 0.009706,
+          "max_abs_diff": 0.17079,
+          "strict_pass_1e2": false,
+          "strict_pass_2e2": false
+        }
+      },
+      "error": null,
+      "served_models": [
+        "adapter_a",
+        "adapter_b",
+        "base"
+      ],
+      "concurrent_wall_s": 0.832,
+      "concurrent_samples": {
+        "base": "Click the white button in the center of the screen.",
+        "adapter_a": "Click the white rectangle in the center.",
+        "adapter_b": "Click the white rectangle to open the settings menu."
+      },
+      "vllm_prompt_len": 2081,
+      "peft_prompt_len": 2081,
+      "vllm_logprobs": {
+        "base": [
+          -0.00018773700867313892,
+          -13.529165267944336,
+          -0.004606706090271473,
+          -0.22916936874389648,
+          -1.5995290279388428,
+          -4.0962934494018555,
+          -0.25046688318252563,
+          -4.398362636566162,
+          -0.3624442219734192,
+          -1.3463120460510254,
+          -0.4057329595088959,
+          -4.79946756362915,
+          -2.778865337371826,
+          -0.3964388072490692
+        ],
+        "adapter_a": [
+          -7.056941103655845e-05,
+          -12.300260543823242,
+          -0.017548182979226112,
+          -0.5203365683555603,
+          -1.272495985031128,
+          -2.3999013900756836,
+          -0.1468692570924759,
+          -3.734184503555298,
+          -0.36559024453163147,
+          -0.9566870331764221,
+          -0.4347182810306549,
+          -5.786398887634277,
+          -2.680105447769165,
+          -0.29064154624938965
+        ],
+        "adapter_b": [
+          -3.814689989667386e-06,
+          -12.91064739227295,
+          -0.03624231740832329,
+          -0.6876273155212402,
+          -0.8447895050048828,
+          -5.574370384216309,
+          -0.30143100023269653,
+          -4.1650238037109375,
+          -0.4590369760990143,
+          -1.2597951889038086,
+          -0.3676674962043762,
+          -4.1608381271362305,
+          -2.09816837310791,
+          -0.3603706657886505
+        ]
+      },
+      "pass": false
+    },
+    "safe8": {
+      "profile": "safe8",
+      "adapted_module_count": 152,
+      "rank": 64,
+      "server_started": true,
+      "concurrent_ok": true,
+      "parity": {
+        "base": {
+          "num_tokens": 14,
+          "mean_abs_diff": 0.066978,
+          "max_abs_diff": 0.508483
+        },
+        "adapter_a": {
+          "num_tokens": 14,
+          "mean_abs_diff": 0.076726,
+          "max_abs_diff": 0.457504,
+          "excess_mean_diff_vs_base": 0.009748,
+          "peft_mean_shift_from_base": 0.542361,
+          "vllm_mean_shift_from_base": 0.533965,
+          "strict_excess_pass_1e2": true
+        },
+        "adapter_b": {
+          "num_tokens": 14,
+          "mean_abs_diff": 0.055032,
+          "max_abs_diff": 0.42128,
+          "excess_mean_diff_vs_base": -0.011946,
+          "peft_mean_shift_from_base": 0.478766,
+          "vllm_mean_shift_from_base": 0.520017,
+          "strict_excess_pass_1e2": true
+        },
+        "adapter_a_vs_b_vllm_mean_diff": 0.453811,
+        "adapter_a_vs_b_distinct": true,
+        "within_vllm_unmerged_vs_merged_a": {
+          "num_tokens": 14,
+          "mean_abs_diff": 0.023902,
+          "median_abs_diff": 0.006761,
+          "max_abs_diff": 0.088412,
+          "strict_pass_1e2": false,
+          "strict_pass_2e2": false
+        }
+      },
+      "error": null,
+      "served_models": [
+        "adapter_a",
+        "adapter_b",
+        "base"
+      ],
+      "concurrent_wall_s": 0.86,
+      "concurrent_samples": {
+        "base": "Click the white button in the center of the screen.",
+        "adapter_a": "Click the white button to submit your form.",
+        "adapter_b": "Click the white rectangle to select or interact with it."
+      },
+      "vllm_prompt_len": 2081,
+      "peft_prompt_len": 2081,
+      "vllm_logprobs": {
+        "base": [
+          -0.00018773700867313892,
+          -13.529165267944336,
+          -0.004606706090271473,
+          -0.22916936874389648,
+          -1.5995290279388428,
+          -4.0962934494018555,
+          -0.25046688318252563,
+          -4.398362636566162,
+          -0.3624442219734192,
+          -1.3463120460510254,
+          -0.4057329595088959,
+          -4.79946756362915,
+          -2.778865337371826,
+          -0.3964388072490692
+        ],
+        "adapter_a": [
+          -8.189342770492658e-05,
+          -10.06372356414795,
+          -0.0068828873336315155,
+          -0.1426488310098648,
+          -1.0667182207107544,
+          -3.8797953128814697,
+          -0.1095244362950325,
+          -3.6352057456970215,
+          -0.2585197687149048,
+          -1.1956905126571655,
+          -0.19346073269844055,
+          -4.794966697692871,
+          -1.216865062713623,
+          -0.16199912130832672
+        ],
+        "adapter_b": [
+          -0.00027736154152080417,
+          -10.658060073852539,
+          -0.0008412636234425008,
+          -0.15870808064937592,
+          -0.5516414642333984,
+          -2.950690984725952,
+          -0.11270999163389206,
+          -5.27196741104126,
+          -0.4455287456512451,
+          -1.0461368560791016,
+          -0.5925085544586182,
+          -4.456984043121338,
+          -2.766331195831299,
+          -0.19152656197547913
+        ]
+      },
+      "pass": true
+    }
+  },
+  "recommended_profile": "safe8",
+  "status": "PASS"
+}
