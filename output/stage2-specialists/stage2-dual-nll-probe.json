@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "probe_jobs": ["62166962", "62172811"],
+  "init_adapter_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-gen/runs/stage1-gpt55-5k-2ep-r64-p2/adapter",
+  "steps": 20,
+  "global_batch_trajs": 32,
+  "train_trajectories": 640,
+  "target_replay_split": {"libreoffice": 460, "replay": 180},
+  "annealing_phases": [
+    {"end_fraction": 0.25, "target_ratio": 0.5},
+    {"end_fraction": 0.75, "target_ratio": 0.75},
+    {"end_fraction": 1.0, "target_ratio": 0.875}
+  ],
+  "warmup_ratio": 0.15,
+  "min_lr_ratio": 0.2,
+  "ep2_baseline": {
+    "val_office": {"val_token_nll": 0.33013, "val_perplexity": 1.3911, "val_tokens": 52728, "val_trajectories": 48},
+    "val_multiapp": {"val_token_nll": 0.401175, "val_perplexity": 1.4936, "val_tokens": 79453, "val_trajectories": 48},
+    "val_nontarget": {"val_token_nll": 0.321118, "val_perplexity": 1.3787, "val_tokens": 51642, "val_trajectories": 48}
+  },
+  "results": [
+    {
+      "lr": 1e-05,
+      "train_wall_s": 1911.93,
+      "grad_norm_max": 0.3228,
+      "grad_norm_mean": 0.2849,
+      "val_office_nll": 0.325989,
+      "val_nontarget_nll": 0.317214,
+      "val_multiapp_nll": 0.396197,
+      "delta_val_office": -0.004141,
+      "delta_val_nontarget": -0.003904,
+      "delta_val_multiapp": -0.004978
+    },
+    {
+      "lr": 2e-05,
+      "train_wall_s": 1809.92,
+      "grad_norm_max": 0.321,
+      "grad_norm_mean": 0.2757,
+      "val_office_nll": 0.32558,
+      "val_nontarget_nll": 0.316877,
+      "val_multiapp_nll": 0.395537,
+      "delta_val_office": -0.00455,
+      "delta_val_nontarget": -0.004241,
+      "delta_val_multiapp": -0.005638
+    },
+    {
+      "lr": 5e-05,
+      "train_wall_s": 1967.21,
+      "grad_norm_max": 0.3189,
+      "grad_norm_mean": 0.2703,
+      "val_office_nll": 0.326755,
+      "val_nontarget_nll": 0.319792,
+      "val_multiapp_nll": 0.397599,
+      "delta_val_office": -0.003375,
+      "delta_val_nontarget": -0.001326,
+      "delta_val_multiapp": -0.003576
+    }
+  ],
+  "pareto_winner_lr": 2e-05,
+  "note": "lr=5e-5 regressed across all three family-disjoint val sets vs lr=2e-5; lr=8e-5 cancelled early to conserve A100-hrs."
+}
