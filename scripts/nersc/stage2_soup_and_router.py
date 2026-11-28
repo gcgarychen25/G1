@@ -44,6 +44,12 @@ ROUTER_PROMPT_TEMPLATE = (
 )
 
 
+def extract_clean_instruction(raw_text: str) -> str:
+    txt = re.sub(r"<\|vision_start\|>.*?<\|vision_end\|>", "", raw_text, flags=re.DOTALL).strip()
+    m = re.search(r"Instruction:\s*(.*?)(?:\n\nPrevious actions:|\Z)", txt, flags=re.DOTALL)
+    return m.group(1).strip() if m else txt
+
+
 def parse_router_label(raw_text: str) -> str:
     txt = raw_text.strip().lower()
     # Strip any accidental thinking tags or punctuation
@@ -226,7 +232,8 @@ def cmd_router(args: argparse.Namespace) -> int:
     with torch.no_grad():
         for idx, row in enumerate(rows, 1):
             img_path = router_dir / row["step0_image_path"]
-            prompt_text = ROUTER_PROMPT_TEMPLATE.format(instruction=row["user_instruction"])
+            clean_instr = extract_clean_instruction(row["user_instruction"])
+            prompt_text = ROUTER_PROMPT_TEMPLATE.format(instruction=clean_instr)
             messages = [
                 {
                     "role": "user",
