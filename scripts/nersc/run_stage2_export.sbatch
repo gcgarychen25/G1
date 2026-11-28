@@ -6,7 +6,7 @@
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=128
-#SBATCH --time=00:45:00
+#SBATCH --time=01:00:00
 #SBATCH --output=/pscratch/sd/u/YOUR_NERSC_USER/g1-stage2-data/slurm-export-%j.log
 set -euo pipefail
 
@@ -18,7 +18,7 @@ MODEL="${MODEL:-/pscratch/sd/u/YOUR_NERSC_USER/g1-scalecua211/Qwen3.5-4B}"
 CUA="${CUA:-/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-data/cua-lite-git}"
 IMAGE="docker.io/lmsysorg/sglang:v0.5.9-cu129-amd64"
 TRAIN_PY="/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/train-venv/bin/python"
-WORKERS="${WORKERS:-64}"
+WORKERS="${WORKERS:-96}"
 SEED="${SEED:-2026}"
 
 mkdir -p "$OUT_ROOT"

@@ -279,7 +279,7 @@ def _holdout_domain_val_parents(
     rng.shuffle(others)
     candidates_order = moderate + others
 
-    need_cands = int(math.ceil(target_val * 1.35)) + 6
+    need_cands = int(math.ceil(target_val * 1.15)) + 3
     picked_parents: set[str] = set()
     picked_cands: list[dict] = []
     for p in candidates_order:
@@ -299,8 +299,8 @@ def _horizon_stratum_plan(
     rng: random.Random,
     *,
     long_threshold: int = 6,
-    buffer_mult: float = 1.25,
-    min_buffer: int = 16,
+    buffer_mult: float = 1.03,
+    min_buffer: int = 2,
 ) -> dict:
     """Order long (>=6t) and short (1-5t) candidates with conversion buffer."""
     long_cands = [c for c in cands if c["n_asst"] >= long_threshold]
@@ -648,7 +648,7 @@ def main() -> int:
             initializer=_init_worker,
             initargs=(renderer_cfg, str(shared_dir)),
         ) as pool:
-            for idx, res in enumerate(pool.map(_convert_candidate, cands_list, chunksize=8), 1):
+            for idx, res in enumerate(pool.map(_convert_candidate, cands_list, chunksize=2), 1):
                 tid = res["candidate"]["trajectory_id"]
                 res_map[tid] = res
                 if res["ok"]:
