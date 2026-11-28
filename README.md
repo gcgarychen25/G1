@@ -1,94 +1,71 @@
-# G1 — computer-use post-training
+# G1 — Multi-Stage S-LoRA & Online RL Post-Training for Multimodal Computer-Use Agents
 
-G1 post-trains desktop computer-use models. The current Chrome experiment uses LoRA on-policy distillation (OPD) with **Qwen3.5-4B** as the student and **Qwen3.8-27B** as the candidate teacher.
+**G1** is an end-to-end multimodal post-training system for desktop GUI computer-use agents built on **`Qwen/Qwen3.5-4B`** (hybrid 3:1 Gated DeltaNet + Full Attention VLM) and evaluated on **`Lite.OSWorld`** using **unmerged multi-adapter S-LoRA serving (`vLLM 0.34.0 --enable-lora`)**.
 
-## Chrome OPD system
+> **Single Source of Truth:** See [docs/G1_MASTER_PLAN.md](docs/G1_MASTER_PLAN.md) for the active 4-stage roadmap, locked invariants, systems ledger, and budget tracker. Historical specs and early pilots are preserved in [docs/archive/](docs/archive/README.md).
 
-The wave-synchronous runner uses two A100 80 GB GPUs on NERSC Perlmutter for model serving and training. A GCP Harbor pool hosts the OSWorld-Verified desktops and verifier. [OPD entry point](scripts/train_opd.py)
+---
+
+## Headline Result — Stage 1 Generalist S-LoRA (`eval64`, `highr.i1`)
+
+Trained on `5,000` verifier-successful `GPT-5.5 + <think>` trajectories × 2 epochs (`314` optimizer steps, **`26.91` A100-hrs**) updating only **`2.05%` of parameters** (`95.16M / 4.63B`, `safe8` `r=64`, vision tower frozen) and served **unmerged** via `DP=4` **`vLLM 0.34.0 --enable-lora`** (`320` official Lite.OSWorld rollouts, `4,672 / 4,672` HTTP-200, `0` infra/CDP errors):
+
+| Model / Arm (`n = 64` stratified official tasks) | Params Updated | Protocol | Full Solves | Valid | Paired vs. `ep2_think` |
+| :--- | :---: | :--- | :---: | :---: | :---: |
+| Base `Qwen/Qwen3.5-4B` (`thinking=OFF`) | 0% | `highr.i1` (`1920×1080`) | `13 / 64` (`20.3%`) | `64/64` | **`+23.4 pts`** (`16W/1L`, `p=0.0003`) |
+| Stage 1 S-LoRA Epoch 2 (`thinking=OFF`) | `2.05%` | `highr.i1` (`1920×1080`) | `18 / 64` (`28.1%`) | `64/64` | **`+15.6 pts`** (`13W/3L`, `p=0.0213`) |
+| Base `Qwen/Qwen3.5-4B` (`thinking=ON`) | 0% | `highr.i1` (`1920×1080`) | `19 / 64` (`29.7%`) | `64/64` | **`+14.1 pts`** (`11W/2L`, `p=0.0225`) |
+| CUA-Lite Public Full-FT `GPT-5.5` *(action-only)* | `100%` | `compact` (`1280×720`) | `21 / 64` (`32.8%`) | `63/64` | `+10.9 pts` (`12W/5L`) |
+| CUA-Lite Public Full-FT `Qwen3.8-27B` *(action-only)* | `100%` | `compact` (`1280×720`) | `24 / 64` (`37.5%`) | `62/64` | `+6.2 pts` (`10W/6L`) |
+| Stage 1 S-LoRA Epoch 1 (`checkpoint-157`, `thinking=ON`) | `2.05%` | `highr.i1` (`1920×1080`) | `26 / 64` (`40.6%`) | `63/64` | `+3.1 pts` (`6W/4L`) |
+| **Stage 1 S-LoRA Epoch 2 (`p2/adapter`, `thinking=ON`)** | **`2.05%`** | **`highr.i1` (`1920×1080`)** | **`28 / 64 (43.8%)`** | **`64/64`** | **Champion (`0` parse failures)** |
+
+- **Matches Full-Parameter FT at `48.7×` Fewer Trainable Params:** Outperforms 14 of 15 full-parameter FT cells in CUA-Lite's official campaign and lands within **`1.0 pt`** of their `#1` full-FT full-solve rate (`147/328 = 44.8%`, `46.65%` MER), with **`25.5×` smaller checkpoints** (`364 MiB` vs. `9.3 GiB`).
+- Full breakdown, domain tables, bootstrap CIs, and task-level win/loss analysis: [output/stage1-generalist/eval64-20261128/README.md](output/stage1-generalist/eval64-20261128/README.md).
+
+---
+
+## Multi-Stage Post-Training Pipeline
 
 ```mermaid
 flowchart LR
-    desktop["GCP Harbor<br/>OSWorld desktop and verifier"]
-    agent["CUA-Lite<br/>Student rollout loop"]
-    serve["Perlmutter GPU 0<br/>SGLang serves Qwen3.5-4B"]
-    train["Perlmutter GPU 1<br/>Frozen 27B scorer and 4B LoRA learner"]
-    desktop <-->|screenshots and actions| agent
-    agent <-->|prompts and generated tokens| serve
-    agent -->|recorded turns| train
-    train -->|hot-load updated weights| serve
+    s0["Stage 0 (DONE)<br/>vLLM S-LoRA Parity<br/>DDP + Kernel Tuning"]
+    s1["Stage 1 (DONE — 43.8%)<br/>Generalist LoRA SFT<br/>5K GPT-5.5 + &lt;think&gt;"]
+    s2["Stage 2 (NEXT)<br/>Domain S-LoRA Specialists<br/>LibreOffice + multi_apps<br/>+ Matched Control"]
+    s3["Stage 3 (PLANNED)<br/>Online Multimodal GRPO<br/>Verifiable OSWorld RL<br/>0s LoRA Hot-Swap"]
+    s4["Stage 4 (PLANNED)<br/>Full eval328 Verification<br/>& Release"]
+
+    s0 --> s1 --> s2 --> s3 --> s4
 ```
 
-Each wave collects Chrome rollouts from one student policy version. CUA-Lite handles screenshot history and GUI actions. G1 records the rendered prompts, screenshots, exact generated token IDs, and serving log probabilities. The frozen teacher scores those student turns for the JSD loss over its top 64 tokens, the sampled token if outside the top 64, and the remaining probability mass. The 27B setup offloads the teacher to CPU before the 4B LoRA update. The runner saves a checkpoint and hot-loads the merged weight changes into SGLang before the next wave.
+### Systems Highlights
+- **Unmerged Multi-LoRA Serving Parity:** Audited Punica LoRA kernels on `Qwen3.5-4B` hybrid DeltaNet+GQA layers in `vLLM 0.34.0 --enable-lora`, locking `safe8` (`152` modules, `<1e-2` PEFT logprob excess, `0.0 s` adapter switching).
+- **High-Utilization Multimodal DDP Training:** Eliminated left-padding waste (`MBS=1 + grad_ckpt=True`) and fixed Accelerate `BatchSamplerShard` double-sharding via super-block length grouping (`TrajectoryLengthSampler`), achieving **`14,951 tok/s`**, **`96.4%` mean A100 util** (`370 W / 400 W` TDP), `<32 GiB` VRAM on 40 GB A100s, and seamless lossless Slurm chunk resume.
+- **High-Throughput `DP=4` Evaluation Infrastructure:** Built a 4-GPU `vLLM 0.34.0` S-LoRA cluster behind an `asyncio` least-inflight router (**`1,169/1,169/1,169/1,168`** balance across 4,675 calls, **`2.31s` p50** at `1920×1080` — **`5.9×` faster** than 1-GPU SGLang) paired with hardened staggered-boot OSWorld workers (`0 / 576` infra/CDP errors).
 
-### Validation status
+---
 
-- **End-to-end pilot passed.** Two one-episode waves scored 6,624 student tokens, saved two LoRA checkpoints, and hot-loaded both updates. The second episode ran on the first updated policy. The local receipts are under `artifacts/harbor-opd/gate-c/opd-pilot-38-27b/`.
-- **Chrome teacher qualification is pending.** The first 27B run on the mixed dev set used the 4B prompt and stopped after two malformed-action failures. The planned Chrome comparison uses native CUA-Lite adapters and matched Harbor settings on dev and calibration tasks. The frozen split has 31 train, 4 dev, and 10 held-out Chrome tasks reserved for final evaluation. [Task manifest](configs/eval/osworld-opd-splits.json)
-- **Full-run checks are pending.** Measure probability on nonshared token IDs before applying shared-vocabulary masking, investigate the post-reload log-probability outliers, and verify an eight-episode wave followed by checkpoint resume using 27B. The checked-in Chrome config selects 9B and disables teacher offload. The 27B pilot used a separate config with offload enabled. [Chrome training config](configs/opd/chrome.json)
-
-[Original OPD design](docs/plans/2026-11-24-g1-opd-system-design.md) · [27B model and runtime handoff](docs/plans/2026-11-25-codex-handoff-qwen38-opd.md)
-
-## Earlier reasoning SFT work
-
-The completed reasoning SFT pilot trained one Chrome adapter and one visual adapter on 25 verified demonstrations each. [Training and live evaluation results](docs/G1_RUN_LOG.md#2026-11-22--chrome-first-25-trace-lora-and-five-task-evaluation)
-
-![The dataset and native CUA-Lite renderer feed SFT on NERSC. Modal serves each model and runs Lite.OSWorld desktop tasks in a separate sandbox.](docs/figures/sft-system.svg)
-
-### The five-domain SFT recipe
-
-| Component | Recipe setting |
-|---|---|
-| Dataset | **Lite.ScaleCUA**, 50 verified GPT-5.5 desktop trajectories and 348 turns |
-| Base model | **Qwen3.5-4B**, pinned revision |
-| Harness | **CUA-Lite** with the Qwen3.5 adapter, native tool calls, reasoning, and the latest screenshot plus text history |
-| Training | One BF16 A100 on **NERSC Perlmutter**, using Slurm and Podman-HPC |
-| LoRA recipe | Rank 32, alpha 64, one epoch, seven optimizer steps |
-| Evaluation | **Modal**, ten frozen Lite.OSWorld tasks, base versus step 7, thinking enabled in both arms |
-| Task sandbox | **Lite.OSWorld Docker desktop** and verifier in a Modal CPU VM. SGLang runs in a separate GPU sandbox. |
-
-The five-domain inputs passed the local audit. The [pilot recipe](docs/plans/2026-11-21-scalecua50-reasoning-pilot-handoff.md#1-freeze-the-experiment-recipe) records the exact revisions and warmup options.
-
-Copy the launch settings once and fill in your [Perlmutter paths, allocation, and warmup choice](docs/runbooks/scalecua50-pilot.md#launch-from-your-workstation). Then run the launcher from the repository root.
-
-```bash
-cp -n configs/cloud/nersc-pilot.example.json artifacts/nersc-launch.json
-# Fill in artifacts/nersc-launch.json before launching.
-.venv/bin/python scripts/nersc/launch_pilot.py artifacts/nersc-launch.json
-```
-
-The launcher verifies the local bundle, transfers it to Perlmutter, and prints the Slurm job ID for step 2. Use the [pilot runbook](docs/runbooks/scalecua50-pilot.md) to inspect the result and resume.
-
-## Repository structure
+## Repository Layout & Key Entry Points
 
 ```text
 G1/
+├── docs/
+│   ├── G1_MASTER_PLAN.md                           # Single source of truth (roadmap, invariants, systems ledger)
+│   ├── G1_RUN_LOG.md                               # Chronological experiment log
+│   ├── plans/2026-11-27-stage1-slora-generalist-plan.md
+│   └── archive/                                    # Superseded early specs, OPD plans & workstreams
 ├── g1/
-│   ├── contracts/                # Records, hashes, and budgets
-│   ├── data/                     # Trace validation, rendering, and export
-│   │   └── sources/              # Planned dataset adapters
-│   ├── runtime/                  # Model serving and desktop integration
-│   │   └── rollouts/             # CUA-Lite rollout records and Harbor pool
-│   ├── training/
-│   │   ├── runner.py             # LoRA SFT trainer
-│   │   ├── opd/                 # Wave-synchronous LoRA distillation
-│   │   ├── sft/                  # Future home of SFT
-│   │   ├── async_grpo/           # Planned RL learner
-│   │   └── mopd/                 # Planned distillation learner
-│   └── evaluation/               # Task protocols, scoring, and comparisons
-├── configs/                      # Data, training, runtime, and cloud settings
+│   ├── training/                                   # BF16 LoRA SFT runner, super-block sampler, acceptance, OPD, planned GRPO
+│   ├── data/                                       # Native CUA-Lite export, manifest validation, deduplication
+│   ├── runtime/                                    # Serving clients & rollout records
+│   └── evaluation/                                 # Paired metrics & protocol verification
 ├── scripts/
-│   ├── train_opd.py              # OPD training and evaluation entry point
-│   └── nersc/                    # Pilot packaging, launch, and resume
-├── docs/                         # Runbooks, figures, and experiment history
-├── tests/                        # Unit and integration tests
-└── artifacts/                    # Local bundles, checkpoints, and logs
+│   ├── train_sft.py                                # Main LoRA SFT entrypoint
+│   ├── nersc/                                      # Stage 0 parity/DDP benches, 5K parallel export, LR probe, chunked Slurm launchers
+│   └── eval/stage1_slora/                          # DP=4 vLLM 0.34.0 --enable-lora server, least-inflight router, GCP eval64 harness
+├── output/
+│   ├── stage0-sft-prep/                            # Gate 0A multi-LoRA parity & Gate 0C DDP benchmark receipts
+│   ├── stage1-generalist/                          # Full 314-step logs, 1s GPU telemetry, LR probe, eval64 5-arm report & traces
+│   └── cua-lite-step1-eval64/                      # Matched 64-task public full-FT reference evaluation
+└── tests/                                          # Unit & integration tests (pytest)
 ```
-
-See the [full directory tree](docs/repository-layout.md) for individual files and the target layout.
-
-## Runbooks
-
-- [50-trace pilot](docs/runbooks/scalecua50-pilot.md) · Launch, resume, and evaluate
-- [Other SFT recipes](docs/runbooks/sft.md) · Smoke, overfit, LR pilot, and General SFT
-- [Local setup](docs/runbooks/local-setup.md) · Dependencies, pinned checkouts, and tests
-- [Run log](docs/G1_RUN_LOG.md) · Completed experiments and evidence

@@ -18,3 +18,6 @@ artifacts/
 results/*/screenshots/
 results/*/checkpoints/
 results/*/raw/
+**/endpoint-token
+output/**/*.tar.gz
+

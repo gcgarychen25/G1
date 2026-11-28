@@ -1,5 +1,7 @@
 # G1 stack review and proposed architecture
 
+The [November 27 GUI rollout and post-training design](2026-11-27-g1-gui-rollout-and-post-training.md) updates the rollout, desktop sizing, and training experiment sequence below. This review records the earlier framework comparison and parity requirements.
+
 **Decision proposed November 26, 2026.** Qualify **veRL** as the first candidate to own the Chrome OPD training loop. Keep the current G1 runner as the reference for numerical and behavioral parity. Retain the CUA-Lite agent, frozen Harbor/OSWorld tasks, SGLang, and Slurm for the first comparison. Use Harbor's trajectory standard and provider-native VM controls to reduce custom code even if the trainer migration takes longer.
 
 ## Context and requirements
