@@ -516,6 +516,12 @@ def main() -> int:
     parser.add_argument("--output-root", required=True)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--workers", type=int, default=32)
+    parser.add_argument("--shard-index", type=int, default=None,
+                        help="Optional multi-node shard index [0, shard-count) for parallel cache population.")
+    parser.add_argument("--shard-count", type=int, default=1,
+                        help="Total multi-node shards when --shard-index is used.")
+    parser.add_argument("--finalize-only", action="store_true",
+                        help="Read cached conversions, convert any missing items, and materialize all 7 bundles.")
     parser.add_argument("--cua-checkout", required=True)
     parser.add_argument("--processor-path", required=True)
     args = parser.parse_args()
@@ -636,11 +642,31 @@ def main() -> int:
     out_root = Path(args.output_root)
     shared_dir = out_root / "shared-export"
     shared_images = shared_dir / "images"
+    cache_dir = shared_dir / "cache"
     shared_images.mkdir(parents=True, exist_ok=True)
+    cache_dir.mkdir(parents=True, exist_ok=True)
 
-    def convert_batch(cands_list: list[dict], label: str) -> dict[str, dict]:
+    def _cache_path(tid: str) -> Path:
+        h = hashlib.sha256(tid.encode("utf-8")).hexdigest()
+        return cache_dir / f"{h}.json"
+
+    def convert_batch(cands_list: list[dict], label: str, *, load_results: bool = True) -> dict[str, dict]:
         t_c = time.monotonic()
         res_map: dict[str, dict] = {}
+        todo: list[dict] = []
+        cached_cnt = 0
+        for c in cands_list:
+            cp = _cache_path(c["trajectory_id"])
+            if cp.is_file():
+                cached_cnt += 1
+                if load_results:
+                    res_map[c["trajectory_id"]] = json.loads(cp.read_text(encoding="utf-8"))
+            else:
+                todo.append(c)
+        print(f"[{label}] total={len(cands_list)} cached={cached_cnt} todo={len(todo)}", flush=True)
+        if not todo:
+            return res_map
+
         ok_cnt = fail_cnt = 0
         fail_reasons: Counter = Counter()
         with ProcessPoolExecutor(
@@ -648,17 +674,22 @@ def main() -> int:
             initializer=_init_worker,
             initargs=(renderer_cfg, str(shared_dir)),
         ) as pool:
-            for idx, res in enumerate(pool.map(_convert_candidate, cands_list, chunksize=2), 1):
+            for idx, res in enumerate(pool.map(_convert_candidate, todo, chunksize=2), 1):
                 tid = res["candidate"]["trajectory_id"]
-                res_map[tid] = res
+                cp = _cache_path(tid)
+                tmp = cache_dir / f".{cp.stem}.{os.getpid()}.tmp"
+                tmp.write_text(json.dumps(res), encoding="utf-8")
+                os.replace(tmp, cp)
+                if load_results:
+                    res_map[tid] = res
                 if res["ok"]:
                     ok_cnt += 1
                 else:
                     fail_cnt += 1
                     fail_reasons[res["reason"]] += 1
-                if idx % 250 == 0 or idx == len(cands_list):
+                if idx % 100 == 0 or idx == len(todo):
                     print(
-                        f"[{label}] Converted {idx}/{len(cands_list)} (ok={ok_cnt}, fail={fail_cnt}, "
+                        f"[{label}] Converted {idx}/{len(todo)} (ok={ok_cnt}, fail={fail_cnt}, "
                         f"{time.monotonic()-t_c:.1f}s)",
                         flush=True,
                     )
@@ -666,7 +697,18 @@ def main() -> int:
             print(f"[{label}] Rejection breakdown: {dict(fail_reasons)}", flush=True)
         return res_map
 
-    converted = convert_batch(list(cand_union.values()), "Pass 1: Train+Val")
+    ordered_union = [cand_union[k] for k in sorted(cand_union)]
+    if args.shard_index is not None:
+        my_slice = [c for i, c in enumerate(ordered_union) if i % args.shard_count == args.shard_index]
+        convert_batch(my_slice, f"Shard {args.shard_index}/{args.shard_count}", load_results=False)
+        print(
+            f"[Stage 2 Export] Shard {args.shard_index}/{args.shard_count} DONE in {time.monotonic()-t0:.1f}s "
+            f"({len(my_slice)} trajs)",
+            flush=True,
+        )
+        return 0
+
+    converted = convert_batch(ordered_union, "Pass 1: Train+Val", load_results=True)
 
     # 4. Select exact splits from converted pool
     val_office_res = _select_from_plan(val_office_plans, converted)
