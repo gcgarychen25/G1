@@ -332,6 +332,53 @@ class OvernightSession:
         run_cmd(["curl", "-fsS", "--max-time", "6", f"http://127.0.0.1:{self.relay_port}/health"], timeout=15)
         log(f"Tunnel to {self.serve_node}:18186 restored.")
 
+    def stop_gcp_vm_for_idle(self) -> None:
+        """Stop GCP VM between rollout waves (during 4x A100 learner bursts).
+
+        Benefits:
+          1. Zero idle GCP spend during 12-15 min GPU learner bursts.
+          2. Resets the VM's 2-hour GCP maxRunDuration timer before every rollout wave
+             so compute.instances.deferredStop can never kill a wave mid-flight!
+        """
+        log("Stopping GCP VM during learner burst (0% idle GCP spend + resets 2h maxRunDuration)...")
+        run_cmd([
+            "gcloud", "compute", "instances", "stop", VM_NAME,
+            f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}", "--quiet",
+        ], check=False, timeout=300)
+
+    def ensure_gcp_fresh_for_wave(self) -> None:
+        """Ensure GCP VM is RUNNING on gcp_machine with a fresh 2h maxRunDuration window."""
+        st = run_cmd([
+            "gcloud", "compute", "instances", "describe", VM_NAME,
+            f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}",
+            "--format=value(status,lastStartTimestamp)",
+        ], check=False, timeout=60)
+        parts = (st.stdout or "").strip().split()
+        status = parts[0] if parts else "UNKNOWN"
+        # If VM has already been running > 55 min of its 120-min maxRunDuration, recycle it cleanly first!
+        if status == "RUNNING" and len(parts) >= 2:
+            try:
+                started_dt = datetime.fromisoformat(parts[1].replace("Z", "+00:00"))
+                age_min = (datetime.now(timezone.utc) - started_dt).total_seconds() / 60.0
+                if age_min > 55.0:
+                    log(f"Recycling GCP VM before wave (uptime {age_min:.1f}m > 55m of 120m maxRunDuration)...")
+                    self.stop_gcp_vm_for_idle()
+                    status = "TERMINATED"
+            except Exception as exc:
+                log(f"Warning parsing GCP lastStartTimestamp {parts[1]!r}: {exc}")
+
+        if status != "RUNNING":
+            log(f"Starting & staging fresh GCP {self.args.gcp_machine} for wave...")
+            run_cmd(["bash", str(STAGE3_DIR / "prep_gcp_stage3.sh"), str(self.run_dir), self.args.gcp_machine], timeout=600)
+            # Prune old completed rollout PNGs from prior waves/sessions to keep /dev/root cleanly < 70%
+            run_cmd([
+                "gcloud", "compute", "ssh", VM_NAME,
+                f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}", "--quiet",
+                "--tunnel-through-iap", "--strict-host-key-checking=yes",
+                "--ssh-flag=-o ConnectTimeout=15",
+                f"--command=sudo -n rm -rf ~/g1-stage3-rl/step30-* ~/g1-stage3-rl/overnight-rloo-20261128 ~/g1-stage3-rl/overnight-rloo-20261128-p2 ~/g1-stage3-rl/overnight-rloo-20261128-p2b ~/g1-stage3-rl/overnight-rloo-20261128-p3 ~/g1-stage3-rl/{self.gcp_run}/* && df -h /",
+            ], check=False, timeout=120)
+
     def run_gcp_wave(
         self,
         wave_tag: str,
@@ -359,6 +406,7 @@ class OvernightSession:
         ]
         last_rc = -1
         for attempt in range(1, max_attempts + 1):
+            self.ensure_gcp_fresh_for_wave()
             self.ensure_tunnel_healthy()
             log(f"Launching GCP wave={wave_tag} adapter={adapter_spec} parquet={remote_parquet} G={group_size} T={temp} p={top_p} (attempt {attempt}/{max_attempts})")
             res = run_cmd(cmd, check=False, timeout=5100, capture=True)
@@ -510,10 +558,6 @@ class OvernightSession:
     def run(self) -> None:
         sync_code_to_perlmutter(self.nersc_work, self.token_path)
 
-        # Ensure GCP VM is started & splits staged
-        log(f"Preparing GCP {self.args.gcp_machine}...")
-        run_cmd(["bash", str(STAGE3_DIR / "prep_gcp_stage3.sh"), str(self.run_dir), self.args.gcp_machine], timeout=600)
-
         current_adapter_path = self.args.init_adapter
         start_step = int(self.args.start_step)
         current_adapter_name = "ep2" if (current_adapter_path == EP2_ADAPTER and start_step == 0) else f"rl_step_{start_step}"
@@ -574,6 +618,8 @@ class OvernightSession:
             if part["active_nonzero_var"] < 2:
                 log(f"[{wave_tag}] Only {part['active_nonzero_var']} active groups (< 2); skipping optimizer step cleanly.")
             else:
+                # Stop GCP VM during the 12-15m 4x A100 learner burst (0% idle GCP spend + fresh 2h maxRunDuration next wave!)
+                self.stop_gcp_vm_for_idle()
                 next_name = f"rl_step_{step_num}"
                 next_adapter_dir = f"/pscratch/sd/u/YOUR_NERSC_USER/{self.nersc_work}/adapters/{next_name}"
                 upd_summary = self.join_and_run_learner_burst(
