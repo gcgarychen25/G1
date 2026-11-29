@@ -1,0 +1,269 @@
+{
+  "n_tasks": 16,
+  "n_rollouts_total": 128,
+  "n_rollouts_valid": 128,
+  "valid_rate_pct": 100.0,
+  "pass_at_1_pct": 24.22,
+  "mer_pct": 24.22,
+  "pass_at_g_pct": 50.0,
+  "headroom_pts": 25.78,
+  "rl_group_partition": {
+    "active_nonzero_var": 6,
+    "active_pct": 37.5,
+    "dead_zero_solves": 8,
+    "dead_zero_pct": 50.0,
+    "saturated_all_solved": 2,
+    "insufficient_valid": 0
+  },
+  "behavioral_canaries": {
+    "premature_done_count": 57,
+    "premature_done_of_failures_pct": 58.76,
+    "max_steps_loop_count": 40,
+    "max_steps_of_failures_pct": 41.24,
+    "total_turns": 2381,
+    "parse_error_turns": 0,
+    "parse_error_rate_pct": 0.0,
+    "mean_think_chars": 222.2,
+    "mean_turns_solved": 10.45,
+    "mean_turns_failed": 21.21
+  },
+  "per_domain": {
+    "chrome": {
+      "tasks": 2,
+      "valid_rollouts": 16,
+      "solved_rollouts": 4,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 1
+    },
+    "gimp": {
+      "tasks": 1,
+      "valid_rollouts": 8,
+      "solved_rollouts": 0,
+      "pass_at_g_tasks": 0,
+      "active_groups": 0,
+      "dead_zero_groups": 1
+    },
+    "libreoffice_calc": {
+      "tasks": 2,
+      "valid_rollouts": 16,
+      "solved_rollouts": 1,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 1
+    },
+    "libreoffice_impress": {
+      "tasks": 2,
+      "valid_rollouts": 16,
+      "solved_rollouts": 8,
+      "pass_at_g_tasks": 1,
+      "active_groups": 0,
+      "dead_zero_groups": 1
+    },
+    "libreoffice_writer": {
+      "tasks": 1,
+      "valid_rollouts": 8,
+      "solved_rollouts": 1,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "multi_apps": {
+      "tasks": 4,
+      "valid_rollouts": 32,
+      "solved_rollouts": 8,
+      "pass_at_g_tasks": 1,
+      "active_groups": 0,
+      "dead_zero_groups": 3
+    },
+    "os": {
+      "tasks": 1,
+      "valid_rollouts": 8,
+      "solved_rollouts": 2,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "thunderbird": {
+      "tasks": 1,
+      "valid_rollouts": 8,
+      "solved_rollouts": 0,
+      "pass_at_g_tasks": 0,
+      "active_groups": 0,
+      "dead_zero_groups": 1
+    },
+    "vlc": {
+      "tasks": 1,
+      "valid_rollouts": 8,
+      "solved_rollouts": 5,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "vs_code": {
+      "tasks": 1,
+      "valid_rollouts": 8,
+      "solved_rollouts": 2,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    }
+  },
+  "per_task": [
+    {
+      "task_id": "osworld_chrome_06fe7178",
+      "domain": "chrome",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 4,
+      "mean_return": 0.5,
+      "status": "active"
+    },
+    {
+      "task_id": "osworld_chrome_47543840",
+      "domain": "chrome",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "osworld_gimp_f4aec372",
+      "domain": "gimp",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_357ef137",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 1,
+      "mean_return": 0.125,
+      "status": "active"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_f9584479",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "osworld_libreoffice_impress_2cd43775",
+      "domain": "libreoffice_impress",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 8,
+      "mean_return": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "osworld_libreoffice_impress_358aa0a7",
+      "domain": "libreoffice_impress",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "osworld_libreoffice_writer_0b17a146",
+      "domain": "libreoffice_writer",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 1,
+      "mean_return": 0.125,
+      "status": "active"
+    },
+    {
+      "task_id": "osworld_multi_apps_2fe4b718",
+      "domain": "multi_apps",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "osworld_multi_apps_69acbb55",
+      "domain": "multi_apps",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "osworld_multi_apps_acb0f96b",
+      "domain": "multi_apps",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 8,
+      "mean_return": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "osworld_multi_apps_ce2b64a2",
+      "domain": "multi_apps",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "osworld_os_37887e8c",
+      "domain": "os",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 2,
+      "mean_return": 0.25,
+      "status": "active"
+    },
+    {
+      "task_id": "osworld_thunderbird_7b1e1ff9",
+      "domain": "thunderbird",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "osworld_vlc_5ac2891a",
+      "domain": "vlc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 5,
+      "mean_return": 0.625,
+      "status": "active"
+    },
+    {
+      "task_id": "osworld_vs_code_276cc624",
+      "domain": "vs_code",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 2,
+      "mean_return": 0.25,
+      "status": "active"
+    }
+  ],
+  "capture_join": {
+    "capture_records_loaded": 2381,
+    "matched_turns": 2381,
+    "missing_turns": 0,
+    "match_rate_pct": 100.0,
+    "adapters_seen": [
+      "rl_step_3"
+    ],
+    "stale_adapter_turns": 0,
+    "zero_stale_policy_mixing": true
+  }
+}
