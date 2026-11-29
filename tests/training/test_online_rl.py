@@ -171,3 +171,47 @@ def test_prepare_active_rl_turns_and_balanced_ddp_sharding(tmp_path: Path):
     assert len(r0) == len(r1) == len(r2) == len(r3) == 2
     all_idx = [t.turn_idx for t in (r0 + r1 + r2 + r3)]
     assert len(set(all_idx)) == 8
+
+
+def test_exact_svd_lora_merge_eliminates_cross_terms_and_respects_mlp_only():
+    from g1.training.online_rl.svd_merge import merge_lora_state_dicts_exact
+
+    torch.manual_seed(7)
+    r, alpha_lora = 4, 8.0
+    scale = alpha_lora / r
+    # 1 attention module (q_proj) + 1 MLP module (gate_proj)
+    sd0 = {
+        "base.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(r, 16),
+        "base.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(16, r),
+        "base.layers.0.mlp.gate_proj.lora_A.weight": torch.randn(r, 16),
+        "base.layers.0.mlp.gate_proj.lora_B.weight": torch.randn(16, r),
+    }
+    sd1 = {k: torch.randn_like(v) for k, v in sd0.items()}
+
+    # 1. Exact linear weight-space merge beats naive factor-space interpolation
+    merged_lin, stats_lin = merge_lora_state_dicts_exact(sd0, sd1, rank=r, lora_alpha=alpha_lora, mode="linear", alpha=0.5)
+    assert stats_lin["num_modules_merged"] == 2
+    dw0 = scale * (sd0["base.layers.0.mlp.gate_proj.lora_B.weight"] @ sd0["base.layers.0.mlp.gate_proj.lora_A.weight"])
+    dw1 = scale * (sd1["base.layers.0.mlp.gate_proj.lora_B.weight"] @ sd1["base.layers.0.mlp.gate_proj.lora_A.weight"])
+    dw_true = 0.5 * dw0 + 0.5 * dw1
+    dw_svd = scale * (merged_lin["base.layers.0.mlp.gate_proj.lora_B.weight"] @ merged_lin["base.layers.0.mlp.gate_proj.lora_A.weight"])
+    naive_a = 0.5 * sd0["base.layers.0.mlp.gate_proj.lora_A.weight"] + 0.5 * sd1["base.layers.0.mlp.gate_proj.lora_A.weight"]
+    naive_b = 0.5 * sd0["base.layers.0.mlp.gate_proj.lora_B.weight"] + 0.5 * sd1["base.layers.0.mlp.gate_proj.lora_B.weight"]
+    dw_naive = scale * (naive_b @ naive_a)
+    assert torch.linalg.norm(dw_true - dw_svd) < torch.linalg.norm(dw_true - dw_naive)
+
+    # 2. MLP-only DARE-TIES keeps attention q_proj bit-identical to ep2 while updating gate_proj
+    merged_mlp, stats_mlp = merge_lora_state_dicts_exact(
+        sd0, sd1, rank=r, lora_alpha=alpha_lora, mode="dare_ties", alpha=0.75, drop_rate=0.2, mlp_only_delta=True
+    )
+    assert stats_mlp["num_modules_kept_ep2_exact"] == 1
+    assert stats_mlp["num_modules_merged"] == 1
+    assert torch.equal(
+        merged_mlp["base.layers.0.self_attn.q_proj.lora_A.weight"],
+        sd0["base.layers.0.self_attn.q_proj.lora_A.weight"],
+    )
+    assert not torch.equal(
+        merged_mlp["base.layers.0.mlp.gate_proj.lora_A.weight"],
+        sd0["base.layers.0.mlp.gate_proj.lora_A.weight"],
+    )
+
