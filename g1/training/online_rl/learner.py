@@ -247,6 +247,10 @@ def build_multimodal_turn_tensors(
         if k in {"input_ids", "attention_mask"}:
             continue
         if isinstance(v, torch.Tensor):
+            if k in {"mm_token_type_ids", "token_type_ids"} and v.ndim == 2 and v.shape[1] == prompt_len:
+                # Qwen3.5 3D RoPE uses mm_token_type_ids aligned with full input_ids (0 = text response tokens).
+                pad_zeros = torch.zeros((v.shape[0], resp_len), dtype=v.dtype)
+                v = torch.cat([v, pad_zeros], dim=1)
             model_inputs[k] = v.to(device)
     return model_inputs, prompt_len, resp_len
 
