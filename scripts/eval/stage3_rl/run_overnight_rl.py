@@ -280,7 +280,7 @@ class OvernightSession:
         arm_file = self.run_dir / "current-wave.txt"
         if not arm_file.exists():
             arm_file.write_text("init\n", encoding="utf-8")
-        relay_log = (self.run_dir / "relay.log").open("a", encoding="utf-8")
+        relay_log = (self.run_dir / f"relay-{found_jid}.log").open("a", encoding="utf-8")
         self.relay_proc = subprocess.Popen(
             [
                 sys.executable,
@@ -296,9 +296,12 @@ class OvernightSession:
         )
         time.sleep(2)
         health = run_cmd(["curl", "-fsS", "--max-time", "6", f"http://127.0.0.1:{self.relay_port}/health"], timeout=15)
-        (self.run_dir / "relay-health.json").write_text(health.stdout, encoding="utf-8")
+        (self.run_dir / f"relay-health-{found_jid}.json").write_text(health.stdout, encoding="utf-8")
+        tmp_health = self.run_dir / f".relay-health-{found_jid}.tmp"
+        tmp_health.write_text(health.stdout, encoding="utf-8")
+        os.replace(tmp_health, self.run_dir / "relay-health.json")
 
-        (self.run_dir / "session.json").write_text(json.dumps({
+        session_payload = json.dumps({
             "slurm_job_id": found_jid,
             "compute_node": node,
             "nersc_work": self.nersc_work,
@@ -306,7 +309,11 @@ class OvernightSession:
             "tunnel_port": self.tunnel_port,
             "relay_listen_port": self.relay_port,
             "relay_pid": self.relay_proc.pid,
-        }, indent=2) + "\n", encoding="utf-8")
+        }, indent=2) + "\n"
+        (self.run_dir / f"session-{found_jid}.json").write_text(session_payload, encoding="utf-8")
+        tmp_sess = self.run_dir / f".session-{found_jid}.tmp"
+        tmp_sess.write_text(session_payload, encoding="utf-8")
+        os.replace(tmp_sess, self.run_dir / "session.json")
         log(f"Tunnel + relay healthy on 127.0.0.1:{self.relay_port} -> {node}:{port_str}")
 
     def ensure_tunnel_healthy(self) -> None:
@@ -385,7 +392,7 @@ class OvernightSession:
                 f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}", "--quiet",
                 "--tunnel-through-iap", "--strict-host-key-checking=yes",
                 "--ssh-flag=-o ConnectTimeout=25",
-                f"--command=sudo -n rm -rf ~/g1-stage3-rl/step30-* ~/g1-stage3-rl/overnight-rloo-20261128 ~/g1-stage3-rl/overnight-rloo-20261128-p2 ~/g1-stage3-rl/overnight-rloo-20261128-p2b ~/g1-stage3-rl/overnight-rloo-20261128-p3 ~/g1-stage3-rl/overnight-rloo-20261129-p3 ~/g1-stage3-rl/{self.gcp_run}/* && df -h /",
+                f"--command=sudo -n rm -rf ~/g1-stage3-rl/step30-* ~/g1-stage3-rl/overnight-rloo-20261128 ~/g1-stage3-rl/overnight-rloo-20261128-p2 ~/g1-stage3-rl/overnight-rloo-20261128-p2b ~/g1-stage3-rl/overnight-rloo-20261128-p3 ~/g1-stage3-rl/overnight-rloo-20261129-p3 ~/g1-stage3-rl/overnight-rloo-20261129-p4 ~/g1-stage3-rl/{self.gcp_run}/* && df -h /",
             ], check=False, timeout=120)
 
     def run_gcp_wave(
@@ -572,6 +579,36 @@ class OvernightSession:
         current_adapter_name = "ep2" if (current_adapter_path == EP2_ADAPTER and start_step == 0) else f"rl_step_{start_step}"
         baseline_think_chars = float(self.args.baseline_think_chars)
 
+        if self.args.run_init_eval64 and current_adapter_name != "ep2":
+            self.ensure_serving_ready(min_minutes_needed=45.0)
+            eval_tag = f"eval64_{current_adapter_name}"
+            eval_sum = self.run_gcp_wave(
+                wave_tag=eval_tag,
+                adapter_spec=f"{current_adapter_name}={current_adapter_path}",
+                remote_parquet="splits/tasks_eval64.parquet",
+                group_size=1,
+                temp=0.0,
+                top_p=1.0,
+                concurrency=self.args.concurrency,
+                boot_par=self.args.boot_par,
+            )
+            solves = round(eval_sum["pass_at_1_pct"] * eval_sum["n_rollouts_valid"] / 100.0)
+            log(f"[{eval_tag}] UNHINTED EVAL64: {solves}/{eval_sum['n_rollouts_valid']} ({eval_sum['pass_at_1_pct']}%) "
+                f"vs ep2 28/64 (43.8%), prem_done={eval_sum['behavioral_canaries']['premature_done_of_failures_pct']}%")
+            self.eval_history.append({
+                "eval_tag": eval_tag,
+                "adapter": current_adapter_name,
+                "adapter_path": current_adapter_path,
+                "solves": solves,
+                "valid": eval_sum["n_rollouts_valid"],
+                "solve_pct": eval_sum["pass_at_1_pct"],
+                "premature_done_pct": eval_sum["behavioral_canaries"]["premature_done_of_failures_pct"],
+            })
+            if solves < self.args.min_mid_eval64_solves:
+                self.halt_reason = f"{eval_tag}: solves={solves}/64 < min_mid_eval64_solves={self.args.min_mid_eval64_solves}"
+                log(f"EVAL64 GUARDRAIL HALT: {self.halt_reason}")
+                return
+
         for offset, wave_num in enumerate(range(self.args.start_wave, self.args.start_wave + self.args.num_waves), start=1):
             step_num = start_step + offset
             elapsed_h = (time.monotonic() - self.started_mono) / 3600.0
@@ -717,6 +754,7 @@ def main() -> None:
     parser.add_argument("--advantage-mode", default="rloo")
     parser.add_argument("--terminal-done-neg-weight", type=float, default=1.0)
     parser.add_argument("--eval-every", type=int, default=4)
+    parser.add_argument("--run-init-eval64", action="store_true", help="Run unhinted eval64 on --init-adapter before starting waves")
     parser.add_argument("--min-mid-eval64-solves", type=int, default=25)
     parser.add_argument("--baseline-think-chars", type=float, default=170.0)
     parser.add_argument("--max-gcp-hours", type=float, default=7.5)

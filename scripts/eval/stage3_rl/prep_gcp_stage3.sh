@@ -59,12 +59,16 @@ tar_gssh_retry() {
 }
 
 mkdir -p "$run_dir"
+prep_stamp="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+prep_dir="$run_dir/gcp-prep/$prep_stamp"
+mkdir -p "$prep_dir"
+
 status="$(gcloud compute instances describe "$vm" "${cloud[@]}" --format='value(status)')"
 if [[ "$status" == "TERMINATED" ]]; then
     echo "Resizing $vm to $machine_type..."
-    gcloud compute instances set-machine-type "$vm" "${cloud[@]}" --machine-type="$machine_type" > "$run_dir/gcp-resize.log" 2>&1
+    gcloud compute instances set-machine-type "$vm" "${cloud[@]}" --machine-type="$machine_type" > "$prep_dir/gcp-resize.log" 2>&1
     echo "Starting $vm..."
-    gcloud compute instances start "$vm" "${cloud[@]}" > "$run_dir/gcp-start.log" 2>&1
+    gcloud compute instances start "$vm" "${cloud[@]}" > "$prep_dir/gcp-start.log" 2>&1
 elif [[ "$status" == "RUNNING" ]]; then
     echo "$vm is already RUNNING"
 else
@@ -74,7 +78,7 @@ fi
 
 ready=0
 for _ in {1..24}; do
-    if "${gssh[@]}" --command='sudo -n docker info >/dev/null && test -x ~/g1-public-five-20261126/cua/.venv/bin/python' > "$run_dir/gcp-ready.log" 2>&1; then
+    if "${gssh[@]}" --command='sudo -n docker info >/dev/null && test -x ~/g1-public-five-20261126/cua/.venv/bin/python' > "$prep_dir/gcp-ready.log" 2>&1; then
         ready=1
         break
     fi
@@ -82,7 +86,7 @@ for _ in {1..24}; do
 done
 if (( ready == 0 )); then
     echo "ERROR: $vm did not become SSH+Docker ready after 24 probes" >&2
-    cat "$run_dir/gcp-ready.log" >&2 || true
+    cat "$prep_dir/gcp-ready.log" >&2 || true
     exit 1
 fi
 
@@ -94,7 +98,7 @@ nproc
 free -h
 df -h / /var/lib/docker
 mkdir -p ~/g1-stage3-rl
-' > "$run_dir/gcp-host-info.txt" 2>&1
+' > "$prep_dir/gcp-host-info.txt" 2>&1
 
 tar_gssh_retry "$ref_scripts" '~/g1-stage3-rl' run_rollout_hardened.py vm-sampler.py
 tar_gssh_retry "$stage1_dir" '~/g1-stage3-rl' desktop.use.highr.i1.reasoning.yaml
@@ -110,13 +114,18 @@ cd ~/g1-stage3-rl
     --out-dir ~/g1-stage3-rl/splits \
     --verify-selection64 ~/g1-stage3-rl/selection64.json
 ~/g1-public-five-20261126/cua/.venv/bin/python -c "import run_rollout_hardened; print(\"HARDENED_IMPORT_OK\")"
-' > "$run_dir/stage3-splits-prep.log" 2>&1
+' > "$prep_dir/stage3-splits-prep.log" 2>&1
 
-grep -q "HARDENED_IMPORT_OK" "$run_dir/stage3-splits-prep.log"
-gssh_retry --command='cat ~/g1-stage3-rl/splits/stage3-splits.json' > "$run_dir/stage3-splits.json"
-cp "$run_dir/stage3-splits.json" "$local_splits_out"
+grep -q "HARDENED_IMPORT_OK" "$prep_dir/stage3-splits-prep.log"
+gssh_retry --command='cat ~/g1-stage3-rl/splits/stage3-splits.json' > "$prep_dir/stage3-splits.json"
+if [[ ! -f "$run_dir/stage3-splits.json" ]]; then
+    cp "$prep_dir/stage3-splits.json" "$run_dir/stage3-splits.json" 2>/dev/null || true
+fi
+if [[ ! -f "$local_splits_out" ]]; then
+    cp "$prep_dir/stage3-splits.json" "$local_splits_out" 2>/dev/null || true
+fi
 
-python3 - "$run_dir/stage3-splits.json" << 'PY'
+python3 - "$prep_dir/stage3-splits.json" << 'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
 s = d["split_sizes"]

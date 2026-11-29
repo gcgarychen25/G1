@@ -1,0 +1,24 @@
+{
+  "timestamp_utc": "2026-11-29T10:50:18Z",
+  "wall_hours": 0.972,
+  "halt_reason": "Exception: prep_gcp_stage3.sh failed after 3 attempts (rc=1)",
+  "owned_job_ids": [
+    "62216765"
+  ],
+  "waves": [
+    {
+      "wave_idx": 4,
+      "wave_tag": "wave_04_step3",
+      "pass_at_1_pct": 24.22,
+      "pass_at_g_pct": 50.0,
+      "active_groups": 6,
+      "dead_zero_groups": 8,
+      "premature_done_pct": 58.76,
+      "parse_error_pct": 0.0,
+      "mean_think_chars": 222.2,
+      "new_adapter": "rl_step_4",
+      "update_wall_s": 843.8
+    }
+  ],
+  "evals": []
+}
