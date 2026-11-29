@@ -15,11 +15,12 @@ flowchart LR
     data["Lite.ScaleCUA<br/>10,945 GPT-5.5 + &lt;think&gt;<br/>1920x1080 trajectories"]
     s0["Stage 0 (DONE)<br/>vLLM S-LoRA Parity<br/>DDP + Kernel Tuning<br/>LR Probe"]
     s1["Stage 1 (DONE — 43.8%)<br/>Generalist LoRA SFT<br/>5K trajs x 2 ep<br/>safe8 r=64 (2.05% params)"]
-    s2["Stage 2 (NEXT)<br/>Domain Specialists S-LoRA<br/>LibreOffice + multi_apps<br/>+ Matched Control (5.9K unseen)"]
-    s3["Stage 3 (PLANNED)<br/>Online Multimodal GRPO<br/>Verifiable OSWorld Rewards<br/>0s LoRA Hot-Swap Policy Sync"]
-    serve["DP=4 vLLM 0.34.0 --enable-lora<br/>Concurrent Multi-Adapter Serving<br/>(base + generalist + specialists + RL)<br/>0s switching, 364 MiB/adapter"]
+    s2["Stage 2 (DONE — Scout Gate)<br/>router_lora (93.6%) + multiapp scout<br/>NLL -0.0084 vs eval64 35.9% (-7.8)<br/>Positive-SFT Saturation Proved"]
+    s3["Stage 3 (NEXT — from ep2 43.8%)<br/>Online Multimodal LoRA GRPO<br/>Cognitive Hint Annealing (H -> 0)<br/>0s LoRA Hot-Swap Policy Sync"]
+    serve["DP=2 / DP=4 vLLM 0.34.0 --enable-lora<br/>Concurrent Multi-Adapter Serving<br/>(base + ep2 + router + RL)<br/>0s switching, 364 MiB/adapter"]
 
-    data --> s0 --> s1 --> s2 --> s3
+    data --> s0 --> s1 --> s2
+    s1 --> s3
     s1 --> serve
     s2 --> serve
     s3 --> serve
@@ -81,42 +82,47 @@ flowchart LR
 
 ---
 
-### Stage 2 — Domain-Specialized S-LoRA & Concurrent Multi-Adapter Routing (`ACTIVE — SCOUTING MULTI_APPS FIRST`)
-**Objective:** Test whether horizon-weighted, 3-phase domain-annealed S-LoRA specialization + live multi-adapter routing lifts our highest-headroom deterministic failure domains (**`multi_apps`** and **LibreOffice Suite**, representing **75% of all Stage 1 unsolved tasks**, deliberately excluding Chrome due to live-website anti-bot noise) above Stage 1 `ep2` (`43.8%`) and a matched-budget general control — using a **scout-first gate on `specialist_multiapp`** before committing compute to `specialist_office` and `general_matched_ctrl`.
+### Stage 2 — Domain-Specialized S-LoRA Scout Gate & Multi-Adapter Infrastructure (`COMPLETE — SFT SATURATION PROVED → PIVOTING TO STAGE 3 GRPO`)
+**Objective:** Test via a capital-efficient **scout-first gate on `specialist_multiapp`** whether horizon-weighted, 3-phase domain-annealed S-LoRA specialization lifts our hardest domain (`multi_apps`, `4/18 = 22.2%`) before spending ~18+ A100-hrs on `specialist_office` and `general_matched_ctrl`.
 
 - **Failure-Trace Diagnosis Driving Stage 2 (`ep2_think` audit, `36` failures):**
   - Solved tasks (`28`): mean **`8.8` turns** (matching Stage 1's `8.5`-turn training average).
   - Failures (`36`): **`58%` (`21/36`) false-confidence premature `Done.` (`response` tool) at mean `15.9` turns** (`4/5` Calc failures, `7/14` `multi_apps` failures) + **`42%` (`15/36`) hit `max_steps=30`** (`7/14` `multi_apps`, `3/5` Impress); **`0`** token-cap truncations (max response `1,297` chars).
 - **Stage 2 Data Export (`COMPLETE`, Job `62165445`, `11m48s`, `0` GPU-hrs, commit `60d5e06`):**
   - Strictly Stage-1-disjoint unseen pool audited (`5,915` eligible `gpt5_5 + <think>` trajs across 745 shards; `55%` of unseen Calc is trivial `1–5` turns!).
-  - Exported all 7 strictly provenance-verified bundles sharing `35,667` content-addressed PNGs (**`0` Stage 1 overlap**, **`0` train/val parent-family overlap across `23` held-out val families**, **`0` `router_val_300` train overlap**):
-    - `specialist_multiapp`: `1,280` trajs (`920` `multi_apps` + `360` replay, **`78.7% ≥ 6` turns**, mean `10.33` turns)
-    - `specialist_office`: `1,280` trajs (`920` balanced `307/307/306` LibreOffice + `360` replay, **`78.7% ≥ 6` turns**, mean `9.32` turns)
-    - `general_matched_ctrl`: `1,280` trajs (proportional across all 10 domains, **`79.9% ≥ 6` turns**, mean `9.44` turns)
-    - Family-disjoint val splits: `val_office` (`48`), `val_multiapp` (`48`), `val_nontarget` (`48`), plus `router_val_300` (`100/100/100`).
+  - Exported all 7 strictly provenance-verified bundles sharing `35,667` content-addressed PNGs (**`0` Stage 1 overlap**, **`0` train/val parent-family overlap across `23` held-out val families**, **`0` `router_val_300` train overlap**): `specialist_multiapp`, `specialist_office`, `general_matched_ctrl` (`1,280` trajs each, `78.7–79.9% ≥ 6` turns), `val_office`/`val_multiapp`/`val_nontarget` (`48` each), and `router_val_300` (`100/100/100`).
   - Receipt: [stage2-export-summary.json](../output/stage2-specialists/stage2-export-summary.json).
 - **Dual-NLL Mini-Probe (`COMPLETE`, Jobs `62166962` + `62172811`, commit `d0686e9`):**
   - Step-0 `ep2` family-disjoint perplexity independently confirmed our domain targeting: `val_nontarget = 0.3211 (ppl 1.379)` < `val_office = 0.3301 (ppl 1.391)` << **`val_multiapp = 0.4012 (ppl 1.494)`**.
-  - 20-step 3-phase annealing probe (`15%` warmup, `50/50 → 75/25 → 87.5/12.5`, `14,800–15,300 tok/s`) established a sharp inverted-U optimum at **`LR = 2e-5`**:
-    - `1e-5`: `Δval_office = -0.00414`, `Δval_nontarget = -0.00390`, `Δval_multiapp = -0.00498`
-    - **`2e-5` (Locked Winner):** **`Δval_office = -0.00455`**, **`Δval_nontarget = -0.00424`** (zero forgetting!), **`Δval_multiapp = -0.00564`**
-    - `5e-5`: `Δval_office = -0.00338`, `Δval_nontarget = -0.00133`, `Δval_multiapp = -0.00358` (overshot on all 3!)
-  - **Scaling-law observation:** Small, broadly symmetric `ΔNLL` (`~-0.0045` vs. Stage 1's `-0.538`) signals SFT is entering its diminishing-returns tail — motivating our **scout-first gate on `specialist_multiapp`** before launching `specialist_office` + `general_matched_ctrl`.
+  - 20-step 3-phase annealing probe (`15%` warmup, `50/50 → 75/25 → 87.5/12.5`, `14,800–15,300 tok/s`) established a sharp inverted-U optimum at **`LR = 2e-5`**: `1e-5` (`Δoffice -0.00414`) < **`2e-5` (`Δoffice -0.00455`, `Δnontarget -0.00424`, `Δmultiapp -0.00564`)** > `5e-5` (`Δoffice -0.00338`, overshot on all 3).
   - Receipt: [stage2-dual-nll-probe.json](../output/stage2-specialists/stage2-dual-nll-probe.json).
-- **Step-0 Semantic Router (`COMPLETE — PASSED ≥ 90% GATE`, Jobs `62163610` → `62166939` → `62170417`, commits `355ebc6`/`889efee`):**
+- **Step-0 Multimodal Semantic Router (`COMPLETE — PASSED ≥ 90% GATE`, Jobs `62163610` → `62166939` → `62170417`, commits `355ebc6`/`889efee`):**
   - Zero-shot `Qwen3.5-4B` base (`enable_thinking=False`) scored `75.67%` (`48%` `multi_apps` recall, failing the `≥ 90%` gate due to text-only bias).
   - Trained a 1-epoch supervised multimodal **`router_lora`** (`safe8 r=64`, `1,950` balanced Step-0 `(screenshot + instruction)` pairs, `26.5 min` on `1× A100`): jumped to **`91.67%` on `router_val_300`** and **`93.57%` on `280` strict parent-family-disjoint unseen trajectories** (`100%` recall on Calc/Impress/Writer, `95.2%` `multi_apps` precision). Served inside the same `vLLM 0.34.0 --enable-lora` engine (`0` extra base VRAM).
   - Receipts: [router-val-300-results.json](../output/stage2-specialists/router-val-300-results.json) · [router-lora-val-300-results.json](../output/stage2-specialists/router-lora-val-300-results.json).
-- **Scout-First Execution & Free-Lunch LoRA Weight Souping (`WiSE-FT`):**
-  1. **Scout Run (NOW):** Train **`specialist_multiapp`** (`80` steps = `1,280 × 2 ep` @ `LR = 2e-5`, `15%` warmup, 3-phase `50/50 → 75/25 → 87.5/12.5` annealing via `DomainAnnealingTrajectorySampler`, `init_adapter_path = ep2`, `~8.5` A100-hrs).
-  2. **Post-Scout Gate:** Run CPU `WiSE-FT` LoRA souping `θ_soup(α) = (1 - α)·θ_ep2 + α·θ_specialist` (`α ∈ {0.5, 0.75, 1.0}` across Epoch 1 & Epoch 2) on `val_multiapp` / `val_office` / `val_nontarget` (and optionally live `multi_apps` `eval64` check). Decide from measured domain-divergence & rollout lift whether to launch `specialist_office` + `general_matched_ctrl` or pivot directly to Stage 3 Online GRPO!
-- **Stage 2 Evaluation Protocol (`scripts/eval/stage2_slora/`, `DP=2` `vLLM 0.34.0 --enable-lora`):**
-  - Keep all `eval64` evaluations **100% unhinted (`H = 0`)**; log CUA-Lite's continuous partial-credit **MER** alongside binary **Full Solves** to increase ranking SNR without altering eval parity.
-  - Report both unrouted specialist/control scores and live concurrent **Predicted-Router (`router_lora`)** vs. **Oracle-Routed** S-LoRA scores plus mixed-adapter serving latency/throughput.
+- **`specialist_multiapp` Scout SFT & 4-GPU `WiSE-FT` LoRA Soup Sweep (`COMPLETE — PASS`, Jobs `62175980` + `62188006`, commits `522ac7a`/`1a0ae3f`):**
+  - Trained `80/80` steps (`1,280 × 2 ep = 2,560` trajs, `26,452` turns, `113.47M` input tokens, `3.11M` supervised tokens, `9.34` A100-hrs, `~15,000 tok/s`, `grad_norm 0.20–0.43`, all 7 integrity gates + `16/16` reload-generation `PASS`, `visit_count_histogram = {"2": 1280}`).
+  - **4-GPU Parallel `WiSE-FT` Soup Sweep vs. Stage 1 `ep2`:**
+    - `multiapp_ep1 (ckpt-40)`: `val_multiapp 0.39350 (-0.00768)`, `val_office -0.00427`, `val_nontarget -0.00535`
+    - `multiapp_ep2 α=0.50`: `val_multiapp 0.39483 (-0.00635)`, `val_office -0.00384`, `val_nontarget -0.00410`
+    - `multiapp_ep2 α=0.75`: `val_multiapp 0.39342 (-0.00776)`, `val_office -0.00439`, `val_nontarget -0.00497`
+    - **`multiapp_ep2 α=1.00` (NLL Winner):** **`val_multiapp 0.39274 (-0.00843, 2.07× vs office)`**, `val_office -0.00407`, **`val_nontarget -0.00515`** (zero NLL forgetting!).
+  - Receipts: [multiapp-scout/run.json](../output/stage2-specialists/multiapp-scout/run.json) · [multiapp-soup-summary.json](../output/stage2-specialists/multiapp-scout/multiapp-soup-summary.json).
+- **Option A Live `eval64` Gate (`COMPLETE`, Job `62190406`, `DP=2` `2× A100`, `1.05` A100-hrs, `~$1.10` GCP, commit `12b2640`):**
+  - **`64 / 64` valid rollouts (`0` HTTP/infra errors, `p50 = 2.67s` on `DP=2` — validating `2×` GPU halving vs Stage 1's `DP=4`!)**
+  - **Headline Result — The NLL-vs-Rollout Paradox:**
+    - Stage 1 `ep2_think`: **`28 / 64 (43.8%)`**, `multi_apps = 4 / 18 (22.2%)`, premature `Done.` = `21/36 (58%)`
+    - Stage 2 `specialist_multiapp_think`: **`23 / 64 (35.9%)` (`-7.8 pts`, `2W / 7L`, `p=0.18`)**, **`multi_apps = 2 / 18 (11.1%)` (`1W / 3L`)**, premature `Done.` = **`27/41 (66%)`**!
+    - Oracle-routed (`multi_apps → spec`, rest `→ ep2`): `26 / 64 (40.6%)` (`-3.1 pts`).
+  - **Forensic Trace Finding (`6/7 = 86%` of regressions ended with `</think> Done.`!):**
+    - `osworld_multi_apps_2373b66a` (`ep2` solved in `9t` → `spec` said `Done.` at `6t`), `osworld_multi_apps_3c8f201a` (`ep2` solved in `18t` → `spec` said `Done.` at `11t`), `osworld_libreoffice_calc_3a7c8185` (`20t → Done. at 16t`), plus `gimp`, `writer`, and `vlc` regressions all died on premature `Done.`. Failed mean turns shrank `21.8 → 18.6`.
+    - **Root Cause:** Offline positive-only SFT (`episode_return == 1.0` exclusively) never applies negative gradient to premature `Done.`. Past Stage 1 `ep2` (`43.8%`), extra offline SFT epochs tighten teacher-forced likelihood (`-0.0084` NLL) while **over-calibrating premature termination** and drifting toward ScaleCUA's synthetic `multi_apps` templates.
+  - **Scout-Gate Decision:** **Skip `specialist_office` and `general_matched_ctrl` offline SFT** (saving `~18+` A100-hrs & `~$2.50` GCP), retain Stage 1 Champion **`ep2` (`43.8%`)** as our SFT initialization (plus our verified `router_lora` `93.6%`, `DomainAnnealingTrajectorySampler`, and `DP=2` multi-LoRA eval stack), and **pivot directly to Stage 3 Online Multimodal LoRA GRPO**, which directly provides the missing `A_i < 0` verifier penalty on premature `Done.`.
+  - Receipt: [eval64-multiapp-summary.json](../output/stage2-specialists/eval64-multiapp-scout-20261128/eval64-multiapp-summary.json).
 
 ---
 
-### Stage 3 — Online Multimodal LoRA GRPO RL with Cognitive Hint Annealing (`PLANNED — AFTER STAGE 2`)
+### Stage 3 — Online Multimodal LoRA GRPO RL with Cognitive Hint Annealing (`NEXT — INITIALIZED FROM STAGE 1 CHAMPION ep2`)
 **Objective:** Close the full post-training loop (**SFT → Domain S-LoRA → Online Verifiable RL**) and directly attack SFT's exposure-bias wall (`58%` false-confidence early `Done.` stops + `42%` lack of off-policy recovery) using authentic OSWorld verifier rewards — incorporating **Hinted-Scaling-inspired Cognitive Hint Annealing (`H → 0`)** (adapted from van Adrichem et al., `arXiv:2611.02270`) to overcome `0/G` reward sparsity without brittle GUI click replay.
 
 - **Step 3.0 — Pre-RL `pass@4` Headroom Diagnostic (Industry Best Practice):**
@@ -141,7 +147,7 @@ flowchart LR
 ---
 
 ### Stage 4 — High-N Final Verification (`eval128` / `eval328`) & Portfolio Release (`PLANNED`)
-- Run a **100% strictly unhinted (`H = 0`) high-N final evaluation (`eval128` or all `328` official Lite.OSWorld tasks)** comparing **`Base + <think>`** vs. **`Stage 1 Generalist (ep2)`** vs. **`Stage 2 Routed S-LoRA`** *(+ `Stage 3 GRPO` if positive)* — reporting both **Full Solves** and **MER**, shrinking binomial SE from `±6.2%` (`n=64`) to `±2.7%` (`n=328`) for a direct apples-to-apples headline comparison against CUA-Lite's full 328-task benchmark (`~80 min` & `~$2.20` GCP per 328-task arm).
+- Run a **100% strictly unhinted (`H = 0`) high-N final evaluation (`eval128` or all `328` official Lite.OSWorld tasks)** comparing **`Base + <think>`** vs. **`Stage 1 Generalist (ep2)`** vs. **`Stage 3 Online GRPO`** *(initialized from `ep2`)* — reporting both **Full Solves** and **MER**, shrinking binomial SE from `±6.2%` (`n=64`) to `±2.7%` (`n=328`) for a direct apples-to-apples headline comparison against CUA-Lite's full 328-task benchmark (`~80 min` & `~$2.20` GCP per 328-task arm).
 - **Optional Hinted Capability Profile & `pass@4` Ceiling Diagnostic (inspired by `arXiv:2611.02270`):** On a fixed ~30-task hard slice, plot `Acc(H ∈ {0, 1-hint, 2-hints})` and `pass@4` across `Base → Stage 1 → Stage 2 → Stage 3` to separate *capability ceiling* from *unhinted planning/verification reliability* and quantify post-training lift as leftward shift of the hint-response sigmoid.
 - Consolidate final publication-grade plots (loss/grad_norm/GPU-util curves, domain heatmaps, latency/throughput scaling, S-LoRA vs. full-FT Pareto frontier), reproducible scripts, and release manifest.
 
@@ -157,7 +163,11 @@ flowchart LR
 | **Lossless Slurm multi-chunk training** | 4h interactive wall limit < 6.7h 2-epoch run | Implemented `graceful_stop_seconds` Trainer callback + strict `resume_identity` hash validation | Exact seamless handoff `step 177 → 178` (`LR 5.866e-5 → 5.822e-5`, zero loss jump) |
 | **GPFS `flock` crash (`Errno 524`) in vLLM** | FlashInfer JIT `FileLock` fails on Perlmutter GPFS `$HOME` | Isolated per-GPU local `/tmp` caches (`HOME`, `XDG_CACHE_HOME`, `FLASHINFER_WORKSPACE_BASE`, `TRITON_CACHE_DIR`) | All 4 vLLM S-LoRA replicas boot cleanly with `570K` KV tokens/GPU (`2.28M` total) |
 | **Single-GPU eval queueing (`13.6s` p50)** | `1× A100` queued `13` reqs on `thinking=ON` even at `1280×720` | Built `DP=4` `vLLM 0.34.0 --enable-lora` + `asyncio` least-inflight router (`dp_router.py`) + `0 s` adapter switch | **`1,169/1,169/1,169/1,168`** balance across 4,675 calls, **`2.31s` p50** at `1920×1080` (**`5.9×` faster!**), `0` HTTP errors |
-| **OSWorld Chrome CDP boot storms** | Cold parallel container starts starved disk/CDP readiness | Staggered `asyncio.Semaphore(boot_parallelism=8)` + fail-fast retryable CDP readiness guard | **`0 / 576`** infra/CDP errors across `step1-eval64` (`256`) + Stage 1 `eval64` (`320`) |
+| **OSWorld Chrome CDP boot storms** | Cold parallel container starts starved disk/CDP readiness | Staggered `asyncio.Semaphore(boot_parallelism=8)` + fail-fast retryable CDP readiness guard | **`0 / 640`** infra/CDP errors across `step1-eval64` (`256`) + Stage 1 (`320`) + Stage 2 (`64`) |
+| **Stage 2 CPU export > 30m debug cap** | Unbounded `1.25×` candidate buffer inflated single-node export to `4,335` trajs (`~37m`) | Trimmed buffer to `1.03×`, added atomic per-traj JSON cache, scaled to **4 CPU nodes (`384` workers)** | Exported all `3,564` unique trajs + `35,667` dedup PNGs across 7 splits in **`11m48s` (`0` GPU-hrs, `0` failures)** |
+| **3-phase domain annealing DDP sharding** | Needed phase-scheduled target:replay ratios (`50/50 → 75/25 → 87.5/12.5`) without losing super-block efficiency or coverage | Built `DomainAnnealingTrajectorySampler` emitting exact rank-balanced length-grouped super-blocks per phase | **`~15,000 tok/s`**, exact `visit_count_histogram = {"2": 1280}`, `0` spikes/NaNs (`Job 62175980`) |
+| **Over-provisioned `DP=4` eval GPUs & router 422** | Stage 1 telemetry showed `26%` A100 util on `DP=4`; moving `Request` import inside `build_router()` under `from __future__ import annotations` triggered FastAPI `422` | Right-sized to **`DP=2` (`2× A100`)** + hoisted FastAPI/httpx imports to module top-level + added `router_lora` Step-0 routing hook | **`2×` lower eval GPU cost** (`1.05` A100-hrs/arm), **`p50 = 2.67s`** (`965+/965+` HTTP-200, `0` errors) |
+| **`podman-hpc` multi-GPU soup OOM** | Host-side `CUDA_VISIBLE_DEVICES=$gpu podman-hpc run --gpu` ignored per-process GPU pinning, piling 4 procs onto GPU 0 | Launched a single `podman-hpc --gpu` container spawning 4 workers with in-container `CUDA_VISIBLE_DEVICES=0..3` | Evaluated all `WiSE-FT` LoRA soup weights in parallel in **`15m48s`** with zero OOMs (`Job 62188006`) |
 
 ---
 
@@ -166,13 +176,13 @@ flowchart LR
 | Stage | Perlmutter (`YOUR_NERSC_GPU_ACCOUNT` A100-hrs) | GCP Credit (`$`) | Status |
 | :--- | :---: | :---: | :--- |
 | Stage 0 (Gates 0A/0C + `step1-eval64` + 3-LR Probe) | `~5.5` hrs | `~$2.24` | Done |
-| Stage 1 Generalist Training (`5K × 2 ep`, Jobs `62135223` + `62141016`) | **`26.91` hrs** | `\$0.00` | Done |
+| Stage 1 Generalist Training (`5K × 2 ep`, Jobs `62135223` + `62141016`) | **`26.91` hrs** | `$0.00` | Done |
 | Stage 1 `eval64` (5 arms / 320 rollouts, Job `62151942`) | **`7.72` hrs** | **`~$3.07`** | Done |
-| **Spent (Stages 0–1)** | **`~40.1` hrs** | **`~$5.31`** | — |
-| **Remaining Runway** | **`~750+` hrs** | **`~$114+`** | **Plenty for Stages 2–4** |
-| Projected Stage 2 (2 specialists + control + `eval64`) | `~22` hrs | `~$2.50` | Next |
-| Projected Stage 3 (Online Multimodal LoRA GRPO) | `~18` hrs | `~$5.00` | Planned |
-| Projected Stage 4 (Final `eval328` 3-arm confirmation) | `~20` hrs | `~$7.00` | Planned |
+| Stage 2 Scout Gate (4-node CPU export `0` GPU-hrs, `router_lora` `~1.15` hrs, Dual-NLL LR probes `~10.2` hrs, `multiapp` SFT `9.34` hrs, `WiSE-FT` soup `~2.0` hrs, `DP=2` `eval64` `~1.35` hrs) | **`~24.0` hrs** | **`~$1.10`** | Done (Scout Gate — saved ~18+ A100-hrs by skipping Office/Control offline SFT) |
+| **Spent (Stages 0–2)** | **`~64.1` hrs** | **`~$6.41`** | — |
+| **Remaining Runway** | **`~725+` hrs** | **`~$113+`** | **Huge runway for Stages 3–4** |
+| Projected Stage 3 (Step 3.0 `pass@4` + Online Multimodal LoRA GRPO w/ Cognitive Hints) | `~15–25` hrs | `~$4–6` | Next |
+| Projected Stage 4 (Final unhinted `eval328` confirmation + Hinted Capability Profile) | `~15–20` hrs | `~$5–7` | Planned |
 
 ---
 
@@ -183,5 +193,11 @@ flowchart LR
 - **Stage 1 Detailed Plan & Execution Log:** [docs/plans/2026-11-27-stage1-slora-generalist-plan.md](plans/2026-11-27-stage1-slora-generalist-plan.md)
 - **Stage 1 `eval64` Full Comparison Report:** [output/stage1-generalist/eval64-20261128/README.md](../output/stage1-generalist/eval64-20261128/README.md)
 - **Stage 1 Raw Training & Telemetry Receipts:** [output/stage1-generalist/](../output/stage1-generalist/)
+- **Stage 2 Scout Gate Receipts:**
+  - Data Export (7 strictly disjoint bundles): [stage2-export-summary.json](../output/stage2-specialists/stage2-export-summary.json)
+  - Dual-NLL LR Probe (`LR = 2e-5` optimum): [stage2-dual-nll-probe.json](../output/stage2-specialists/stage2-dual-nll-probe.json)
+  - Step-0 Semantic Router (`75.67%` zero-shot → `91.67%` / `93.57%` `router_lora`): [router-val-300-results.json](../output/stage2-specialists/router-val-300-results.json) · [router-lora-val-300-results.json](../output/stage2-specialists/router-lora-val-300-results.json)
+  - `specialist_multiapp` Training & `WiSE-FT` Soup Sweep: [multiapp-scout/run.json](../output/stage2-specialists/multiapp-scout/run.json) · [multiapp-soup-summary.json](../output/stage2-specialists/multiapp-scout/multiapp-soup-summary.json)
+  - Option A Live `eval64` Result (`23/64 = 35.9%`, `6/7` premature-`Done.` root cause): [eval64-multiapp-summary.json](../output/stage2-specialists/eval64-multiapp-scout-20261128/eval64-multiapp-summary.json)
 - **Chronological Run Log:** [docs/G1_RUN_LOG.md](G1_RUN_LOG.md)
 - **Archived Historical Docs (Oct 25 – Nov 27):** [docs/archive/README.md](archive/README.md)

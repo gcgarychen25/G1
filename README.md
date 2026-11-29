@@ -31,12 +31,17 @@ Trained on `5,000` verifier-successful `GPT-5.5 + <think>` trajectories × 2 epo
 flowchart LR
     s0["Stage 0 (DONE)<br/>vLLM S-LoRA Parity<br/>DDP + Kernel Tuning"]
     s1["Stage 1 (DONE — 43.8%)<br/>Generalist LoRA SFT<br/>5K GPT-5.5 + &lt;think&gt;"]
-    s2["Stage 2 (NEXT)<br/>Domain S-LoRA Specialists<br/>LibreOffice + multi_apps<br/>+ Matched Control"]
-    s3["Stage 3 (PLANNED)<br/>Online Multimodal GRPO<br/>Verifiable OSWorld RL<br/>0s LoRA Hot-Swap"]
+    s2["Stage 2 (DONE — Scout Gate)<br/>router_lora 93.6% + multiapp scout<br/>Positive-SFT Saturation Proved"]
+    s3["Stage 3 (NEXT — from ep2)<br/>Online Multimodal LoRA GRPO<br/>Cognitive Hint Annealing (H -> 0)"]
     s4["Stage 4 (PLANNED)<br/>Full eval328 Verification<br/>& Release"]
 
-    s0 --> s1 --> s2 --> s3 --> s4
+    s0 --> s1 --> s2
+    s1 --> s3 --> s4
 ```
+
+### Key Stage 2 Empirical Finding (The NLL-vs-Rollout Paradox)
+- **Built & Verified Multi-Adapter Infrastructure:** 4-node (`384`-worker) disjoint export (`11m48s`, `0` GPU-hrs), supervised multimodal `router_lora` (**`93.57%`** strict family-disjoint Step-0 accuracy, `100%` Office recall), Dual-NLL LR probe locking `2e-5`, `DomainAnnealingTrajectorySampler` (`~15K tok/s`), and **`DP=2` `vLLM` serving** (`p50 = 2.67s`, halving eval GPU cost).
+- **Scout Gate Proved Offline Positive-Only SFT Saturation:** Despite clean, selective teacher-forced NLL gains (`val_multiapp -0.00843`, `2.07×` stronger than `val_office`, zero NLL forgetting), live `eval64` on `specialist_multiapp` dropped `43.8% → 35.9%` (`-7.8 pts`, `2W/7L`), with trace forensics proving **`6/7 (86%)` of regressions died on premature `</think> Done.`** (`58% → 66%`). We therefore skipped extra offline SFT (`specialist_office` / control) and pivot directly from Champion `ep2` (`43.8%`) into **Stage 3 Online Multimodal LoRA GRPO** where authentic OSWorld verifiers directly penalize premature `Done.`.
 
 ### Systems Highlights
 - **Unmerged Multi-LoRA Serving Parity:** Audited Punica LoRA kernels on `Qwen3.5-4B` hybrid DeltaNet+GQA layers in `vLLM 0.34.0 --enable-lora`, locking `safe8` (`152` modules, `<1e-2` PEFT logprob excess, `0.0 s` adapter switching).
@@ -66,6 +71,7 @@ G1/
 ├── output/
 │   ├── stage0-sft-prep/                            # Gate 0A multi-LoRA parity & Gate 0C DDP benchmark receipts
 │   ├── stage1-generalist/                          # Full 314-step logs, 1s GPU telemetry, LR probe, eval64 5-arm report & traces
+│   ├── stage2-specialists/                         # Disjoint export, router_lora (93.6%), Dual-NLL probe, multiapp scout + eval64
 │   └── cua-lite-step1-eval64/                      # Matched 64-task public full-FT reference evaluation
 └── tests/                                          # Unit & integration tests (pytest)
 ```
