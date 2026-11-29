@@ -19,7 +19,44 @@ local_splits_out="$repo_root/configs/eval/osworld-stage3-splits.json"
 
 vm=g1-harbor-cpu
 cloud=(--project=your-gcp-project-1 --zone=us-central1-a --quiet)
-gssh=(gcloud compute ssh "$vm" "${cloud[@]}" --tunnel-through-iap --strict-host-key-checking=yes --ssh-flag='-o ConnectTimeout=15')
+gssh=(gcloud compute ssh "$vm" "${cloud[@]}" --tunnel-through-iap --strict-host-key-checking=yes --ssh-flag='-o ConnectTimeout=25')
+
+gssh_retry() {
+    local attempt=1
+    local max_attempts=4
+    while true; do
+        if "${gssh[@]}" "$@"; then
+            return 0
+        fi
+        if (( attempt >= max_attempts )); then
+            echo "ERROR: gssh command failed after ${max_attempts} attempts" >&2
+            return 1
+        fi
+        echo "Transient IAP SSH failure (attempt ${attempt}/${max_attempts}); retrying in 5s..." >&2
+        sleep 5
+        attempt=$((attempt + 1))
+    done
+}
+
+tar_gssh_retry() {
+    local src_dir="$1"
+    local dst_dir="$2"
+    shift 2
+    local attempt=1
+    local max_attempts=4
+    while true; do
+        if tar -czf - -C "$src_dir" "$@" | "${gssh[@]}" --command="tar -xzf - -C $dst_dir"; then
+            return 0
+        fi
+        if (( attempt >= max_attempts )); then
+            echo "ERROR: tar+gssh upload of $* failed after ${max_attempts} attempts" >&2
+            return 1
+        fi
+        echo "Transient IAP SSH tar upload failure for $* (attempt ${attempt}/${max_attempts}); retrying in 5s..." >&2
+        sleep 5
+        attempt=$((attempt + 1))
+    done
+}
 
 mkdir -p "$run_dir"
 status="$(gcloud compute instances describe "$vm" "${cloud[@]}" --format='value(status)')"
@@ -35,16 +72,22 @@ else
     exit 1
 fi
 
-for _ in {1..20}; do
+ready=0
+for _ in {1..24}; do
     if "${gssh[@]}" --command='sudo -n docker info >/dev/null && test -x ~/g1-public-five-20261126/cua/.venv/bin/python' > "$run_dir/gcp-ready.log" 2>&1; then
+        ready=1
         break
     fi
     sleep 4
 done
-"${gssh[@]}" --command='sudo -n docker info >/dev/null && test -x ~/g1-public-five-20261126/cua/.venv/bin/python' >> "$run_dir/gcp-ready.log" 2>&1
+if (( ready == 0 )); then
+    echo "ERROR: $vm did not become SSH+Docker ready after 24 probes" >&2
+    cat "$run_dir/gcp-ready.log" >&2 || true
+    exit 1
+fi
 
 echo "Raising kernel limits and staging Stage 3 RL scripts on $vm..."
-"${gssh[@]}" --command='
+gssh_retry --command='
 set -euo pipefail
 sudo -n sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=1048576 vm.max_map_count=262144
 nproc
@@ -53,17 +96,13 @@ df -h / /var/lib/docker
 mkdir -p ~/g1-stage3-rl
 ' > "$run_dir/gcp-host-info.txt" 2>&1
 
-tar -czf - -C "$ref_scripts" run_rollout_hardened.py vm-sampler.py \
-    | "${gssh[@]}" --command='tar -xzf - -C ~/g1-stage3-rl'
-tar -czf - -C "$stage1_dir" desktop.use.highr.i1.reasoning.yaml \
-    | "${gssh[@]}" --command='tar -xzf - -C ~/g1-stage3-rl'
-tar -czf - -C "$stage" prepare_stage3_splits.py \
-    | "${gssh[@]}" --command='tar -xzf - -C ~/g1-stage3-rl'
-tar -czf - -C "$(dirname "$archived_sel64")" "$(basename "$archived_sel64")" \
-    | "${gssh[@]}" --command='tar -xzf - -C ~/g1-stage3-rl'
+tar_gssh_retry "$ref_scripts" '~/g1-stage3-rl' run_rollout_hardened.py vm-sampler.py
+tar_gssh_retry "$stage1_dir" '~/g1-stage3-rl' desktop.use.highr.i1.reasoning.yaml
+tar_gssh_retry "$stage" '~/g1-stage3-rl' prepare_stage3_splits.py
+tar_gssh_retry "$(dirname "$archived_sel64")" '~/g1-stage3-rl' "$(basename "$archived_sel64")"
 
 echo "Generating & verifying zero-leakage Stage 3 splits (eval64 / rl_train164 / test100 + waves 00..09)..."
-"${gssh[@]}" --command='
+gssh_retry --command='
 set -euo pipefail
 cd ~/g1-stage3-rl
 ~/g1-public-five-20261126/cua/.venv/bin/python prepare_stage3_splits.py \
@@ -74,7 +113,7 @@ cd ~/g1-stage3-rl
 ' > "$run_dir/stage3-splits-prep.log" 2>&1
 
 grep -q "HARDENED_IMPORT_OK" "$run_dir/stage3-splits-prep.log"
-"${gssh[@]}" --command='cat ~/g1-stage3-rl/splits/stage3-splits.json' > "$run_dir/stage3-splits.json"
+gssh_retry --command='cat ~/g1-stage3-rl/splits/stage3-splits.json' > "$run_dir/stage3-splits.json"
 cp "$run_dir/stage3-splits.json" "$local_splits_out"
 
 python3 - "$run_dir/stage3-splits.json" << 'PY'

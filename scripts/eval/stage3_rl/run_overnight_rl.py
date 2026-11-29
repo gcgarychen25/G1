@@ -369,14 +369,23 @@ class OvernightSession:
 
         if status != "RUNNING":
             log(f"Starting & staging fresh GCP {self.args.gcp_machine} for wave...")
-            run_cmd(["bash", str(STAGE3_DIR / "prep_gcp_stage3.sh"), str(self.run_dir), self.args.gcp_machine], timeout=600)
+            prep_cmd = ["bash", str(STAGE3_DIR / "prep_gcp_stage3.sh"), str(self.run_dir), self.args.gcp_machine]
+            for prep_try in range(1, 4):
+                res = run_cmd(prep_cmd, check=False, timeout=600, capture=True)
+                if res.returncode == 0:
+                    break
+                tail = "\n".join((res.stdout or "").splitlines()[-15:])
+                log(f"prep_gcp_stage3.sh failed (attempt {prep_try}/3, rc={res.returncode}):\n{tail}")
+                if prep_try >= 3:
+                    raise RuntimeError(f"prep_gcp_stage3.sh failed after 3 attempts (rc={res.returncode})")
+                time.sleep(10)
             # Prune old completed rollout PNGs from prior waves/sessions to keep /dev/root cleanly < 70%
             run_cmd([
                 "gcloud", "compute", "ssh", VM_NAME,
                 f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}", "--quiet",
                 "--tunnel-through-iap", "--strict-host-key-checking=yes",
-                "--ssh-flag=-o ConnectTimeout=15",
-                f"--command=sudo -n rm -rf ~/g1-stage3-rl/step30-* ~/g1-stage3-rl/overnight-rloo-20261128 ~/g1-stage3-rl/overnight-rloo-20261128-p2 ~/g1-stage3-rl/overnight-rloo-20261128-p2b ~/g1-stage3-rl/overnight-rloo-20261128-p3 ~/g1-stage3-rl/{self.gcp_run}/* && df -h /",
+                "--ssh-flag=-o ConnectTimeout=25",
+                f"--command=sudo -n rm -rf ~/g1-stage3-rl/step30-* ~/g1-stage3-rl/overnight-rloo-20261128 ~/g1-stage3-rl/overnight-rloo-20261128-p2 ~/g1-stage3-rl/overnight-rloo-20261128-p2b ~/g1-stage3-rl/overnight-rloo-20261128-p3 ~/g1-stage3-rl/overnight-rloo-20261129-p3 ~/g1-stage3-rl/{self.gcp_run}/* && df -h /",
             ], check=False, timeout=120)
 
     def run_gcp_wave(
@@ -724,6 +733,13 @@ def main() -> None:
     signal.signal(signal.SIGTERM, _sig_handler)
     try:
         sess.run()
+    except subprocess.CalledProcessError as exc:
+        if not sess.halt_reason:
+            sess.halt_reason = f"Exception: {exc}"
+        log(f"FATAL: {exc}")
+        if exc.stdout:
+            log("Subprocess output tail:\n" + "\n".join(str(exc.stdout).splitlines()[-25:]))
+        raise
     except Exception as exc:
         if not sess.halt_reason:
             sess.halt_reason = f"Exception: {exc}"

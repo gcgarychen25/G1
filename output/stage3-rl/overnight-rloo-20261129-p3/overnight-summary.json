@@ -1,0 +1,24 @@
+{
+  "timestamp_utc": "2026-11-29T09:48:34Z",
+  "wall_hours": 1.27,
+  "halt_reason": "Exception: Command '['bash', '/path/to/G1/scripts/eval/stage3_rl/prep_gcp_stage3.sh', '/path/to/G1/output/stage3-rl/overnight-rloo-20261129-p3', 'n2-standard-32']' returned non-zero exit status 1.",
+  "owned_job_ids": [
+    "62211240"
+  ],
+  "waves": [
+    {
+      "wave_idx": 3,
+      "wave_tag": "wave_03_step2",
+      "pass_at_1_pct": 34.38,
+      "pass_at_g_pct": 62.5,
+      "active_groups": 9,
+      "dead_zero_groups": 6,
+      "premature_done_pct": 55.95,
+      "parse_error_pct": 0.0,
+      "mean_think_chars": 208.0,
+      "new_adapter": "rl_step_3",
+      "update_wall_s": 1319.32
+    }
+  ],
+  "evals": []
+}

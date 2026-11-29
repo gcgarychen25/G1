@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2026-11-29T09:45:53.659283+00:00",
+  "status": "PASS",
+  "init_adapter": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage3-rl/overnight-rloo-20261128/adapters/rl_step_2",
+  "ref_adapter": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-gen/runs/stage1-gpt55-5k-2ep-r64-p2/adapter",
+  "output_adapter_dir": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage3-rl/overnight-rloo-20261128/adapters/rl_step_3",
+  "world_size": 4,
+  "lr": 1e-05,
+  "ppo_epochs": 2,
+  "max_grad_norm": 0.5,
+  "objective_config": {
+    "advantage_mode": "rloo",
+    "eps_low": 0.2,
+    "eps_high": 0.28,
+    "tis_cap": 2.0,
+    "dual_clip_c": 3.0,
+    "beta_kl": 0.015,
+    "min_valid_group": 2,
+    "var_eps": 1e-06,
+    "terminal_done_neg_weight": 1.0
+  },
+  "data_stats": {
+    "n_tasks_total": 16,
+    "n_tasks_active": 9,
+    "n_tasks_dropped_zero_var": 7,
+    "n_tasks_dropped_insufficient_valid": 0,
+    "n_episodes_active": 72,
+    "n_episodes_masked_invalid": 0,
+    "n_episodes_unmatched_skipped": 0,
+    "n_turns_active": 1135,
+    "pos_advantage_tokens": 47350,
+    "neg_advantage_tokens": 99700,
+    "neg_to_pos_token_ratio": 2.106
+  },
+  "global_tokens_updated": 146768,
+  "engine_parity": {
+    "mean_abs_peft_vs_vllm_logp_diff": 0.02456,
+    "prompt_len_mismatches": 0
+  },
+  "epochs": [
+    {
+      "ppo_epoch": 1,
+      "mean_pg_loss": 0.090371,
+      "mean_kl": 0.001903,
+      "mean_tis_weight": 0.99947,
+      "tis_clip_frac": 0.00022,
+      "ppo_clip_frac": 0.0,
+      "grad_norm": 0.07498,
+      "global_tokens": 146768
+    },
+    {
+      "ppo_epoch": 2,
+      "mean_pg_loss": 0.086876,
+      "mean_kl": 0.002815,
+      "mean_tis_weight": 0.99947,
+      "tis_clip_frac": 0.00022,
+      "ppo_clip_frac": 0.00311,
+      "grad_norm": 0.06814,
+      "global_tokens": 146768
+    }
+  ],
+  "integrity": {
+    "changed_adapter_weights": true,
+    "frozen_base_unchanged": true,
+    "adapter_reload_equal": true,
+    "policy_digest_before": "463fa57c81b07b30f5f05c6dd95d3a50032f3846dafc40aa5a917617b126da13",
+    "policy_digest_after": "3290955b12953fe67dc20e160fed03ba2892c851e79a96fe61354b3dd29b9d8a"
+  },
+  "wall_seconds": 1319.32
+}
