@@ -109,7 +109,7 @@ def cmd_soup(args: argparse.Namespace) -> int:
     out_root.mkdir(parents=True, exist_ok=True)
 
     # Parse candidate specs: name=path
-    candidates: list[tuple[str, Path]] = [("ep2_baseline", ep2_dir)]
+    candidates: list[tuple[str, Path]] = [] if args.skip_baseline else [("ep2_baseline", ep2_dir)]
     for item in args.candidates:
         name, path_str = item.split("=", 1)
         spec_path = Path(path_str)
@@ -188,7 +188,10 @@ def cmd_soup(args: argparse.Namespace) -> int:
             flush=True,
         )
 
-    base_ref = results[0]["val"]
+    if args.baseline_json and Path(args.baseline_json).is_file():
+        base_ref = json.loads(Path(args.baseline_json).read_text())
+    else:
+        base_ref = results[0]["val"]
     for r in results:
         r["deltas_vs_ep2"] = {
             k: round(r["val"][k]["val_token_nll"] - base_ref[k]["val_token_nll"], 6)
@@ -196,8 +199,10 @@ def cmd_soup(args: argparse.Namespace) -> int:
         }
 
     report = {"schema_version": 1, "ep2_adapter": str(ep2_dir), "alphas": args.alphas, "results": results}
-    write_json(out_root / "stage2-soup-results.json", report)
-    print(f"\nSaved soup report to {out_root / 'stage2-soup-results.json'}", flush=True)
+    out_file = Path(args.output_json) if args.output_json else (out_root / "stage2-soup-results.json")
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    write_json(out_file, report)
+    print(f"\nSaved soup report to {out_file}", flush=True)
     return 0
 
 
@@ -339,6 +344,9 @@ def main() -> int:
     p_soup.add_argument("--output-dir", required=True)
     p_soup.add_argument("--alphas", nargs="+", type=float, default=[0.5, 0.75, 1.0])
     p_soup.add_argument("--candidates", nargs="+", required=True, help="name=/path/to/adapter entries")
+    p_soup.add_argument("--skip-baseline", action="store_true")
+    p_soup.add_argument("--baseline-json", default=None)
+    p_soup.add_argument("--output-json", default=None)
 
     p_router = sub.add_parser("router")
     p_router.add_argument("--model-path", required=True)
