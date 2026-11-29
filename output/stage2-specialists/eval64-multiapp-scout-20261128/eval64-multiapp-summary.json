@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "arm": "specialist_multiapp_think",
+  "adapter_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage2/runs/stage2-multiapp-1280-2ep-r64-lr2e5/adapter",
+  "n_tasks": 64,
+  "valid": 64,
+  "full_solves": 23,
+  "solve_rate_pct": 35.94,
+  "mer_pct": 35.94,
+  "vs_stage1_ep2": {
+    "ep2_full_solves": 28,
+    "ep2_mer_pct": 43.75,
+    "delta_solves": -5,
+    "delta_solve_pts": -7.81,
+    "delta_mer_pts": -7.81,
+    "wins": 2,
+    "losses": 7,
+    "mcnemar_p": 0.1797,
+    "win_tasks": [
+      [
+        "libreoffice_calc",
+        "osworld_libreoffice_calc_1334ca3e",
+        0.0,
+        1.0
+      ],
+      [
+        "multi_apps",
+        "osworld_multi_apps_98e8e339",
+        0.0,
+        1.0
+      ]
+    ],
+    "loss_tasks": [
+      [
+        "gimp",
+        "osworld_gimp_7a4deb26",
+        1.0,
+        0.0
+      ],
+      [
+        "libreoffice_calc",
+        "osworld_libreoffice_calc_3a7c8185",
+        1.0,
+        0.0
+      ],
+      [
+        "libreoffice_writer",
+        "osworld_libreoffice_writer_e528b65e",
+        1.0,
+        0.0
+      ],
+      [
+        "multi_apps",
+        "osworld_multi_apps_2373b66a",
+        1.0,
+        0.0
+      ],
+      [
+        "multi_apps",
+        "osworld_multi_apps_3c8f201a",
+        1.0,
+        0.0
+      ],
+      [
+        "multi_apps",
+        "osworld_multi_apps_716a6079",
+        1.0,
+        0.0
+      ],
+      [
+        "vlc",
+        "osworld_vlc_8d9fd4e2",
+        1.0,
+        0.0
+      ]
+    ]
+  },
+  "oracle_routed_multiapp_only": {
+    "full_solves": 26,
+    "solve_rate_pct": 40.62,
+    "mer_pct": 40.62
+  },
+  "per_domain": {
+    "chrome": {
+      "n": 8,
+      "ep2_solves": 3,
+      "ma_solves": 3,
+      "delta_solves": 0,
+      "ep2_mer_pct": 37.5,
+      "ma_mer_pct": 37.5
+    },
+    "gimp": {
+      "n": 3,
+      "ep2_solves": 3,
+      "ma_solves": 2,
+      "delta_solves": -1,
+      "ep2_mer_pct": 100.0,
+      "ma_mer_pct": 66.67
+    },
+    "libreoffice_calc": {
+      "n": 9,
+      "ep2_solves": 4,
+      "ma_solves": 4,
+      "delta_solves": 0,
+      "ep2_mer_pct": 44.44,
+      "ma_mer_pct": 44.44
+    },
+    "libreoffice_impress": {
+      "n": 9,
+      "ep2_solves": 4,
+      "ma_solves": 4,
+      "delta_solves": 0,
+      "ep2_mer_pct": 44.44,
+      "ma_mer_pct": 44.44
+    },
+    "libreoffice_writer": {
+      "n": 4,
+      "ep2_solves": 1,
+      "ma_solves": 0,
+      "delta_solves": -1,
+      "ep2_mer_pct": 25.0,
+      "ma_mer_pct": 0.0
+    },
+    "multi_apps": {
+      "n": 18,
+      "ep2_solves": 4,
+      "ma_solves": 2,
+      "delta_solves": -2,
+      "ep2_mer_pct": 22.22,
+      "ma_mer_pct": 11.11
+    },
+    "os": {
+      "n": 4,
+      "ep2_solves": 4,
+      "ma_solves": 4,
+      "delta_solves": 0,
+      "ep2_mer_pct": 100.0,
+      "ma_mer_pct": 100.0
+    },
+    "thunderbird": {
+      "n": 3,
+      "ep2_solves": 2,
+      "ma_solves": 2,
+      "delta_solves": 0,
+      "ep2_mer_pct": 66.67,
+      "ma_mer_pct": 66.67
+    },
+    "vlc": {
+      "n": 3,
+      "ep2_solves": 2,
+      "ma_solves": 1,
+      "delta_solves": -1,
+      "ep2_mer_pct": 66.67,
+      "ma_mer_pct": 33.33
+    },
+    "vs_code": {
+      "n": 3,
+      "ep2_solves": 1,
+      "ma_solves": 1,
+      "delta_solves": 0,
+      "ep2_mer_pct": 33.33,
+      "ma_mer_pct": 33.33
+    }
+  }
+}

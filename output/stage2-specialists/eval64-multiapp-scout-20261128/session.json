@@ -1,0 +1,11 @@
+{
+  "slurm_job_id": "62190406",
+  "node": "nid003256",
+  "ngpu": 2,
+  "nersc_work": "g1-stage2-eval64-multiapp-20261128",
+  "gcp_run": "run-20261128-multiapp-scout",
+  "tunnel_port": 18196,
+  "relay_listen_port": 30016,
+  "adapter": "specialist_multiapp",
+  "adapter_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage2/runs/stage2-multiapp-1280-2ep-r64-lr2e5/adapter"
+}
