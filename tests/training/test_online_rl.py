@@ -1,0 +1,173 @@
+"""Unit tests for Stage 3 Online RL (RLOO-N, Neutral Masking, TIS, Dual-Clip, Schulman k3 KL, sharding)."""
+from __future__ import annotations
+
+from pathlib import Path
+import pytest
+import torch
+
+from g1.training.online_rl.learner import (
+    PreparedRLTurn,
+    gather_response_logprobs,
+    prepare_active_rl_turns,
+    shard_turns_balanced,
+)
+from g1.training.online_rl.objective import (
+    RLObjectiveConfig,
+    compute_rloo_advantages,
+    compute_rloo_tis_turn_loss,
+)
+
+
+def test_rloo_advantages_unbiased_neutral_masking_and_dynamic_sampling():
+    # 1/4 active group: RLOO gives [+1.0, -1/3, -1/3, -1/3], zero sum, NO 1/std(r) blowup!
+    adv, active = compute_rloo_advantages([1.0, 0.0, 0.0, 0.0], [True, True, True, True], advantage_mode="rloo")
+    assert active is True
+    assert adv == pytest.approx([1.0, -1.0 / 3.0, -1.0 / 3.0, -1.0 / 3.0])
+    assert sum(adv) == pytest.approx(0.0)
+
+    # Compare vs grpo_std on tiny partial-MER jitter [0, 0, 0, 0.05]: RLOO stays proportional (0.05), grpo_std explodes!
+    adv_rloo, _ = compute_rloo_advantages([0.0, 0.0, 0.0, 0.05], [True] * 4, advantage_mode="rloo")
+    adv_grpo, _ = compute_rloo_advantages([0.0, 0.0, 0.0, 0.05], [True] * 4, advantage_mode="grpo_std")
+    assert adv_rloo[3] == pytest.approx(0.05)
+    assert adv_grpo[3] > 1.7
+
+    # Neutral infra masking: 1 container flakes (valid=False) -> remaining 3 still active (1/3)!
+    adv_mask, active_mask = compute_rloo_advantages([1.0, 0.0, 0.0, None], [True, True, True, False], advantage_mode="rloo")
+    assert active_mask is True
+    assert adv_mask[3] == 0.0
+    assert adv_mask[:3] == pytest.approx([1.0, -0.5, -0.5])
+
+    # Dynamic sampling drops 0/4 dead and 4/4 saturated groups
+    adv_dead, active_dead = compute_rloo_advantages([0.0] * 4, [True] * 4)
+    assert active_dead is False and adv_dead == [0.0] * 4
+    adv_sat, active_sat = compute_rloo_advantages([1.0] * 4, [True] * 4)
+    assert active_sat is False and adv_sat == [0.0] * 4
+
+    # Fewer than min_valid_group=2 valid rollouts -> dropped
+    adv_low, active_low = compute_rloo_advantages([1.0, None, None, None], [True, False, False, False])
+    assert active_low is False and adv_low == [0.0] * 4
+
+
+def test_tis_cap_dual_clip_and_schulman_k3_kl():
+    cfg = RLObjectiveConfig(eps_low=0.20, eps_high=0.28, tis_cap=2.0, dual_clip_c=3.0, beta_kl=0.02)
+
+    # Verify TIS caps huge vLLM-vs-PEFT mismatch (exp(3.0) = 20.1 -> capped at C = 2.0) on negative advantage!
+    cur = torch.tensor([-1.0, -1.0], requires_grad=True)
+    old_tr = torch.tensor([-1.0, -1.0])
+    vllm_lp = torch.tensor([-4.0, -1.0])  # token 0 has huge +3.0 engine logp mismatch!
+    ref_lp = torch.tensor([-1.0, -1.0])
+
+    out = compute_rloo_tis_turn_loss(cur, old_tr, vllm_lp, ref_lp, advantage=-1.0, cfg=cfg)
+    assert out.tis_clipped_tokens == 1
+    assert out.mean_tis_weight == pytest.approx(1.5)  # (2.0 + 1.0) / 2
+    assert out.kl_sum == pytest.approx(0.0, abs=1e-6)  # cur == ref -> zero k3 KL
+    assert out.pg_loss_sum == pytest.approx(3.0, abs=1e-5)  # - (2.0*(-1) + 1.0*(-1)) = +3.0
+
+    # Gradient must push cur_logp DOWN for negative advantage (dLoss/dcur > 0)
+    out.loss_sum.backward()
+    assert cur.grad is not None
+    assert (cur.grad > 0).all()
+
+    # Verify Dual-Clip bounds negative advantage when cur drifts far ABOVE old_tr (ratio = exp(2.0) = 7.39 > 3.0)
+    cur2 = torch.tensor([1.0], requires_grad=True)
+    out2 = compute_rloo_tis_turn_loss(
+        cur2,
+        torch.tensor([-1.0]),
+        torch.tensor([-1.0]),
+        torch.tensor([1.0]),
+        advantage=-1.0,
+        cfg=cfg,
+    )
+    assert out2.pg_loss_sum == pytest.approx(3.0, abs=1e-5)  # bounded at dual_clip_c * |A| = 3.0, not 7.39!
+
+    # Verify Schulman k3 KL is strictly > 0 when cur != ref
+    cur3 = torch.tensor([-0.5, -2.0], requires_grad=True)
+    out3 = compute_rloo_tis_turn_loss(
+        cur3, cur3.detach(), cur3.detach(), torch.tensor([-1.0, -1.0]), advantage=0.0, cfg=cfg
+    )
+    assert out3.kl_sum > 0.0
+
+
+def test_gather_response_logprobs_causal_shift_exact():
+    # Vocab size 5, prompt_len=3, response_len=2
+    logits = torch.zeros((1, 5, 5), dtype=torch.bfloat16)
+    # Position 2 predicts token at index 3 (target=4); position 3 predicts token at index 4 (target=1)
+    logits[0, 2, 4] = 4.0
+    logits[0, 3, 1] = 2.0
+    full_ids = torch.tensor([[0, 1, 2, 4, 1]], dtype=torch.long)
+    lps = gather_response_logprobs(logits, full_ids, prompt_len=3, response_len=2)
+    expected_0 = torch.log_softmax(logits[0, 2].float(), dim=-1)[4]
+    expected_1 = torch.log_softmax(logits[0, 3].float(), dim=-1)[1]
+    assert lps.shape == (2,)
+    assert lps[0].item() == pytest.approx(expected_0.item(), abs=1e-5)
+    assert lps[1].item() == pytest.approx(expected_1.item(), abs=1e-5)
+
+
+def test_prepare_active_rl_turns_and_balanced_ddp_sharding(tmp_path: Path):
+    cfg = RLObjectiveConfig(terminal_done_neg_weight=1.5)
+    episodes = [
+        # Active task: 1 win, 1 premature-Done loss
+        {
+            "task_id": "osworld_multi_apps_1111",
+            "sample_idx": 0,
+            "valid": True,
+            "all_turns_matched": True,
+            "episode_return": 1.0,
+            "premature_done": False,
+            "turns": [
+                {"turn_idx": 0, "prompt_text": "p0", "image_sha256s": ["a"], "prompt_token_ids": [1] * 100, "output_token_ids": [10, 11], "output_logprobs": [-0.1, -0.2], "is_done_call": True},
+            ],
+        },
+        {
+            "task_id": "osworld_multi_apps_1111",
+            "sample_idx": 1,
+            "valid": True,
+            "all_turns_matched": True,
+            "episode_return": 0.0,
+            "premature_done": True,
+            "turns": [
+                {"turn_idx": 0, "prompt_text": "p1", "image_sha256s": ["a"], "prompt_token_ids": [1] * 120, "output_token_ids": [10, 11, 12], "output_logprobs": [-0.1, -0.2, -0.3], "is_done_call": False},
+                {"turn_idx": 1, "prompt_text": "p2", "image_sha256s": ["b"], "prompt_token_ids": [1] * 150, "output_token_ids": [13, 14], "output_logprobs": [-0.1, -0.2], "is_done_call": True},
+            ],
+        },
+        # Dead task (0/2): dropped
+        {
+            "task_id": "osworld_gimp_2222",
+            "sample_idx": 0,
+            "valid": True,
+            "all_turns_matched": True,
+            "episode_return": 0.0,
+            "turns": [{"turn_idx": 0, "prompt_text": "p3", "image_sha256s": [], "prompt_token_ids": [1] * 80, "output_token_ids": [5], "output_logprobs": [-0.1], "is_done_call": True}],
+        },
+        {
+            "task_id": "osworld_gimp_2222",
+            "sample_idx": 1,
+            "valid": True,
+            "all_turns_matched": True,
+            "episode_return": 0.0,
+            "turns": [{"turn_idx": 0, "prompt_text": "p4", "image_sha256s": [], "prompt_token_ids": [1] * 80, "output_token_ids": [5], "output_logprobs": [-0.1], "is_done_call": True}],
+        },
+    ]
+
+    turns, stats = prepare_active_rl_turns(episodes, tmp_path, cfg)
+    assert stats["n_tasks_active"] == 1
+    assert stats["n_tasks_dropped_zero_var"] == 1
+    assert len(turns) == 3
+    # Terminal premature-Done turn receives 1.5x weight; non-terminal negative turn receives 1.0x
+    by_key = {(t.episode_key, t.turn_idx): t for t in turns}
+    assert by_key[("osworld_multi_apps_1111#s00", 0)].advantage == pytest.approx(1.0)
+    assert by_key[("osworld_multi_apps_1111#s01", 0)].turn_weight == 1.0
+    assert by_key[("osworld_multi_apps_1111#s01", 1)].turn_weight == 1.5
+
+    # Snake DDP sharding gives equal counts per rank with zero overlap
+    fake_turns = [
+        PreparedRLTurn("e", "t", 0, i, 1.0, 1.0, "p", [], 100 + i * 10, [1, 2], [-0.1, -0.2])
+        for i in range(10)
+    ]
+    r0 = shard_turns_balanced(fake_turns, world_size=4, rank=0)
+    r1 = shard_turns_balanced(fake_turns, world_size=4, rank=1)
+    r2 = shard_turns_balanced(fake_turns, world_size=4, rank=2)
+    r3 = shard_turns_balanced(fake_turns, world_size=4, rank=3)
+    assert len(r0) == len(r1) == len(r2) == len(r3) == 2
+    all_idx = [t.turn_idx for t in (r0 + r1 + r2 + r3)]
+    assert len(set(all_idx)) == 8

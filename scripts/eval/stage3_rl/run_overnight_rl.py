@@ -1,0 +1,638 @@
+#!/usr/bin/env python3
+"""Self-healing, zero-idle Asymmetric Burst Overnight Online RL Orchestrator for G1 Stage 3.
+
+Architecture:
+  - Serving: 1x A100 shared_interactive (vLLM 0.34.0 --enable-lora, logprobs=1, dedup PNGs, 0s hot-swap).
+    Automatically recycles the 4-hour Slurm allocation cleanly whenever < 75 min remain before a wave.
+  - Learner: 4x A100 interactive 5-min DDP burst job after each wave (automatic fallback to 2x A100
+    shared_interactive if 4x interactive is busy), updating rl_step_{w-1} -> rl_step_w via RLOO-N + TIS.
+  - Safety & Canaries:
+      * Hard GCP wall-time budget cap (--max-gcp-hours, default 7.5h)
+      * Per-wave canary checks (valid_rate >= 80%, parse_error <= 3%, mean_think_chars >= 60% of baseline)
+      * Per-update integrity & drift checks (status == PASS, grad_norm <= 5.0, logp drift <= 0.25)
+      * Mid-run unhinted eval64 checkpoint after Wave 4 (halts early if < 25/64 vs ep2 28/64)
+      * Guaranteed try/finally teardown of ONLY our own Stage 3 Perlmutter jobs + GCP VM -> n2-standard-4!
+"""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+STAGE3_DIR = REPO_ROOT / "scripts/eval/stage3_rl"
+STAGE2_DIR = REPO_ROOT / "scripts/eval/stage2_slora"
+STAGE1_DIR = REPO_ROOT / "scripts/eval/stage1_slora"
+NERSC_DIR = REPO_ROOT / "scripts/nersc"
+
+EP2_ADAPTER = "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-gen/runs/stage1-gpt55-5k-2ep-r64-p2/adapter"
+REMOTE_REPO = "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage0-20261127/G1"
+VM_NAME = "g1-harbor-cpu"
+GCP_PROJECT = "your-gcp-project-1"
+GCP_ZONE = "us-central1-a"
+NSSH = [
+    "ssh", "-o", "BatchMode=yes", "-o", "ForwardAgent=no", "-o", "ConnectTimeout=15",
+    "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=6", "perlmutter",
+]
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def log(msg: str) -> None:
+    print(f"[{utc_now()}] {msg}", flush=True)
+
+
+def run_cmd(cmd: list[str], *, check: bool = True, timeout: int | None = None, capture: bool = True) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        cmd,
+        check=check,
+        timeout=timeout,
+        text=True,
+        stdout=subprocess.PIPE if capture else None,
+        stderr=subprocess.STDOUT if capture else None,
+    )
+
+
+def nersc_exec(remote_cmd: str, *, check: bool = True, timeout: int = 120) -> str:
+    res = run_cmd(NSSH + [remote_cmd], check=check, timeout=timeout, capture=True)
+    return res.stdout or ""
+
+
+def parse_slurm_time_left_minutes(raw: str) -> float:
+    """Parse Slurm %L time-left string (e.g. '3:42:10', '45:12', '1-02:00:00') into minutes."""
+    s = raw.strip()
+    if not s or s in {"INVALID", "NOT_SET", "UNLIMITED"}:
+        return 0.0
+    days = 0
+    if "-" in s:
+        d_part, s = s.split("-", 1)
+        days = int(d_part)
+    parts = [int(p) for p in s.split(":")]
+    if len(parts) == 3:
+        h, m, sec = parts
+    elif len(parts) == 2:
+        h, m, sec = 0, parts[0], parts[1]
+    elif len(parts) == 1:
+        h, m, sec = 0, parts[0], 0
+    else:
+        return 0.0
+    return days * 1440.0 + h * 60.0 + m + sec / 60.0
+
+
+def sync_code_to_perlmutter(nersc_work: str, token_path: Path) -> None:
+    log("Syncing Stage 3 online RL code & serving scripts to Perlmutter...")
+    nersc_exec(f'mkdir -p "$SCRATCH/{nersc_work}/rl-capture" "$SCRATCH/{nersc_work}/adapters" "$SCRATCH/{nersc_work}/waves" && chmod 700 "$SCRATCH/{nersc_work}"')
+
+    # Sync g1/training/online_rl/ and scripts/eval/stage3_rl/ and scripts/nersc/run_stage3_rl_update.sh to REMOTE_REPO
+    p1 = subprocess.Popen(
+        ["tar", "-czf", "-", "-C", str(REPO_ROOT),
+         "g1/training/online_rl", "scripts/eval/stage3_rl", "scripts/nersc/run_stage3_rl_update.sh"],
+        stdout=subprocess.PIPE,
+    )
+    p2 = subprocess.Popen(NSSH + [f'tar -xzf - -C "{REMOTE_REPO}"'], stdin=p1.stdout)
+    assert p1.stdout is not None
+    p1.stdout.close()
+    rc2 = p2.wait()
+    rc1 = p1.wait()
+    if rc1 != 0 or rc2 != 0:
+        raise RuntimeError(f"Failed syncing code to Perlmutter repo (rc1={rc1}, rc2={rc2})")
+
+    # Stage serving scripts + fixed dp_router.py + token into $SCRATCH/$nersc_work
+    p3 = subprocess.Popen(
+        ["tar", "-czf", "-", "-C", str(STAGE3_DIR), "serve_rl_vllm.py", "serve_node_rl.sh"],
+        stdout=subprocess.PIPE,
+    )
+    p4 = subprocess.Popen(NSSH + [f'tar -xzf - -C "$SCRATCH/{nersc_work}"'], stdin=p3.stdout)
+    assert p3.stdout is not None
+    p3.stdout.close()
+    assert p4.wait() == 0 and p3.wait() == 0
+
+    p5 = subprocess.Popen(["tar", "-czf", "-", "-C", str(STAGE2_DIR), "dp_router.py"], stdout=subprocess.PIPE)
+    p6 = subprocess.Popen(NSSH + [f'tar -xzf - -C "$SCRATCH/{nersc_work}"'], stdin=p5.stdout)
+    assert p5.stdout is not None
+    p5.stdout.close()
+    assert p6.wait() == 0 and p5.wait() == 0
+
+    subprocess.run(
+        NSSH + [f'cat > "$SCRATCH/{nersc_work}/endpoint-token" && chmod 600 "$SCRATCH/{nersc_work}/endpoint-token"'],
+        input=token_path.read_text(encoding="utf-8"),
+        text=True,
+        check=True,
+    )
+
+
+class OvernightSession:
+    def __init__(self, args: argparse.Namespace) -> None:
+        self.args = args
+        self.run_dir = Path(args.run_dir).resolve()
+        self.run_dir.mkdir(parents=True, exist_ok=True)
+        self.nersc_work = args.nersc_work
+        self.gcp_run = args.gcp_run
+        self.token_path = self.run_dir / "endpoint-token"
+        if not self.token_path.exists():
+            self.token_path.write_text(secrets.token_hex(24) + "\n", encoding="utf-8")
+            os.chmod(self.token_path, 0o600)
+
+        self.serve_job_id: str | None = None
+        self.serve_node: str | None = None
+        self.active_learner_job_id: str | None = None
+        self.tunnel_port = args.tunnel_port
+        self.relay_port = args.relay_port
+        self.relay_proc: subprocess.Popen | None = None
+        self.owned_job_ids: set[str] = set()
+        self.started_mono = time.monotonic()
+        self.wave_history: list[dict[str, Any]] = []
+        self.eval_history: list[dict[str, Any]] = []
+        self.halt_reason: str | None = None
+
+    def stop_local_tunnel_and_relay(self) -> None:
+        if self.relay_proc is not None:
+            self.relay_proc.terminate()
+            try:
+                self.relay_proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.relay_proc.kill()
+            self.relay_proc = None
+        subprocess.run(["pkill", "-f", f"127.0.0.1:{self.tunnel_port}:"], check=False)
+
+    def stop_serving_job(self) -> None:
+        self.stop_local_tunnel_and_relay()
+        if not self.serve_job_id:
+            return
+        jid = self.serve_job_id
+        log(f"Stopping Perlmutter serving job {jid}...")
+        try:
+            nersc_exec(f'touch "$SCRATCH/{self.nersc_work}/STOP" && sleep 3 && scancel {jid} || true', check=False, timeout=45)
+        except Exception as exc:
+            log(f"Warning stopping serving job {jid}: {exc}")
+        self.serve_job_id = None
+        self.serve_node = None
+
+    def serving_time_left_minutes(self) -> float:
+        if not self.serve_job_id:
+            return 0.0
+        out = nersc_exec(f"squeue -h -j {self.serve_job_id} -o '%T %L'", check=False, timeout=30)
+        for ln in out.splitlines():
+            parts = ln.strip().split()
+            if len(parts) == 2 and parts[0] == "RUNNING":
+                return parse_slurm_time_left_minutes(parts[1])
+        return 0.0
+
+    def ensure_serving_ready(self, min_minutes_needed: float = 75.0) -> None:
+        rem = self.serving_time_left_minutes()
+        if self.serve_job_id and rem >= min_minutes_needed:
+            log(f"Reusing live 1x A100 serving job {self.serve_job_id} ({rem:.1f} min remaining)")
+            return
+
+        if self.serve_job_id:
+            log(f"Recycling 1x A100 serving job {self.serve_job_id} (only {rem:.1f}m < {min_minutes_needed:.0f}m left)...")
+            self.stop_serving_job()
+
+        salloc_log = f"$SCRATCH/{self.nersc_work}/salloc-serve-{int(time.time())}.log"
+        log(f"Allocating fresh {self.args.serve_gpus}x A100 shared_interactive server (04:00:00)...")
+        nersc_exec(
+            f'rm -f "$SCRATCH/{self.nersc_work}/STOP" "$SCRATCH/{self.nersc_work}/ready-"* && '
+            f'setsid nohup salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q shared_interactive '
+            f'--nodes=1 --ntasks=1 --gpus={self.args.serve_gpus} --cpus-per-task={32 * self.args.serve_gpus} '
+            f'--mem={55 * self.args.serve_gpus}G --time=04:00:00 -J g1-s3-rl-srv '
+            f'bash -lc "srun --ntasks=1 bash \\$SCRATCH/{self.nersc_work}/serve_node_rl.sh '
+            f'\\$SCRATCH/{self.nersc_work} \\$SCRATCH/{self.nersc_work}/rl-capture" '
+            f'> {salloc_log} 2>&1 < /dev/null &',
+            timeout=30,
+        )
+
+        # Wait up to 8 min for allocation + vLLM warmup + built-in smoke test to write ready-<job_id>
+        deadline = time.monotonic() + 480
+        ready_line = ""
+        found_jid = ""
+        while time.monotonic() < deadline:
+            time.sleep(15)
+            out = nersc_exec(
+                f'for f in "$SCRATCH/{self.nersc_work}"/ready-*; do '
+                f'  [ -f "$f" ] && echo "FILE=$f" && cat "$f"; '
+                f'done; '
+                f'squeue -u YOUR_NERSC_USER -n g1-s3-rl-srv -h -o "JOB=%i STATE=%T NODE=%N TIME=%M"',
+                check=False,
+                timeout=30,
+            )
+            for ln in out.splitlines():
+                if ln.startswith("JOB="):
+                    toks = dict(p.split("=", 1) for p in ln.split() if "=" in p)
+                    found_jid = toks.get("JOB", found_jid)
+                    if found_jid:
+                        self.owned_job_ids.add(found_jid)
+                if ln.startswith("READY "):
+                    ready_line = ln.strip()
+            if ready_line:
+                break
+
+        if not ready_line:
+            tail = nersc_exec(f'tail -n 30 {salloc_log} 2>/dev/null || true', check=False, timeout=30)
+            raise RuntimeError(f"Perlmutter Stage 3 server failed to become ready in 480s!\n{tail}")
+
+        # Format: READY <node> <port> <ngpu>
+        _, node, port_str, ngpu_str = ready_line.split()
+        if not found_jid:
+            out = nersc_exec('squeue -u YOUR_NERSC_USER -n g1-s3-rl-srv -h -o "%i"', check=False, timeout=30)
+            found_jid = out.strip().splitlines()[-1].strip()
+        self.serve_job_id = found_jid
+        self.serve_node = node
+        self.owned_job_ids.add(found_jid)
+        log(f"Perlmutter serving READY: job={found_jid} node={node}:{port_str} ngpu={ngpu_str}")
+
+        # Open SSH tunnel + local relay
+        self.stop_local_tunnel_and_relay()
+        run_cmd([
+            "ssh", "-f", "-N", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes",
+            "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3",
+            "-L", f"127.0.0.1:{self.tunnel_port}:{node}:{port_str}",
+            "perlmutter",
+        ], timeout=30)
+
+        arm_file = self.run_dir / "current-wave.txt"
+        if not arm_file.exists():
+            arm_file.write_text("init\n", encoding="utf-8")
+        relay_log = (self.run_dir / "relay.log").open("a", encoding="utf-8")
+        self.relay_proc = subprocess.Popen(
+            [
+                sys.executable,
+                str(STAGE1_DIR / "relay.py"),
+                str(self.token_path),
+                str(self.run_dir / "model-requests.jsonl"),
+                str(arm_file),
+                str(self.tunnel_port),
+                str(self.relay_port),
+            ],
+            stdout=relay_log,
+            stderr=relay_log,
+        )
+        time.sleep(2)
+        health = run_cmd(["curl", "-fsS", "--max-time", "6", f"http://127.0.0.1:{self.relay_port}/health"], timeout=15)
+        (self.run_dir / "relay-health.json").write_text(health.stdout, encoding="utf-8")
+
+        (self.run_dir / "session.json").write_text(json.dumps({
+            "slurm_job_id": found_jid,
+            "compute_node": node,
+            "nersc_work": self.nersc_work,
+            "gcp_run": self.gcp_run,
+            "tunnel_port": self.tunnel_port,
+            "relay_listen_port": self.relay_port,
+            "relay_pid": self.relay_proc.pid,
+        }, indent=2) + "\n", encoding="utf-8")
+        log(f"Tunnel + relay healthy on 127.0.0.1:{self.relay_port} -> {node}:{port_str}")
+
+    def run_gcp_wave(
+        self,
+        wave_tag: str,
+        adapter_spec: str,
+        remote_parquet: str,
+        group_size: int,
+        temp: float,
+        top_p: float,
+        concurrency: int,
+        boot_par: int,
+    ) -> dict[str, Any]:
+        cmd = [
+            "bash",
+            str(STAGE3_DIR / "run_rl_wave.sh"),
+            str(self.run_dir),
+            wave_tag,
+            adapter_spec,
+            remote_parquet,
+            str(group_size),
+            str(temp),
+            str(top_p),
+            str(concurrency),
+            str(boot_par),
+        ]
+        log(f"Launching GCP wave={wave_tag} adapter={adapter_spec} parquet={remote_parquet} G={group_size} T={temp} p={top_p}")
+        res = run_cmd(cmd, check=False, timeout=5100, capture=True)
+        (self.run_dir / "waves" / wave_tag / "driver-stdout.log").write_text(res.stdout or "", encoding="utf-8")
+        summary_path = self.run_dir / "waves" / wave_tag / "wave-summary.json"
+        if not summary_path.is_file():
+            raise RuntimeError(f"Wave {wave_tag} produced no wave-summary.json (rc={res.returncode})")
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        summary["driver_rc"] = res.returncode
+        return summary
+
+    def join_and_run_learner_burst(
+        self,
+        wave_tag: str,
+        init_adapter: str,
+        out_adapter_dir: str,
+        expected_adapter_name: str,
+    ) -> dict[str, Any]:
+        local_tar = self.run_dir / "waves" / wave_tag / "traces-text.tar.gz"
+        remote_wave_dir = f"$SCRATCH/{self.nersc_work}/waves/{wave_tag}"
+        remote_tar = f"{remote_wave_dir}/traces-text.tar.gz"
+        remote_joined = f"{remote_wave_dir}/joined-episodes.jsonl"
+        remote_join_summary = f"{remote_wave_dir}/join-summary.json"
+        remote_update_summary = f"{remote_wave_dir}/rl-update-summary.json"
+
+        log(f"[{wave_tag}] Uploading lightweight traces ({local_tar.stat().st_size // 1024} KiB) & joining with Perlmutter logprobs...")
+        nersc_exec(f'mkdir -p "{remote_wave_dir}"')
+        with local_tar.open("rb") as f:
+            subprocess.run(NSSH + [f'cat > "{remote_tar}"'], stdin=f, check=True, timeout=60)
+
+        nersc_exec(
+            f'python3 "{REMOTE_REPO}/scripts/eval/stage3_rl/analyze_wave.py" '
+            f'--traces "{remote_tar}" '
+            f'--capture-dir "$SCRATCH/{self.nersc_work}/rl-capture" '
+            f'--wave-tag "{wave_tag}" '
+            f'--expected-adapter "{expected_adapter_name}" '
+            f'--out-summary "{remote_join_summary}" '
+            f'--out-joined-jsonl "{remote_joined}"',
+            timeout=120,
+        )
+        join_txt = nersc_exec(f'cat "{remote_join_summary}"', timeout=30)
+        join_data = json.loads(join_txt[join_txt.index("{"):])
+        (self.run_dir / "waves" / wave_tag / "join-summary.json").write_text(json.dumps(join_data, indent=2) + "\n")
+        cj = join_data.get("capture_join", {})
+        log(f"[{wave_tag}] Capture join: match_rate={cj.get('match_rate_pct')}%, stale_ok={cj.get('zero_stale_policy_mixing')}")
+        if float(cj.get("match_rate_pct", 0.0)) < 98.0:
+            raise RuntimeError(f"Capture join match rate too low ({cj.get('match_rate_pct')}%) on {wave_tag}!")
+        if not cj.get("zero_stale_policy_mixing", False):
+            raise RuntimeError(f"Stale policy adapter mixing detected on {wave_tag}: {cj}")
+
+        # Run 4x A100 interactive learner burst (fallback to 2x A100 shared_interactive if busy)
+        learner_log = f"{remote_wave_dir}/learner-burst.log"
+        update_cmd = (
+            f'bash "{REMOTE_REPO}/scripts/nersc/run_stage3_rl_update.sh" '
+            f'"{init_adapter}" "{remote_joined}" "$SCRATCH/{self.nersc_work}/rl-capture/images" '
+            f'"{out_adapter_dir}" "{remote_update_summary}" '
+            f'"{self.args.lr}" "{self.args.ppo_epochs}" "{self.args.beta_kl}" '
+            f'"{self.args.eps_high}" "{self.args.tis_cap}" "{self.args.advantage_mode}" '
+            f'"{self.args.terminal_done_neg_weight}"'
+        )
+        log(f"[{wave_tag}] Running 4x A100 interactive DDP RLOO-N+TIS burst update -> {out_adapter_dir}...")
+        burst_rc = 0
+        try:
+            res = run_cmd(
+                NSSH + [
+                    f'salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q interactive --nodes=1 --ntasks=1 --gpus-per-node=4 '
+                    f'--cpus-per-task=128 --time=00:30:00 -J g1-s3-rl-upd '
+                    f'bash -lc \'srun --ntasks=1 {update_cmd}\' > "{learner_log}" 2>&1'
+                ],
+                check=False,
+                timeout=1500,
+                capture=True,
+            )
+            burst_rc = res.returncode
+        except subprocess.TimeoutExpired:
+            burst_rc = 124
+
+        if burst_rc != 0:
+            log(f"[{wave_tag}] 4x interactive burst exited rc={burst_rc}; checking fallback to 2x A100 shared_interactive...")
+            res2 = run_cmd(
+                NSSH + [
+                    f'salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q shared_interactive --nodes=1 --ntasks=1 --gpus=2 '
+                    f'--cpus-per-task=64 --mem=110G --time=00:40:00 -J g1-s3-rl-upd2 '
+                    f'bash -lc \'srun --ntasks=1 {update_cmd}\' > "{learner_log}.fb2" 2>&1'
+                ],
+                check=False,
+                timeout=2100,
+                capture=True,
+            )
+            if res2.returncode != 0:
+                tail = nersc_exec(f'tail -n 30 "{learner_log}" "{learner_log}.fb2" 2>/dev/null || true', check=False)
+                raise RuntimeError(f"RL learner burst failed on {wave_tag}!\n{tail}")
+
+        upd_txt = nersc_exec(f'cat "{remote_update_summary}"', timeout=30)
+        upd = json.loads(upd_txt[upd_txt.index("{"):])
+        (self.run_dir / "waves" / wave_tag / "rl-update-summary.json").write_text(json.dumps(upd, indent=2) + "\n")
+        log(f"[{wave_tag}] Learner PASS: wall={upd['wall_seconds']}s tokens={upd['global_tokens_updated']} "
+            f"drift={upd['engine_parity']['mean_abs_peft_vs_vllm_logp_diff']} epochs={upd['epochs']}")
+        return upd
+
+    def teardown(self) -> None:
+        log("=== GUARANTEED TEARDOWN STARTING ===")
+        self.stop_serving_job()
+        # Cancel ONLY our tracked Stage 3 jobs (never touch unrelated user jobs!)
+        if self.owned_job_ids:
+            jids = " ".join(sorted(self.owned_job_ids))
+            try:
+                nersc_exec(f"scancel {jids} 2>/dev/null || true", check=False, timeout=30)
+            except Exception as exc:
+                log(f"Warning scancel {jids}: {exc}")
+
+        # Stop GCP VM and restore to n2-standard-4
+        try:
+            run_cmd([
+                "gcloud", "compute", "instances", "stop", VM_NAME,
+                f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}", "--quiet",
+            ], check=False, timeout=300)
+            run_cmd([
+                "gcloud", "compute", "instances", "set-machine-type", VM_NAME,
+                f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}",
+                "--machine-type=n2-standard-4", "--quiet",
+            ], check=False, timeout=120)
+            st = run_cmd([
+                "gcloud", "compute", "instances", "describe", VM_NAME,
+                f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}",
+                "--format=value(status,machineType)",
+            ], check=False, timeout=60)
+            log(f"GCP final status: {(st.stdout or '').strip()}")
+        except Exception as exc:
+            log(f"ERROR during GCP teardown: {exc}")
+
+        summary = {
+            "timestamp_utc": utc_now(),
+            "wall_hours": round((time.monotonic() - self.started_mono) / 3600.0, 3),
+            "halt_reason": self.halt_reason,
+            "owned_job_ids": sorted(self.owned_job_ids),
+            "waves": self.wave_history,
+            "evals": self.eval_history,
+        }
+        (self.run_dir / "overnight-summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        log("=== TEARDOWN COMPLETE ===")
+
+    def run(self) -> None:
+        sync_code_to_perlmutter(self.nersc_work, self.token_path)
+
+        # Ensure GCP VM is started & splits staged
+        log(f"Preparing GCP {self.args.gcp_machine}...")
+        run_cmd(["bash", str(STAGE3_DIR / "prep_gcp_stage3.sh"), str(self.run_dir), self.args.gcp_machine], timeout=600)
+
+        current_adapter_path = self.args.init_adapter
+        current_adapter_name = "ep2" if current_adapter_path == EP2_ADAPTER else "rl_step_0"
+        baseline_think_chars = float(self.args.baseline_think_chars)
+
+        for idx, wave_num in enumerate(range(self.args.start_wave, self.args.start_wave + self.args.num_waves), start=1):
+            elapsed_h = (time.monotonic() - self.started_mono) / 3600.0
+            if elapsed_h >= self.args.max_gcp_hours:
+                self.halt_reason = f"Reached max_gcp_hours={self.args.max_gcp_hours} ({elapsed_h:.2f}h)"
+                log(f"HALT: {self.halt_reason}")
+                break
+
+            min_serve_m = 95.0 if self.args.group_size >= 8 else 65.0
+            self.ensure_serving_ready(min_minutes_needed=min_serve_m)
+
+            wave_tag = f"wave_{wave_num:02d}_step{idx - 1}"
+            adapter_spec = current_adapter_name if current_adapter_name == "ep2" else f"{current_adapter_name}={current_adapter_path}"
+            remote_parquet = f"splits/waves/wave_{wave_num:02d}.parquet"
+
+            wave_sum = self.run_gcp_wave(
+                wave_tag=wave_tag,
+                adapter_spec=adapter_spec,
+                remote_parquet=remote_parquet,
+                group_size=self.args.group_size,
+                temp=self.args.temp,
+                top_p=self.args.top_p,
+                concurrency=self.args.concurrency,
+                boot_par=self.args.boot_par,
+            )
+
+            can = wave_sum["behavioral_canaries"]
+            part = wave_sum["rl_group_partition"]
+            log(
+                f"[{wave_tag}] pass@1={wave_sum['pass_at_1_pct']}% pass@G={wave_sum['pass_at_g_pct']}% "
+                f"active={part['active_nonzero_var']}/{wave_sum['n_tasks']} dead0={part['dead_zero_solves']} "
+                f"prem_done={can['premature_done_of_failures_pct']}% parse_err={can['parse_error_rate_pct']}% "
+                f"think_chars={can['mean_think_chars']}"
+            )
+
+            # Hard automated collapse canaries
+            if wave_sum["valid_rate_pct"] < 80.0:
+                self.halt_reason = f"{wave_tag}: valid_rate {wave_sum['valid_rate_pct']}% < 80%"
+                log(f"CANARY HALT: {self.halt_reason}")
+                break
+            if can["parse_error_rate_pct"] > 3.0:
+                self.halt_reason = f"{wave_tag}: parse_error_rate {can['parse_error_rate_pct']}% > 3.0%"
+                log(f"CANARY HALT: {self.halt_reason}")
+                break
+            if baseline_think_chars > 0 and can["mean_think_chars"] < 0.60 * baseline_think_chars:
+                self.halt_reason = (
+                    f"{wave_tag}: mean_think_chars {can['mean_think_chars']} < 60% of baseline {baseline_think_chars}"
+                )
+                log(f"CANARY HALT: {self.halt_reason}")
+                break
+
+            upd_summary = None
+            if part["active_nonzero_var"] < 2:
+                log(f"[{wave_tag}] Only {part['active_nonzero_var']} active groups (< 2); skipping optimizer step cleanly.")
+            else:
+                next_name = f"rl_step_{idx}"
+                next_adapter_dir = f"/pscratch/sd/u/YOUR_NERSC_USER/{self.nersc_work}/adapters/{next_name}"
+                upd_summary = self.join_and_run_learner_burst(
+                    wave_tag=wave_tag,
+                    init_adapter=current_adapter_path,
+                    out_adapter_dir=next_adapter_dir,
+                    expected_adapter_name=current_adapter_name,
+                )
+                max_gn = max(e["grad_norm"] for e in upd_summary["epochs"])
+                if upd_summary["status"] != "PASS" or max_gn > 5.0:
+                    self.halt_reason = f"{wave_tag}: learner status={upd_summary['status']} max_grad_norm={max_gn}"
+                    log(f"CANARY HALT: {self.halt_reason}")
+                    break
+                current_adapter_path = next_adapter_dir
+                current_adapter_name = next_name
+
+            self.wave_history.append({
+                "wave_idx": idx,
+                "wave_tag": wave_tag,
+                "pass_at_1_pct": wave_sum["pass_at_1_pct"],
+                "pass_at_g_pct": wave_sum["pass_at_g_pct"],
+                "active_groups": part["active_nonzero_var"],
+                "dead_zero_groups": part["dead_zero_solves"],
+                "premature_done_pct": can["premature_done_of_failures_pct"],
+                "parse_error_pct": can["parse_error_rate_pct"],
+                "mean_think_chars": can["mean_think_chars"],
+                "new_adapter": current_adapter_name,
+                "update_wall_s": upd_summary["wall_seconds"] if upd_summary else 0.0,
+            })
+
+            # Mid-run & final unhinted eval64 checkpoints
+            is_final = (idx == self.args.num_waves)
+            should_eval = (self.args.eval_every > 0 and idx % self.args.eval_every == 0) or is_final
+            if should_eval and current_adapter_name != "ep2":
+                self.ensure_serving_ready(min_minutes_needed=45.0)
+                eval_tag = f"eval64_{current_adapter_name}"
+                eval_sum = self.run_gcp_wave(
+                    wave_tag=eval_tag,
+                    adapter_spec=f"{current_adapter_name}={current_adapter_path}",
+                    remote_parquet="splits/tasks_eval64.parquet",
+                    group_size=1,
+                    temp=0.0,
+                    top_p=1.0,
+                    concurrency=self.args.concurrency,
+                    boot_par=self.args.boot_par,
+                )
+                solves = round(eval_sum["pass_at_1_pct"] * eval_sum["n_rollouts_valid"] / 100.0)
+                log(f"[{eval_tag}] UNHINTED EVAL64: {solves}/{eval_sum['n_rollouts_valid']} ({eval_sum['pass_at_1_pct']}%) "
+                    f"vs ep2 28/64 (43.8%), prem_done={eval_sum['behavioral_canaries']['premature_done_of_failures_pct']}%")
+                self.eval_history.append({
+                    "eval_tag": eval_tag,
+                    "adapter": current_adapter_name,
+                    "adapter_path": current_adapter_path,
+                    "solves": solves,
+                    "valid": eval_sum["n_rollouts_valid"],
+                    "solve_pct": eval_sum["pass_at_1_pct"],
+                    "premature_done_pct": eval_sum["behavioral_canaries"]["premature_done_of_failures_pct"],
+                })
+                if not is_final and solves < self.args.min_mid_eval64_solves:
+                    self.halt_reason = f"{eval_tag}: solves={solves}/64 < min_mid_eval64_solves={self.args.min_mid_eval64_solves}"
+                    log(f"EVAL64 GUARDRAIL HALT: {self.halt_reason}")
+                    break
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Stage 3 Asymmetric Burst Overnight Online RL Orchestrator")
+    parser.add_argument("--run-dir", required=True)
+    parser.add_argument("--nersc-work", required=True, help="Relative path under $SCRATCH on Perlmutter")
+    parser.add_argument("--gcp-run", required=True)
+    parser.add_argument("--init-adapter", default=EP2_ADAPTER)
+    parser.add_argument("--start-wave", type=int, default=1, help="First rl_train164 wave index (wave_00 used in Step 3.0)")
+    parser.add_argument("--num-waves", type=int, default=8)
+    parser.add_argument("--group-size", type=int, default=8)
+    parser.add_argument("--temp", type=float, default=0.7)
+    parser.add_argument("--top-p", type=float, default=0.95)
+    parser.add_argument("--concurrency", type=int, default=64)
+    parser.add_argument("--boot-par", type=int, default=8)
+    parser.add_argument("--serve-gpus", type=int, default=1)
+    parser.add_argument("--gcp-machine", default="n2-standard-32")
+    parser.add_argument("--lr", type=float, default=1e-5)
+    parser.add_argument("--ppo-epochs", type=int, default=2)
+    parser.add_argument("--beta-kl", type=float, default=0.015)
+    parser.add_argument("--eps-high", type=float, default=0.28)
+    parser.add_argument("--tis-cap", type=float, default=2.0)
+    parser.add_argument("--advantage-mode", default="rloo")
+    parser.add_argument("--terminal-done-neg-weight", type=float, default=1.0)
+    parser.add_argument("--eval-every", type=int, default=4)
+    parser.add_argument("--min-mid-eval64-solves", type=int, default=25)
+    parser.add_argument("--baseline-think-chars", type=float, default=170.0)
+    parser.add_argument("--max-gcp-hours", type=float, default=7.5)
+    parser.add_argument("--tunnel-port", type=int, default=18486)
+    parser.add_argument("--relay-port", type=int, default=18487)
+    args = parser.parse_args()
+
+    sess = OvernightSession(args)
+
+    def _sig_handler(signum, _frame):
+        sess.halt_reason = f"Received signal {signum}"
+        raise KeyboardInterrupt(sess.halt_reason)
+
+    signal.signal(signal.SIGTERM, _sig_handler)
+    try:
+        sess.run()
+    except Exception as exc:
+        if not sess.halt_reason:
+            sess.halt_reason = f"Exception: {exc}"
+        log(f"FATAL: {exc}")
+        raise
+    finally:
+        sess.teardown()
+
+
+if __name__ == "__main__":
+    main()

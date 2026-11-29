@@ -81,7 +81,7 @@ cd "\$suite"
 sudo -n env \
     HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONUNBUFFERED=1 \
     G1_BOOT_PARALLELISM=$boot_par G1_CDP_MAX_ATTEMPTS=25 G1_CDP_RETRY_SLEEP_S=2.0 \
-    timeout --signal=TERM --kill-after=30 3300 \
+    timeout --signal=TERM --kill-after=30 4800 \
     "\$suite/.venv/bin/python" "\$stage/run_rollout_hardened.py" \
     --model-id Qwen/Qwen3.5-4B --model-path "\$proc" \
     --env-id lite.osworld --sglang-server-url http://127.0.0.1:30012 \
