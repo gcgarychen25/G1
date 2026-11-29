@@ -1,0 +1,202 @@
+{
+  "n_tasks": 16,
+  "n_rollouts_total": 128,
+  "n_rollouts_valid": 128,
+  "valid_rate_pct": 100.0,
+  "pass_at_1_pct": 25.78,
+  "mer_pct": 25.78,
+  "pass_at_g_pct": 56.25,
+  "headroom_pts": 30.47,
+  "rl_group_partition": {
+    "active_nonzero_var": 9,
+    "active_pct": 56.25,
+    "dead_zero_solves": 7,
+    "dead_zero_pct": 43.75,
+    "saturated_all_solved": 0,
+    "insufficient_valid": 0
+  },
+  "behavioral_canaries": {
+    "premature_done_count": 67,
+    "premature_done_of_failures_pct": 70.53,
+    "max_steps_loop_count": 28,
+    "max_steps_of_failures_pct": 29.47,
+    "total_turns": 2306,
+    "parse_error_turns": 0,
+    "parse_error_rate_pct": 0.0,
+    "mean_think_chars": 201.7,
+    "mean_turns_solved": 16.24,
+    "mean_turns_failed": 18.63
+  },
+  "per_domain": {
+    "libreoffice_calc": {
+      "tasks": 6,
+      "valid_rollouts": 48,
+      "solved_rollouts": 12,
+      "pass_at_g_tasks": 4,
+      "active_groups": 4,
+      "dead_zero_groups": 2
+    },
+    "libreoffice_impress": {
+      "tasks": 5,
+      "valid_rollouts": 40,
+      "solved_rollouts": 14,
+      "pass_at_g_tasks": 3,
+      "active_groups": 3,
+      "dead_zero_groups": 2
+    },
+    "libreoffice_writer": {
+      "tasks": 5,
+      "valid_rollouts": 40,
+      "solved_rollouts": 7,
+      "pass_at_g_tasks": 2,
+      "active_groups": 2,
+      "dead_zero_groups": 3
+    }
+  },
+  "per_task": [
+    {
+      "task_id": "synth_calc_f_calc_13__sort_titles_by_year_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 4,
+      "mean_return": 0.5,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_24__color_low_uptime_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_calc_f_calc_2__color_by_score_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_calc_f_calc_33__derived_thousand_units_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 1,
+      "mean_return": 0.125,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_70__chart_downloads_bar_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 6,
+      "mean_return": 0.75,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_80__derived_late_fee_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 1,
+      "mean_return": 0.125,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_impress_d_imp_25__title_size_subt6_0002",
+      "domain": "libreoffice_impress",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 5,
+      "mean_return": 0.625,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_impress_d_imp_32__swap_slides_g1p3_0001",
+      "domain": "libreoffice_impress",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_impress_d_imp_50__title_color_n4_0002",
+      "domain": "libreoffice_impress",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 6,
+      "mean_return": 0.75,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_impress_d_imp_77__doc_wide_title_color_sub_0002",
+      "domain": "libreoffice_impress",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 3,
+      "mean_return": 0.375,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_impress_d_imp_87__compound_title_bold_body_color_0001",
+      "domain": "libreoffice_impress",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_writer_f_writer_111__doc_spacing_1p5_phoneme_0001",
+      "domain": "libreoffice_writer",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 2,
+      "mean_return": 0.25,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_writer_f_writer_11__find_replace_0001",
+      "domain": "libreoffice_writer",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 5,
+      "mean_return": 0.625,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_writer_f_writer_32__find_replace_0002",
+      "domain": "libreoffice_writer",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_writer_f_writer_81__append_para_0001",
+      "domain": "libreoffice_writer",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_writer_f_writer_85__doc_spacing_0001",
+      "domain": "libreoffice_writer",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    }
+  ]
+}
