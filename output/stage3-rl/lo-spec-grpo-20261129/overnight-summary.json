@@ -1,0 +1,55 @@
+{
+  "timestamp_utc": "2026-11-29T23:58:30Z",
+  "wall_hours": 1.884,
+  "halt_reason": null,
+  "owned_job_ids": [
+    "62255242"
+  ],
+  "waves": [
+    {
+      "wave_idx": 11,
+      "wave_tag": "wave_11_step10",
+      "pass_at_1_pct": 43.75,
+      "pass_at_g_pct": 75.0,
+      "active_groups": 8,
+      "dead_zero_groups": 4,
+      "premature_done_pct": 70.83,
+      "parse_error_pct": 0.0,
+      "mean_think_chars": 173.0,
+      "new_adapter": "rl_step_11",
+      "optimizer_steps_wave": 4,
+      "cumulative_opt_steps": 4,
+      "update_wall_s": 801.52
+    },
+    {
+      "wave_idx": 12,
+      "wave_tag": "wave_12_step11",
+      "pass_at_1_pct": 48.44,
+      "pass_at_g_pct": 68.75,
+      "active_groups": 7,
+      "dead_zero_groups": 4,
+      "premature_done_pct": 60.61,
+      "parse_error_pct": 0.0,
+      "mean_think_chars": 161.8,
+      "new_adapter": "rl_step_12",
+      "optimizer_steps_wave": 4,
+      "cumulative_opt_steps": 8,
+      "update_wall_s": 820.98
+    }
+  ],
+  "evals": [
+    {
+      "eval_tag": "eval115_lo_rl_step_12",
+      "adapter": "rl_step_12",
+      "adapter_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage3-rl/lo-spec-grpo-20261129/adapters/rl_step_12",
+      "parquet": "splits/osworld.eval115.libreoffice.parquet",
+      "group_size": 1,
+      "temp": 0.0,
+      "cumulative_opt_steps": 8,
+      "solves": 51,
+      "valid": 115,
+      "solve_pct": 44.35,
+      "premature_done_pct": 51.56
+    }
+  ]
+}
