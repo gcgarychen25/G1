@@ -65,9 +65,20 @@ def run_cmd(cmd: list[str], *, check: bool = True, timeout: int | None = None, c
     )
 
 
-def nersc_exec(remote_cmd: str, *, check: bool = True, timeout: int = 120) -> str:
-    res = run_cmd(NSSH + [remote_cmd], check=check, timeout=timeout, capture=True)
-    return res.stdout or ""
+def nersc_exec(remote_cmd: str, *, check: bool = True, timeout: int = 120, retries: int = 3) -> str:
+    last_exc: Exception | None = None
+    for attempt in range(1, max(1, retries) + 1):
+        try:
+            res = run_cmd(NSSH + [remote_cmd], check=check, timeout=timeout, capture=True)
+            return res.stdout or ""
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
+            last_exc = exc
+            if attempt >= retries:
+                raise
+            log(f"Transient Perlmutter SSH error (attempt {attempt}/{retries}): {exc}; retrying in 5s...")
+            time.sleep(5)
+    assert last_exc is not None
+    raise last_exc
 
 
 def parse_slurm_time_left_minutes(raw: str) -> float:
@@ -183,7 +194,7 @@ class OvernightSession:
     def serving_time_left_minutes(self) -> float:
         if not self.serve_job_id:
             return 0.0
-        out = nersc_exec(f"squeue -h -j {self.serve_job_id} -o '%T %L'", check=False, timeout=30)
+        out = nersc_exec(f"squeue -h -j {self.serve_job_id} -o '%T %L'", check=False, timeout=60)
         for ln in out.splitlines():
             parts = ln.strip().split()
             if len(parts) == 2 and parts[0] == "RUNNING":
@@ -210,23 +221,28 @@ class OvernightSession:
             f'bash -lc "srun --ntasks=1 bash \\$SCRATCH/{self.nersc_work}/serve_node_rl.sh '
             f'\\$SCRATCH/{self.nersc_work} \\$SCRATCH/{self.nersc_work}/rl-capture" '
             f'> {salloc_log} 2>&1 < /dev/null &) >/dev/null 2>&1',
-            timeout=30,
+            timeout=60,
         )
 
-        # Wait up to 8 min for allocation + vLLM warmup + built-in smoke test to write ready-<job_id>
-        deadline = time.monotonic() + 480
+        # Wait up to 10 min for allocation + vLLM warmup + built-in smoke test to write ready-<job_id>
+        deadline = time.monotonic() + 600
         ready_line = ""
         found_jid = ""
         while time.monotonic() < deadline:
             time.sleep(15)
-            out = nersc_exec(
-                f'for f in "$SCRATCH/{self.nersc_work}"/ready-*; do '
-                f'  [ -f "$f" ] && echo "FILE=$f" && cat "$f"; '
-                f'done; '
-                f'squeue -u YOUR_NERSC_USER -n g1-s3-rl-srv -h -o "JOB=%i STATE=%T NODE=%N TIME=%M"',
-                check=False,
-                timeout=30,
-            )
+            try:
+                out = nersc_exec(
+                    f'for f in "$SCRATCH/{self.nersc_work}"/ready-*; do '
+                    f'  [ -f "$f" ] && echo "FILE=$f" && cat "$f"; '
+                    f'done; '
+                    f'squeue -u YOUR_NERSC_USER -n g1-s3-rl-srv -h -o "JOB=%i STATE=%T NODE=%N TIME=%M"',
+                    check=False,
+                    timeout=60,
+                    retries=2,
+                )
+            except Exception as exc:
+                log(f"Transient poll error waiting for ready file: {exc}")
+                continue
             for ln in out.splitlines():
                 if ln.startswith("JOB="):
                     toks = dict(p.split("=", 1) for p in ln.split() if "=" in p)
@@ -239,13 +255,13 @@ class OvernightSession:
                 break
 
         if not ready_line:
-            tail = nersc_exec(f'tail -n 30 {salloc_log} 2>/dev/null || true', check=False, timeout=30)
-            raise RuntimeError(f"Perlmutter Stage 3 server failed to become ready in 480s!\n{tail}")
+            tail = nersc_exec(f'tail -n 30 {salloc_log} 2>/dev/null || true', check=False, timeout=60)
+            raise RuntimeError(f"Perlmutter Stage 3 server failed to become ready in 600s!\n{tail}")
 
         # Format: READY <node> <port> <ngpu>
         _, node, port_str, ngpu_str = ready_line.split()
         if not found_jid:
-            out = nersc_exec('squeue -u YOUR_NERSC_USER -n g1-s3-rl-srv -h -o "%i"', check=False, timeout=30)
+            out = nersc_exec('squeue -u YOUR_NERSC_USER -n g1-s3-rl-srv -h -o "%i"', check=False, timeout=60)
             found_jid = out.strip().splitlines()[-1].strip()
         self.serve_job_id = found_jid
         self.serve_node = node
@@ -259,7 +275,7 @@ class OvernightSession:
             "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3",
             "-L", f"127.0.0.1:{self.tunnel_port}:{node}:{port_str}",
             "perlmutter",
-        ], timeout=30)
+        ], timeout=60)
 
         arm_file = self.run_dir / "current-wave.txt"
         if not arm_file.exists():
@@ -356,7 +372,7 @@ class OvernightSession:
             f'--out-joined-jsonl "{remote_joined}"',
             timeout=120,
         )
-        join_txt = nersc_exec(f'cat "{remote_join_summary}"', timeout=30)
+        join_txt = nersc_exec(f'cat "{remote_join_summary}"', timeout=60)
         join_data = json.loads(join_txt[join_txt.index("{"):])
         (self.run_dir / "waves" / wave_tag / "join-summary.json").write_text(json.dumps(join_data, indent=2) + "\n")
         cj = join_data.get("capture_join", {})
@@ -409,7 +425,7 @@ class OvernightSession:
                 tail = nersc_exec(f'tail -n 30 "{learner_log}" "{learner_log}.fb2" 2>/dev/null || true', check=False)
                 raise RuntimeError(f"RL learner burst failed on {wave_tag}!\n{tail}")
 
-        upd_txt = nersc_exec(f'cat "{remote_update_summary}"', timeout=30)
+        upd_txt = nersc_exec(f'cat "{remote_update_summary}"', timeout=60)
         upd = json.loads(upd_txt[upd_txt.index("{"):])
         (self.run_dir / "waves" / wave_tag / "rl-update-summary.json").write_text(json.dumps(upd, indent=2) + "\n")
         log(f"[{wave_tag}] Learner PASS: wall={upd['wall_seconds']}s tokens={upd['global_tokens_updated']} "
