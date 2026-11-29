@@ -1,0 +1,73 @@
+{
+  "wave_00_t07": {
+    "n_tasks": 16,
+    "n_rollouts_valid": 64,
+    "pass_at_1_pct": 48.44,
+    "mer_pct": 51.56,
+    "pass_at_g_pct": 56.25,
+    "headroom_pts": 7.81,
+    "rl_group_partition": {
+      "active_nonzero_var": 4,
+      "active_pct": 25.0,
+      "dead_zero_solves": 6,
+      "dead_zero_pct": 37.5,
+      "saturated_all_solved": 6,
+      "insufficient_valid": 0
+    },
+    "behavioral_canaries": {
+      "premature_done_count": 22,
+      "premature_done_of_failures_pct": 66.67,
+      "max_steps_loop_count": 11,
+      "max_steps_of_failures_pct": 33.33,
+      "total_turns": 1002,
+      "parse_error_turns": 0,
+      "parse_error_rate_pct": 0.0,
+      "mean_think_chars": 185.8,
+      "mean_turns_solved": 9.87,
+      "mean_turns_failed": 21.09
+    }
+  },
+  "wave_00_t10": {
+    "n_tasks": 16,
+    "n_rollouts_valid": 64,
+    "pass_at_1_pct": 43.75,
+    "mer_pct": 43.75,
+    "pass_at_g_pct": 56.25,
+    "headroom_pts": 12.5,
+    "rl_group_partition": {
+      "active_nonzero_var": 5,
+      "active_pct": 31.25,
+      "dead_zero_solves": 7,
+      "dead_zero_pct": 43.75,
+      "saturated_all_solved": 4,
+      "insufficient_valid": 0
+    },
+    "behavioral_canaries": {
+      "premature_done_count": 26,
+      "premature_done_of_failures_pct": 72.22,
+      "max_steps_loop_count": 10,
+      "max_steps_of_failures_pct": 27.78,
+      "total_turns": 1081,
+      "parse_error_turns": 0,
+      "parse_error_rate_pct": 0.0,
+      "mean_think_chars": 214.1,
+      "mean_turns_solved": 13.07,
+      "mean_turns_failed": 19.86
+    }
+  },
+  "combined_pass_at_8": {
+    "n_tasks": 16,
+    "solved_at_8": 10,
+    "pass_at_8_pct": 62.5,
+    "active_tasks_at_8": 7,
+    "active_pct_at_8": 43.75,
+    "dead_zero_at_8": 5,
+    "dead_zero_pct_at_8": 31.25
+  },
+  "selected_overnight_sampling": {
+    "temperature": 0.85,
+    "top_p": 0.98,
+    "group_size": 8,
+    "reason": "0% parse errors at both T=0.7 and T=1.0; T=1.0 unlocked gimp 3/4 (+active groups) while T=0.7 kept higher chrome/multi_apps precision; G=8 raises active yield to 43.75% (7/16) and pass@8 to 62.5%."
+  }
+}

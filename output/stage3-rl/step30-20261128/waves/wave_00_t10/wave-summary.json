@@ -1,0 +1,258 @@
+{
+  "n_tasks": 16,
+  "n_rollouts_total": 64,
+  "n_rollouts_valid": 64,
+  "valid_rate_pct": 100.0,
+  "pass_at_1_pct": 43.75,
+  "mer_pct": 43.75,
+  "pass_at_g_pct": 56.25,
+  "headroom_pts": 12.5,
+  "rl_group_partition": {
+    "active_nonzero_var": 5,
+    "active_pct": 31.25,
+    "dead_zero_solves": 7,
+    "dead_zero_pct": 43.75,
+    "saturated_all_solved": 4,
+    "insufficient_valid": 0
+  },
+  "behavioral_canaries": {
+    "premature_done_count": 26,
+    "premature_done_of_failures_pct": 72.22,
+    "max_steps_loop_count": 10,
+    "max_steps_of_failures_pct": 27.78,
+    "total_turns": 1081,
+    "parse_error_turns": 0,
+    "parse_error_rate_pct": 0.0,
+    "mean_think_chars": 214.1,
+    "mean_turns_solved": 13.07,
+    "mean_turns_failed": 19.86
+  },
+  "per_domain": {
+    "chrome": {
+      "tasks": 2,
+      "valid_rollouts": 8,
+      "solved_rollouts": 0,
+      "pass_at_g_tasks": 0,
+      "active_groups": 0,
+      "dead_zero_groups": 2
+    },
+    "gimp": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 3,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "libreoffice_calc": {
+      "tasks": 2,
+      "valid_rollouts": 8,
+      "solved_rollouts": 6,
+      "pass_at_g_tasks": 2,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "libreoffice_impress": {
+      "tasks": 2,
+      "valid_rollouts": 8,
+      "solved_rollouts": 7,
+      "pass_at_g_tasks": 2,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "libreoffice_writer": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 2,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "multi_apps": {
+      "tasks": 4,
+      "valid_rollouts": 16,
+      "solved_rollouts": 0,
+      "pass_at_g_tasks": 0,
+      "active_groups": 0,
+      "dead_zero_groups": 4
+    },
+    "os": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 4,
+      "pass_at_g_tasks": 1,
+      "active_groups": 0,
+      "dead_zero_groups": 0
+    },
+    "thunderbird": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 2,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "vlc": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 4,
+      "pass_at_g_tasks": 1,
+      "active_groups": 0,
+      "dead_zero_groups": 0
+    },
+    "vs_code": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 0,
+      "pass_at_g_tasks": 0,
+      "active_groups": 0,
+      "dead_zero_groups": 1
+    }
+  },
+  "per_task": [
+    {
+      "task_id": "osworld_chrome_59155008",
+      "domain": "chrome",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "osworld_chrome_a96b564e",
+      "domain": "chrome",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "osworld_gimp_f723c744",
+      "domain": "gimp",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 3,
+      "mean_return": 0.75,
+      "status": "active"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_aa3a8974",
+      "domain": "libreoffice_calc",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 4,
+      "mean_return": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_eb03d19a",
+      "domain": "libreoffice_calc",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 2,
+      "mean_return": 0.5,
+      "status": "active"
+    },
+    {
+      "task_id": "osworld_libreoffice_impress_a097acff",
+      "domain": "libreoffice_impress",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 4,
+      "mean_return": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "osworld_libreoffice_impress_af23762e",
+      "domain": "libreoffice_impress",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 3,
+      "mean_return": 0.75,
+      "status": "active"
+    },
+    {
+      "task_id": "osworld_libreoffice_writer_0e763496",
+      "domain": "libreoffice_writer",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 2,
+      "mean_return": 0.5,
+      "status": "active"
+    },
+    {
+      "task_id": "osworld_multi_apps_3680a5ee",
+      "domain": "multi_apps",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "osworld_multi_apps_3f05f3b9",
+      "domain": "multi_apps",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "osworld_multi_apps_eb303e01",
+      "domain": "multi_apps",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "osworld_multi_apps_f7dfbef3",
+      "domain": "multi_apps",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "osworld_os_a4d98375",
+      "domain": "os",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 4,
+      "mean_return": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "osworld_thunderbird_9b7bc335",
+      "domain": "thunderbird",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 2,
+      "mean_return": 0.5,
+      "status": "active"
+    },
+    {
+      "task_id": "osworld_vlc_f3977615",
+      "domain": "vlc",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 4,
+      "mean_return": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "osworld_vs_code_e2b5e914",
+      "domain": "vs_code",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    }
+  ]
+}

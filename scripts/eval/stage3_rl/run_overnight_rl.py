@@ -204,12 +204,12 @@ class OvernightSession:
         log(f"Allocating fresh {self.args.serve_gpus}x A100 shared_interactive server (04:00:00)...")
         nersc_exec(
             f'rm -f "$SCRATCH/{self.nersc_work}/STOP" "$SCRATCH/{self.nersc_work}/ready-"* && '
-            f'setsid nohup salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q shared_interactive '
+            f'(setsid nohup salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q shared_interactive '
             f'--nodes=1 --ntasks=1 --gpus={self.args.serve_gpus} --cpus-per-task={32 * self.args.serve_gpus} '
             f'--mem={55 * self.args.serve_gpus}G --time=04:00:00 -J g1-s3-rl-srv '
             f'bash -lc "srun --ntasks=1 bash \\$SCRATCH/{self.nersc_work}/serve_node_rl.sh '
             f'\\$SCRATCH/{self.nersc_work} \\$SCRATCH/{self.nersc_work}/rl-capture" '
-            f'> {salloc_log} 2>&1 < /dev/null &',
+            f'> {salloc_log} 2>&1 < /dev/null &) >/dev/null 2>&1',
             timeout=30,
         )
 
@@ -382,11 +382,11 @@ class OvernightSession:
             res = run_cmd(
                 NSSH + [
                     f'salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q interactive --nodes=1 --ntasks=1 --gpus-per-node=4 '
-                    f'--cpus-per-task=128 --time=00:30:00 -J g1-s3-rl-upd '
+                    f'--cpus-per-task=128 --time=00:40:00 -J g1-s3-rl-upd '
                     f'bash -lc \'srun --ntasks=1 {update_cmd}\' > "{learner_log}" 2>&1'
                 ],
                 check=False,
-                timeout=1500,
+                timeout=2200,
                 capture=True,
             )
             burst_rc = res.returncode
