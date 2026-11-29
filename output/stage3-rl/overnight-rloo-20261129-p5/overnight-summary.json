@@ -1,0 +1,20 @@
+{
+  "timestamp_utc": "2026-11-29T12:13:18Z",
+  "wall_hours": 1.324,
+  "halt_reason": "wave_05_step4: valid_rate 57.81% < 80%",
+  "owned_job_ids": [
+    "62219961"
+  ],
+  "waves": [],
+  "evals": [
+    {
+      "eval_tag": "eval64_rl_step_4",
+      "adapter": "rl_step_4",
+      "adapter_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage3-rl/overnight-rloo-20261128/adapters/rl_step_4",
+      "solves": 25,
+      "valid": 64,
+      "solve_pct": 39.06,
+      "premature_done_pct": 64.1
+    }
+  ]
+}

@@ -54,7 +54,7 @@ grep -q "\"slora-${adapter_name}\"" "$wave_dir/model-endpoint.json"
 echo "[$(date -u +%H:%M:%SZ)] S-LoRA endpoint verified via relay: slora-${adapter_name}"
 
 # Clean any orphan lite-env containers before wave start
-"${gssh[@]}" --command="orphans=\$(sudo -n docker ps -aq --filter name=lite-env); if [ -n \"\$orphans\" ]; then sudo -n docker rm -f \$orphans >/dev/null; fi" >/dev/null 2>&1 || true
+"${gssh[@]}" --command="orphans=\$(sudo -n docker ps -aq --filter name=lite-env); if [ -n \"\$orphans\" ]; then sudo -n docker rm -f -v \$orphans >/dev/null; fi; sudo -n docker system prune -f --volumes >/dev/null 2>&1 || true" >/dev/null 2>&1 || true
 
 # Note: deliberately omit sampling_seed from sampling_kwargs so CUA-Lite supplies
 # deterministic per-member seeds across sample_00..sample_{G-1}!

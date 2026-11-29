@@ -392,7 +392,7 @@ class OvernightSession:
                 f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}", "--quiet",
                 "--tunnel-through-iap", "--strict-host-key-checking=yes",
                 "--ssh-flag=-o ConnectTimeout=25",
-                f"--command=sudo -n rm -rf ~/g1-stage3-rl/step30-* ~/g1-stage3-rl/overnight-rloo-20261128 ~/g1-stage3-rl/overnight-rloo-20261128-p2 ~/g1-stage3-rl/overnight-rloo-20261128-p2b ~/g1-stage3-rl/overnight-rloo-20261128-p3 ~/g1-stage3-rl/overnight-rloo-20261129-p3 ~/g1-stage3-rl/overnight-rloo-20261129-p4 ~/g1-stage3-rl/{self.gcp_run}/* && df -h /",
+                f"--command=sudo -n rm -rf ~/g1-stage3-rl/step30-* ~/g1-stage3-rl/overnight-rloo-20261128 ~/g1-stage3-rl/overnight-rloo-20261128-p2 ~/g1-stage3-rl/overnight-rloo-20261128-p2b ~/g1-stage3-rl/overnight-rloo-20261128-p3 ~/g1-stage3-rl/overnight-rloo-20261129-p3 ~/g1-stage3-rl/overnight-rloo-20261129-p4 ~/g1-stage3-rl/overnight-rloo-20261129-p5 ~/g1-stage3-rl/{self.gcp_run}/* && sudo -n docker system prune -f --volumes >/dev/null 2>&1 || true && df -h /",
             ], check=False, timeout=120)
 
     def run_gcp_wave(
@@ -608,6 +608,8 @@ class OvernightSession:
                 self.halt_reason = f"{eval_tag}: solves={solves}/64 < min_mid_eval64_solves={self.args.min_mid_eval64_solves}"
                 log(f"EVAL64 GUARDRAIL HALT: {self.halt_reason}")
                 return
+            # Recycle GCP VM after eval64 so the next G=8 wave gets a clean Docker daemon & /dev/root
+            self.stop_gcp_vm_for_idle()
 
         for offset, wave_num in enumerate(range(self.args.start_wave, self.args.start_wave + self.args.num_waves), start=1):
             step_num = start_step + offset
@@ -728,6 +730,8 @@ class OvernightSession:
                     self.halt_reason = f"{eval_tag}: solves={solves}/64 < min_mid_eval64_solves={self.args.min_mid_eval64_solves}"
                     log(f"EVAL64 GUARDRAIL HALT: {self.halt_reason}")
                     break
+                if not is_final:
+                    self.stop_gcp_vm_for_idle()
 
 
 def main() -> None:
