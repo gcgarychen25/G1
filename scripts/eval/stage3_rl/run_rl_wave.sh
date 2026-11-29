@@ -56,8 +56,12 @@ echo "[$(date -u +%H:%M:%SZ)] S-LoRA endpoint verified via relay: slora-${adapte
 # Clean any orphan lite-env containers before wave start
 "${gssh[@]}" --command="orphans=\$(sudo -n docker ps -aq --filter name=lite-env); if [ -n \"\$orphans\" ]; then sudo -n docker rm -f -v \$orphans >/dev/null; fi; sudo -n docker system prune -f --volumes >/dev/null 2>&1 || true" >/dev/null 2>&1 || true
 
-# Note: deliberately omit sampling_seed from sampling_kwargs so CUA-Lite supplies
-# deterministic per-member seeds across sample_00..sample_{G-1}!
+# Note: pass --group-shared-seed false so G>1 rollouts get independent env/sampling seeds
+# (matching CUA-Lite README.md; harmlessly ignored on eval splits).
+shared_seed_flag=""
+if (( group_size > 1 )); then
+    shared_seed_flag="--group-shared-seed false"
+fi
 sampling_json="{\"temperature\":${temp},\"top_p\":${top_p},\"max_new_tokens\":2048}"
 begin_epoch="$(date +%s.%N)"
 printf '%s\t%s\t%s\tG=%s\tT=%s\tp=%s\tc=%s\t%s\n' "$wave_tag" "$adapter_name" "$remote_parquet" "$group_size" "$temp" "$top_p" "$concurrency" "$begin_epoch" >> "$wave_dir/attempts.tsv"
@@ -86,7 +90,7 @@ sudo -n env \
     --model-id Qwen/Qwen3.5-4B --model-path "\$proc" \
     --env-id lite.osworld --sglang-server-url http://127.0.0.1:30012 \
     --prompt-data "\$stage/$remote_parquet" \
-    --group-size $group_size --seed 42 --concurrency $concurrency \
+    --group-size $group_size $shared_seed_flag --seed 42 --concurrency $concurrency \
     --config-path "\$stage/desktop.use.highr.i1.reasoning.yaml" \
     --sampling-kwargs '$sampling_json' \
     --log-root "\$out/rollout" --save-video false \

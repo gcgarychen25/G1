@@ -7,8 +7,12 @@ import torch
 
 from g1.training.online_rl.learner import (
     PreparedRLTurn,
+    compute_minibatch_turn_denoms,
     gather_response_logprobs,
+    load_optimizer_state,
+    partition_task_minibatches,
     prepare_active_rl_turns,
+    save_optimizer_state,
     shard_turns_balanced,
 )
 from g1.training.online_rl.objective import (
@@ -25,11 +29,19 @@ def test_rloo_advantages_unbiased_neutral_masking_and_dynamic_sampling():
     assert adv == pytest.approx([1.0, -1.0 / 3.0, -1.0 / 3.0, -1.0 / 3.0])
     assert sum(adv) == pytest.approx(0.0)
 
-    # Compare vs grpo_std on tiny partial-MER jitter [0, 0, 0, 0.05]: RLOO stays proportional (0.05), grpo_std explodes!
+    # Exact Bessel-corrected GRPO (correction=1, matching CUA-Lite grpo.py):
+    # 1/4 group -> max|adv| = 1.50; 2/4 group -> 0.8660
+    adv_g1, _ = compute_rloo_advantages([1.0, 0.0, 0.0, 0.0], [True] * 4, advantage_mode="grpo_std")
+    adv_g2, _ = compute_rloo_advantages([1.0, 1.0, 0.0, 0.0], [True] * 4, advantage_mode="grpo_std")
+    assert adv_g1[0] == pytest.approx(1.5, abs=1e-4)
+    assert adv_g2[0] == pytest.approx(0.866025, abs=1e-4)
+    assert sum(adv_g1) == pytest.approx(0.0, abs=1e-6)
+
+    # Compare vs grpo_std on tiny partial-MER jitter [0, 0, 0, 0.05]
     adv_rloo, _ = compute_rloo_advantages([0.0, 0.0, 0.0, 0.05], [True] * 4, advantage_mode="rloo")
     adv_grpo, _ = compute_rloo_advantages([0.0, 0.0, 0.0, 0.05], [True] * 4, advantage_mode="grpo_std")
     assert adv_rloo[3] == pytest.approx(0.05)
-    assert adv_grpo[3] > 1.7
+    assert adv_grpo[3] == pytest.approx(1.5, abs=1e-3)
 
     # Neutral infra masking: 1 container flakes (valid=False) -> remaining 3 still active (1/3)!
     adv_mask, active_mask = compute_rloo_advantages([1.0, 0.0, 0.0, None], [True, True, True, False], advantage_mode="rloo")
@@ -108,7 +120,7 @@ def test_gather_response_logprobs_causal_shift_exact():
 
 
 def test_prepare_active_rl_turns_and_balanced_ddp_sharding(tmp_path: Path):
-    cfg = RLObjectiveConfig(terminal_done_neg_weight=1.5)
+    cfg = RLObjectiveConfig(advantage_mode="rloo", terminal_done_neg_weight=1.5)
     episodes = [
         # Active task: 1 win, 1 premature-Done loss
         {
@@ -218,4 +230,92 @@ def test_exact_svd_lora_merge_eliminates_cross_terms_and_respects_mlp_only():
         merged_mlp["base.layers.0.mlp.gate_proj.lora_A.weight"],
         sd0["base.layers.0.mlp.gate_proj.lora_A.weight"],
     )
+
+
+def test_trajectory_mean_exact_length_invariance_vs_token_mean():
+    # A 1-turn solve (2 tokens, A=+1.0) vs a 5-turn failure (20 tokens, A=-1.0):
+    # Under trajectory_mean (CUA-Lite sum_of_sample_mean), net per-token weighted advantage MUST be exact 0.0!
+    short_win = [
+        PreparedRLTurn("t1#s00", "t1", 0, 0, +1.0, 1.0, "p", [], 100, [1, 2], [-0.1, -0.2], 2),
+    ]
+    long_fail = [
+        PreparedRLTurn("t1#s01", "t1", 1, i, -1.0, 1.0, "p", [], 100 + i, [1, 2, 3, 4], [-0.1] * 4, 20)
+        for i in range(5)
+    ]
+    mb = short_win + long_fail
+
+    kept, denoms_traj, gtok, gep = compute_minibatch_turn_denoms(mb, world_size=2, loss_norm_mode="trajectory_mean")
+    assert gtok == 22 and gep == 2
+    # Weighted sum of advantages across all kept tokens (scaled by 1/W for DDP average):
+    net_traj = sum((t.advantage * len(t.output_token_ids)) / denoms_traj[t.episode_key] for t in kept) / 2.0
+    assert net_traj == pytest.approx(0.0, abs=1e-6)
+
+    # By contrast, token_mean exhibits the exact negative length bias (-18 / 22 = -0.818)!
+    kept_tok, denoms_tok, _, _ = compute_minibatch_turn_denoms(mb, world_size=2, loss_norm_mode="token_mean")
+    net_tok = sum((t.advantage * len(t.output_token_ids)) / denoms_tok[t.episode_key] for t in kept_tok) / 2.0
+    assert net_tok == pytest.approx(-18.0 / 22.0, abs=1e-6)
+
+
+def test_task_contiguous_minibatches_and_persistent_adamw(tmp_path: Path):
+    # 5 distinct tasks, 2 rollouts each (+1, -1) -> tasks_per_step=2 yields 3 minibatches (2, 2, 1) with ZERO split groups!
+    turns = []
+    for ti in range(5):
+        tid = f"synth_calc_{ti}"
+        turns.append(PreparedRLTurn(f"{tid}#s00", tid, 0, 0, +1.0, 1.0, "p", [], 100, [1, 2], [-0.1, -0.1], 2))
+        turns.append(PreparedRLTurn(f"{tid}#s01", tid, 1, 0, -1.0, 1.0, "p", [], 100, [1, 2], [-0.1, -0.1], 2))
+    mbs = partition_task_minibatches(turns, tasks_per_step=2, seed=42)
+    assert len(mbs) == 3
+    seen_tasks = set()
+    for mb in mbs:
+        mb_tasks = {t.task_id for t in mb}
+        assert not (seen_tasks & mb_tasks), "Task group split across minibatches!"
+        seen_tasks |= mb_tasks
+        assert sum(t.advantage for t in mb) == pytest.approx(0.0)
+    assert len(seen_tasks) == 5
+
+    # Persistent AdamW save + reload carries momentum & step counter across waves and honors new LR!
+    w = torch.nn.Parameter(torch.tensor([1.0, -2.0]))
+    opt1 = torch.optim.AdamW([w], lr=1e-3, betas=(0.9, 0.98), weight_decay=0.01)
+    (w * w).sum().backward()
+    opt1.step()
+    opt_path = tmp_path / "optimizer_step_1.pt"
+    save_optimizer_state(opt1, opt_path)
+
+    opt2 = torch.optim.AdamW([w], lr=5e-5, betas=(0.9, 0.95), weight_decay=0.0)
+    loaded = load_optimizer_state(opt2, opt_path, device=torch.device("cpu"), lr=2e-5, weight_decay=0.01, adam_beta2=0.98)
+    assert loaded is True
+    assert opt2.param_groups[0]["lr"] == pytest.approx(2e-5)
+    assert opt2.param_groups[0]["betas"] == (0.9, 0.98)
+    assert opt2.state[w]["step"].item() == 1
+    assert torch.allclose(opt2.state[w]["exp_avg"], opt1.state[w]["exp_avg"])
+
+
+def test_prepare_libreoffice_waves_zero_overlap_and_balanced(tmp_path: Path):
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/eval/stage3_rl"))
+    from prepare_libreoffice_waves import build_libreoffice_waves
+
+    data_root = Path(__file__).resolve().parents[2] / "artifacts/lite-scalecua-overfit-five-preflight/pinned-cua/devs/exps/train/desktop/data"
+    splits_json = Path(__file__).resolve().parents[2] / "configs/eval/osworld-stage3-splits.json"
+    if not (data_root / "libreoffice.synth814.parquet").is_file():
+        pytest.skip("pinned CUA-Lite libreoffice.synth814.parquet not present")
+    manifest = build_libreoffice_waves(
+        data_root / "libreoffice.synth814.parquet",
+        data_root / "osworld.eval115.libreoffice.parquet",
+        tmp_path,
+        wave_size=16,
+        seed=42,
+        verify_eval_splits=splits_json if splits_json.is_file() else None,
+    )
+    assert manifest["synth814_rows"] == 814
+    assert manifest["num_full_waves"] == 50
+    assert manifest["zero_overlap_eval115"] is True
+    assert manifest["zero_overlap_eval328_checked"] is True
+    # Every single wave must include all 3 LibreOffice apps (impress, calc, writer)!
+    for w in manifest["waves"]:
+        dc = w["domain_counts"]
+        assert set(dc.keys()) == {"libreoffice_calc", "libreoffice_impress", "libreoffice_writer"}
+        assert sum(dc.values()) == 16
+        assert min(dc.values()) >= 4
+
 

@@ -1,0 +1,520 @@
+{
+  "schema_version": 1,
+  "seed": 42,
+  "wave_size": 16,
+  "synth814_rows": 814,
+  "synth814_content_sha256": "aec9e1581d9a2768e827bfceb877f46d6a29680f0842e85eda25bc9781032162",
+  "eval115_rows": 115,
+  "eval115_env_key_sha256": "08bd93883004b4e747fbf04eeda73d47708b572bbde4c5c1c26144069ddfc66a",
+  "zero_overlap_eval115": true,
+  "zero_overlap_eval328_checked": true,
+  "domain_totals": {
+    "libreoffice_impress": 287,
+    "libreoffice_calc": 278,
+    "libreoffice_writer": 249
+  },
+  "num_full_waves": 50,
+  "reserve_rows": 14,
+  "waves": [
+    {
+      "wave_idx": 1,
+      "file": "libreoffice_waves/wave_01.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 2,
+      "file": "libreoffice_waves/wave_02.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 3,
+      "file": "libreoffice_waves/wave_03.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 4,
+      "file": "libreoffice_waves/wave_04.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 5,
+      "file": "libreoffice_waves/wave_05.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 6,
+      "file": "libreoffice_waves/wave_06.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 4
+      }
+    },
+    {
+      "wave_idx": 7,
+      "file": "libreoffice_waves/wave_07.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 8,
+      "file": "libreoffice_waves/wave_08.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 9,
+      "file": "libreoffice_waves/wave_09.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 10,
+      "file": "libreoffice_waves/wave_10.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 11,
+      "file": "libreoffice_waves/wave_11.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 12,
+      "file": "libreoffice_waves/wave_12.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 13,
+      "file": "libreoffice_waves/wave_13.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 14,
+      "file": "libreoffice_waves/wave_14.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 15,
+      "file": "libreoffice_waves/wave_15.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 4
+      }
+    },
+    {
+      "wave_idx": 16,
+      "file": "libreoffice_waves/wave_16.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 17,
+      "file": "libreoffice_waves/wave_17.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 18,
+      "file": "libreoffice_waves/wave_18.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 19,
+      "file": "libreoffice_waves/wave_19.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 20,
+      "file": "libreoffice_waves/wave_20.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 21,
+      "file": "libreoffice_waves/wave_21.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 22,
+      "file": "libreoffice_waves/wave_22.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 23,
+      "file": "libreoffice_waves/wave_23.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 4
+      }
+    },
+    {
+      "wave_idx": 24,
+      "file": "libreoffice_waves/wave_24.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 6
+      }
+    },
+    {
+      "wave_idx": 25,
+      "file": "libreoffice_waves/wave_25.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 4
+      }
+    },
+    {
+      "wave_idx": 26,
+      "file": "libreoffice_waves/wave_26.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 27,
+      "file": "libreoffice_waves/wave_27.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 28,
+      "file": "libreoffice_waves/wave_28.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 29,
+      "file": "libreoffice_waves/wave_29.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 30,
+      "file": "libreoffice_waves/wave_30.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 31,
+      "file": "libreoffice_waves/wave_31.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 32,
+      "file": "libreoffice_waves/wave_32.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 33,
+      "file": "libreoffice_waves/wave_33.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 34,
+      "file": "libreoffice_waves/wave_34.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 4
+      }
+    },
+    {
+      "wave_idx": 35,
+      "file": "libreoffice_waves/wave_35.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 36,
+      "file": "libreoffice_waves/wave_36.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 37,
+      "file": "libreoffice_waves/wave_37.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 38,
+      "file": "libreoffice_waves/wave_38.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 39,
+      "file": "libreoffice_waves/wave_39.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 40,
+      "file": "libreoffice_waves/wave_40.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 41,
+      "file": "libreoffice_waves/wave_41.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 42,
+      "file": "libreoffice_waves/wave_42.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 43,
+      "file": "libreoffice_waves/wave_43.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 4
+      }
+    },
+    {
+      "wave_idx": 44,
+      "file": "libreoffice_waves/wave_44.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 45,
+      "file": "libreoffice_waves/wave_45.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 46,
+      "file": "libreoffice_waves/wave_46.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 47,
+      "file": "libreoffice_waves/wave_47.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 48,
+      "file": "libreoffice_waves/wave_48.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 49,
+      "file": "libreoffice_waves/wave_49.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 6,
+        "libreoffice_impress": 5,
+        "libreoffice_writer": 5
+      }
+    },
+    {
+      "wave_idx": 50,
+      "file": "libreoffice_waves/wave_50.parquet",
+      "n_tasks": 16,
+      "domain_counts": {
+        "libreoffice_calc": 5,
+        "libreoffice_impress": 6,
+        "libreoffice_writer": 5
+      }
+    }
+  ]
+}

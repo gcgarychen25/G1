@@ -446,6 +446,9 @@ class OvernightSession:
         init_adapter: str,
         out_adapter_dir: str,
         expected_adapter_name: str,
+        init_optimizer: str = "",
+        out_optimizer: str = "",
+        wave_seed: int = 42,
     ) -> dict[str, Any]:
         local_tar = self.run_dir / "waves" / wave_tag / "traces-text.tar.gz"
         remote_wave_dir = f"$SCRATCH/{self.nersc_work}/waves/{wave_tag}"
@@ -487,9 +490,14 @@ class OvernightSession:
             f'"{out_adapter_dir}" "{remote_update_summary}" '
             f'"{self.args.lr}" "{self.args.ppo_epochs}" "{self.args.beta_kl}" '
             f'"{self.args.eps_high}" "{self.args.tis_cap}" "{self.args.advantage_mode}" '
-            f'"{self.args.terminal_done_neg_weight}"'
+            f'"{self.args.terminal_done_neg_weight}" "{self.args.loss_norm_mode}" '
+            f'"{self.args.tasks_per_step}" "{self.args.adam_beta2}" "{self.args.weight_decay}" '
+            f'"{init_optimizer}" "{out_optimizer}" "{wave_seed}"'
         )
-        log(f"[{wave_tag}] Running 4x A100 interactive DDP RLOO-N+TIS burst update -> {out_adapter_dir}...")
+        log(
+            f"[{wave_tag}] Running 4x A100 interactive DDP burst ({self.args.advantage_mode}, "
+            f"{self.args.loss_norm_mode}, tasks/step={self.args.tasks_per_step}, persist_optim={bool(init_optimizer)}) -> {out_adapter_dir}..."
+        )
         burst_rc = 0
         try:
             res = run_cmd(
@@ -525,7 +533,8 @@ class OvernightSession:
         upd_txt = nersc_exec(f'cat "{remote_update_summary}"', timeout=60)
         upd = json.loads(upd_txt[upd_txt.index("{"):])
         (self.run_dir / "waves" / wave_tag / "rl-update-summary.json").write_text(json.dumps(upd, indent=2) + "\n")
-        log(f"[{wave_tag}] Learner PASS: wall={upd['wall_seconds']}s tokens={upd['global_tokens_updated']} "
+        log(f"[{wave_tag}] Learner PASS: wall={upd['wall_seconds']}s steps={upd.get('total_optimizer_steps', '?')} "
+            f"optim_loaded={upd.get('optimizer_loaded', False)} tokens={upd['global_tokens_updated']} "
             f"drift={upd['engine_parity']['mean_abs_peft_vs_vllm_logp_diff']} epochs={upd['epochs']}")
         return upd
 
@@ -575,40 +584,47 @@ class OvernightSession:
         sync_code_to_perlmutter(self.nersc_work, self.token_path)
 
         current_adapter_path = self.args.init_adapter
+        current_optimizer_path = self.args.init_optimizer
         start_step = int(self.args.start_step)
         current_adapter_name = "ep2" if (current_adapter_path == EP2_ADAPTER and start_step == 0) else f"rl_step_{start_step}"
         baseline_think_chars = float(self.args.baseline_think_chars)
+        cumulative_opt_steps = 0
 
-        if self.args.run_init_eval64 and current_adapter_name != "ep2":
-            self.ensure_serving_ready(min_minutes_needed=45.0)
-            eval_tag = f"eval64_{current_adapter_name}"
+        if self.args.run_init_eval64:
+            self.ensure_serving_ready(min_minutes_needed=60.0)
+            eval_tag = f"{self.args.eval_tag_prefix}_{current_adapter_name}"
+            adapter_spec = current_adapter_name if current_adapter_name == "ep2" else f"{current_adapter_name}={current_adapter_path}"
             eval_sum = self.run_gcp_wave(
                 wave_tag=eval_tag,
-                adapter_spec=f"{current_adapter_name}={current_adapter_path}",
-                remote_parquet="splits/tasks_eval64.parquet",
-                group_size=1,
-                temp=0.0,
+                adapter_spec=adapter_spec,
+                remote_parquet=self.args.eval_parquet,
+                group_size=self.args.eval_group_size,
+                temp=self.args.eval_temp,
                 top_p=1.0,
                 concurrency=self.args.concurrency,
                 boot_par=self.args.boot_par,
             )
             solves = round(eval_sum["pass_at_1_pct"] * eval_sum["n_rollouts_valid"] / 100.0)
-            log(f"[{eval_tag}] UNHINTED EVAL64: {solves}/{eval_sum['n_rollouts_valid']} ({eval_sum['pass_at_1_pct']}%) "
-                f"vs ep2 28/64 (43.8%), prem_done={eval_sum['behavioral_canaries']['premature_done_of_failures_pct']}%")
+            log(f"[{eval_tag}] UNHINTED EVAL ({self.args.eval_parquet}, G={self.args.eval_group_size}, T={self.args.eval_temp}): "
+                f"{solves}/{eval_sum['n_rollouts_valid']} ({eval_sum['pass_at_1_pct']}%), "
+                f"prem_done={eval_sum['behavioral_canaries']['premature_done_of_failures_pct']}%")
             self.eval_history.append({
                 "eval_tag": eval_tag,
                 "adapter": current_adapter_name,
                 "adapter_path": current_adapter_path,
+                "parquet": self.args.eval_parquet,
+                "group_size": self.args.eval_group_size,
+                "temp": self.args.eval_temp,
                 "solves": solves,
                 "valid": eval_sum["n_rollouts_valid"],
                 "solve_pct": eval_sum["pass_at_1_pct"],
                 "premature_done_pct": eval_sum["behavioral_canaries"]["premature_done_of_failures_pct"],
             })
-            if solves < self.args.min_mid_eval64_solves:
-                self.halt_reason = f"{eval_tag}: solves={solves}/64 < min_mid_eval64_solves={self.args.min_mid_eval64_solves}"
-                log(f"EVAL64 GUARDRAIL HALT: {self.halt_reason}")
+            if current_adapter_name != "ep2" and self.args.min_mid_eval_pct > 0 and eval_sum["pass_at_1_pct"] < self.args.min_mid_eval_pct:
+                self.halt_reason = f"{eval_tag}: solve_pct={eval_sum['pass_at_1_pct']}% < min_mid_eval_pct={self.args.min_mid_eval_pct}%"
+                log(f"EVAL GUARDRAIL HALT: {self.halt_reason}")
                 return
-            # Recycle GCP VM after eval64 so the next G=8 wave gets a clean Docker daemon & /dev/root
+            # Recycle GCP VM after eval so the next G=8 wave gets a clean Docker daemon & /dev/root
             self.stop_gcp_vm_for_idle()
 
         for offset, wave_num in enumerate(range(self.args.start_wave, self.args.start_wave + self.args.num_waves), start=1):
@@ -624,7 +640,7 @@ class OvernightSession:
 
             wave_tag = f"wave_{wave_num:02d}_step{step_num - 1}"
             adapter_spec = current_adapter_name if current_adapter_name == "ep2" else f"{current_adapter_name}={current_adapter_path}"
-            remote_parquet = f"splits/waves/wave_{wave_num:02d}.parquet"
+            remote_parquet = f"{self.args.wave_prefix}_{wave_num:02d}.parquet"
 
             wave_sum = self.run_gcp_wave(
                 wave_tag=wave_tag,
@@ -639,8 +655,10 @@ class OvernightSession:
 
             can = wave_sum["behavioral_canaries"]
             part = wave_sum["rl_group_partition"]
+            recent_p1 = [w["pass_at_1_pct"] for w in self.wave_history[-3:]] + [wave_sum["pass_at_1_pct"]]
+            roll_p1 = sum(recent_p1) / len(recent_p1)
             log(
-                f"[{wave_tag}] pass@1={wave_sum['pass_at_1_pct']}% pass@G={wave_sum['pass_at_g_pct']}% "
+                f"[{wave_tag}] pass@1={wave_sum['pass_at_1_pct']}% (rolling4={roll_p1:.2f}%) pass@G={wave_sum['pass_at_g_pct']}% "
                 f"active={part['active_nonzero_var']}/{wave_sum['n_tasks']} dead0={part['dead_zero_solves']} "
                 f"prem_done={can['premature_done_of_failures_pct']}% parse_err={can['parse_error_rate_pct']}% "
                 f"think_chars={can['mean_think_chars']}"
@@ -666,15 +684,19 @@ class OvernightSession:
             if part["active_nonzero_var"] < 2:
                 log(f"[{wave_tag}] Only {part['active_nonzero_var']} active groups (< 2); skipping optimizer step cleanly.")
             else:
-                # Stop GCP VM during the 12-15m 4x A100 learner burst (0% idle GCP spend + fresh 2h maxRunDuration next wave!)
+                # Stop GCP VM during the 8-12m 4x A100 learner burst (0% idle GCP spend + fresh 2h maxRunDuration next wave!)
                 self.stop_gcp_vm_for_idle()
                 next_name = f"rl_step_{step_num}"
                 next_adapter_dir = f"/pscratch/sd/u/YOUR_NERSC_USER/{self.nersc_work}/adapters/{next_name}"
+                next_optim_path = f"/pscratch/sd/u/YOUR_NERSC_USER/{self.nersc_work}/adapters/optimizer_step_{step_num}.pt"
                 upd_summary = self.join_and_run_learner_burst(
                     wave_tag=wave_tag,
                     init_adapter=current_adapter_path,
                     out_adapter_dir=next_adapter_dir,
                     expected_adapter_name=current_adapter_name,
+                    init_optimizer=current_optimizer_path,
+                    out_optimizer=next_optim_path,
+                    wave_seed=42 + wave_num,
                 )
                 max_gn = max(e["grad_norm"] for e in upd_summary["epochs"])
                 if upd_summary["status"] != "PASS" or max_gn > 5.0:
@@ -683,6 +705,8 @@ class OvernightSession:
                     break
                 current_adapter_path = next_adapter_dir
                 current_adapter_name = next_name
+                current_optimizer_path = next_optim_path
+                cumulative_opt_steps += int(upd_summary.get("total_optimizer_steps", 0))
 
             self.wave_history.append({
                 "wave_idx": step_num,
@@ -695,73 +719,90 @@ class OvernightSession:
                 "parse_error_pct": can["parse_error_rate_pct"],
                 "mean_think_chars": can["mean_think_chars"],
                 "new_adapter": current_adapter_name,
+                "optimizer_steps_wave": int(upd_summary.get("total_optimizer_steps", 0)) if upd_summary else 0,
+                "cumulative_opt_steps": cumulative_opt_steps,
                 "update_wall_s": upd_summary["wall_seconds"] if upd_summary else 0.0,
             })
 
-            # Mid-run & final unhinted eval64 checkpoints
+            # Mid-run & final unhinted eval checkpoints
             is_final = (offset == self.args.num_waves)
             should_eval = (self.args.eval_every > 0 and step_num % self.args.eval_every == 0) or is_final
             if should_eval and current_adapter_name != "ep2":
-                self.ensure_serving_ready(min_minutes_needed=45.0)
-                eval_tag = f"eval64_{current_adapter_name}"
+                self.ensure_serving_ready(min_minutes_needed=60.0)
+                eval_tag = f"{self.args.eval_tag_prefix}_{current_adapter_name}"
                 eval_sum = self.run_gcp_wave(
                     wave_tag=eval_tag,
                     adapter_spec=f"{current_adapter_name}={current_adapter_path}",
-                    remote_parquet="splits/tasks_eval64.parquet",
-                    group_size=1,
-                    temp=0.0,
+                    remote_parquet=self.args.eval_parquet,
+                    group_size=self.args.eval_group_size,
+                    temp=self.args.eval_temp,
                     top_p=1.0,
                     concurrency=self.args.concurrency,
                     boot_par=self.args.boot_par,
                 )
                 solves = round(eval_sum["pass_at_1_pct"] * eval_sum["n_rollouts_valid"] / 100.0)
-                log(f"[{eval_tag}] UNHINTED EVAL64: {solves}/{eval_sum['n_rollouts_valid']} ({eval_sum['pass_at_1_pct']}%) "
-                    f"vs ep2 28/64 (43.8%), prem_done={eval_sum['behavioral_canaries']['premature_done_of_failures_pct']}%")
+                log(f"[{eval_tag}] UNHINTED EVAL ({self.args.eval_parquet}, G={self.args.eval_group_size}, T={self.args.eval_temp}): "
+                    f"{solves}/{eval_sum['n_rollouts_valid']} ({eval_sum['pass_at_1_pct']}%), "
+                    f"cum_opt_steps={cumulative_opt_steps}, prem_done={eval_sum['behavioral_canaries']['premature_done_of_failures_pct']}%")
                 self.eval_history.append({
                     "eval_tag": eval_tag,
                     "adapter": current_adapter_name,
                     "adapter_path": current_adapter_path,
+                    "parquet": self.args.eval_parquet,
+                    "group_size": self.args.eval_group_size,
+                    "temp": self.args.eval_temp,
+                    "cumulative_opt_steps": cumulative_opt_steps,
                     "solves": solves,
                     "valid": eval_sum["n_rollouts_valid"],
                     "solve_pct": eval_sum["pass_at_1_pct"],
                     "premature_done_pct": eval_sum["behavioral_canaries"]["premature_done_of_failures_pct"],
                 })
-                if not is_final and solves < self.args.min_mid_eval64_solves:
-                    self.halt_reason = f"{eval_tag}: solves={solves}/64 < min_mid_eval64_solves={self.args.min_mid_eval64_solves}"
-                    log(f"EVAL64 GUARDRAIL HALT: {self.halt_reason}")
+                if not is_final and self.args.min_mid_eval_pct > 0 and eval_sum["pass_at_1_pct"] < self.args.min_mid_eval_pct:
+                    self.halt_reason = f"{eval_tag}: solve_pct={eval_sum['pass_at_1_pct']}% < min_mid_eval_pct={self.args.min_mid_eval_pct}%"
+                    log(f"EVAL GUARDRAIL HALT: {self.halt_reason}")
                     break
                 if not is_final:
                     self.stop_gcp_vm_for_idle()
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Stage 3 Asymmetric Burst Overnight Online RL Orchestrator")
+    parser = argparse.ArgumentParser(description="Stage 3 Asymmetric Burst Online RL Orchestrator (CUA-Lite aligned)")
     parser.add_argument("--run-dir", required=True)
     parser.add_argument("--nersc-work", required=True, help="Relative path under $SCRATCH on Perlmutter")
     parser.add_argument("--gcp-run", required=True)
     parser.add_argument("--init-adapter", default=EP2_ADAPTER)
-    parser.add_argument("--start-step", type=int, default=0, help="Starting RL step index (e.g. 2 when resuming from rl_step_2)")
-    parser.add_argument("--start-wave", type=int, default=1, help="First rl_train164 wave index (wave_00 used in Step 3.0)")
-    parser.add_argument("--num-waves", type=int, default=8)
+    parser.add_argument("--init-optimizer", default="", help="Optional persisted optimizer.pt path on Perlmutter for resume")
+    parser.add_argument("--start-step", type=int, default=0, help="Starting RL step index")
+    parser.add_argument("--start-wave", type=int, default=1, help="First wave index")
+    parser.add_argument("--num-waves", type=int, default=12)
+    parser.add_argument("--wave-prefix", default="splits/libreoffice_waves/wave", help="Remote parquet prefix before _NN.parquet")
+    parser.add_argument("--eval-parquet", default="splits/osworld.eval115.libreoffice.parquet")
+    parser.add_argument("--eval-tag-prefix", default="eval115_lo")
+    parser.add_argument("--eval-group-size", type=int, default=1)
+    parser.add_argument("--eval-temp", type=float, default=0.0)
     parser.add_argument("--group-size", type=int, default=8)
-    parser.add_argument("--temp", type=float, default=0.7)
-    parser.add_argument("--top-p", type=float, default=0.95)
+    parser.add_argument("--temp", type=float, default=1.0)
+    parser.add_argument("--top-p", type=float, default=1.0)
     parser.add_argument("--concurrency", type=int, default=64)
     parser.add_argument("--boot-par", type=int, default=8)
     parser.add_argument("--serve-gpus", type=int, default=1)
     parser.add_argument("--gcp-machine", default="n2-standard-32")
-    parser.add_argument("--lr", type=float, default=1e-5)
-    parser.add_argument("--ppo-epochs", type=int, default=2)
-    parser.add_argument("--beta-kl", type=float, default=0.015)
+    parser.add_argument("--lr", type=float, default=2e-5)
+    parser.add_argument("--adam-beta2", type=float, default=0.98)
+    parser.add_argument("--weight-decay", type=float, default=0.01)
+    parser.add_argument("--ppo-epochs", type=int, default=1)
+    parser.add_argument("--tasks-per-step", type=int, default=2)
+    parser.add_argument("--beta-kl", type=float, default=0.002)
     parser.add_argument("--eps-high", type=float, default=0.28)
     parser.add_argument("--tis-cap", type=float, default=2.0)
-    parser.add_argument("--advantage-mode", default="rloo")
+    parser.add_argument("--advantage-mode", default="grpo_std")
+    parser.add_argument("--loss-norm-mode", default="trajectory_mean")
     parser.add_argument("--terminal-done-neg-weight", type=float, default=1.0)
-    parser.add_argument("--eval-every", type=int, default=4)
-    parser.add_argument("--run-init-eval64", action="store_true", help="Run unhinted eval64 on --init-adapter before starting waves")
-    parser.add_argument("--min-mid-eval64-solves", type=int, default=25)
+    parser.add_argument("--eval-every", type=int, default=6)
+    parser.add_argument("--run-init-eval64", action="store_true", help="Run unhinted eval on --init-adapter before wave 1")
+    parser.add_argument("--min-mid-eval-pct", type=float, default=25.0, help="Halt if mid-run eval pass@1 drops below pct")
     parser.add_argument("--baseline-think-chars", type=float, default=170.0)
-    parser.add_argument("--max-gcp-hours", type=float, default=7.5)
+    parser.add_argument("--max-gcp-hours", type=float, default=10.0)
     parser.add_argument("--tunnel-port", type=int, default=18486)
     parser.add_argument("--relay-port", type=int, default=18487)
     args = parser.parse_args()

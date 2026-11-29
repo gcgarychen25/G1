@@ -1,10 +1,10 @@
 # G1 Master Plan — Multi-Stage S-LoRA & Online RL Post-Training for Multimodal Computer-Use Agents
 
-**Status:** ACTIVE SINGLE SOURCE OF TRUTH (Updated `2026-11-28 EST`)  
+**Status:** ACTIVE SINGLE SOURCE OF TRUTH (Updated `2026-11-29 EST`)  
 **Supersedes:** All prior specs, Codex drafts, OPD-only plans, and Oct/Nov workstreams (preserved in [docs/archive/](archive/README.md)).  
 **Base Model:** `Qwen/Qwen3.5-4B` (rev `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`, hybrid 3:1 Gated DeltaNet + Full Attention VLM)  
-**Benchmark:** `Lite.OSWorld` (pinned CUA-Lite `2af69268c0573f4c12aac391cc03125e6d5c7974`, official 328-task eval catalog, `eval64` stratified dev/eval suite + final `eval328` target)  
-**Core Thesis:** Build an end-to-end, systems-engineered **multi-stage S-LoRA post-training pipeline** — **Generalist LoRA SFT → Domain-Specialized S-LoRA Scout Gate → Online Multimodal LoRA RL (`RLOO-N + TIS`)** — that matches or exceeds full-parameter fine-tuning (`44.8%–46.65%`) while updating only **`2.05%`** of parameters (`95.2M` / `4.63B`) and serving multiple domain adapters concurrently over a single frozen base model via **`vLLM 0.34.0 --enable-lora`**.
+**Benchmark:** `Lite.OSWorld` (pinned CUA-Lite `2af69268c0573f4c12aac391cc03125e6d5c7974`, official 328-task eval catalog, `eval64` dev suite, `osworld.eval115.libreoffice` 115-task LibreOffice suite, and full uncontaminated `eval328` target)  
+**Core Thesis:** Build an end-to-end, systems-engineered **multi-stage S-LoRA post-training pipeline** — **Generalist LoRA SFT → Domain-Specialized S-LoRA Scout Gate → S-LoRA Domain-Specialist Online RL (`GRPO + TIS`, LibreOffice `synth814`)** — that matches or exceeds full-parameter fine-tuning (`44.8%–46.65%`) while updating only **`2.05%`** of parameters (`95.2M` / `4.63B`) and serving frozen generalist `ep2` + RL domain specialist(s) + `router_lora` concurrently over a single frozen base model via **`vLLM 0.34.0 --enable-lora`**.
 
 ---
 
@@ -14,27 +14,29 @@
 flowchart LR
     data["Lite.ScaleCUA<br/>10,945 GPT-5.5 + &lt;think&gt;<br/>1920x1080 trajectories"]
     s0["Stage 0 (DONE)<br/>vLLM S-LoRA Parity<br/>DDP + Kernel Tuning<br/>LR Probe"]
-    s1["Stage 1 (DONE — 43.8%)<br/>Generalist LoRA SFT<br/>5K trajs x 2 ep<br/>safe8 r=64 (2.05% params)"]
-    s2["Stage 2 (DONE — Scout Gate)<br/>router_lora (93.6%) + multiapp scout<br/>NLL -0.0084 vs eval64 35.9% (-7.8)<br/>Positive-SFT Saturation Proved"]
-    s3["Stage 3 (NEXT — from ep2 43.8%)<br/>Online Multimodal LoRA RLOO-N + TIS<br/>Cognitive Hint Annealing (H -> 0)<br/>0s LoRA Hot-Swap Policy Sync"]
-    serve["DP=2 / DP=4 vLLM 0.34.0 --enable-lora<br/>Concurrent Multi-Adapter Serving<br/>(base + ep2 + router + RL)<br/>0s switching, 364 MiB/adapter"]
+    s1["Stage 1 (DONE — 43.8%)<br/>Generalist LoRA SFT (ep2)<br/>5K trajs x 2 ep<br/>safe8 r=64 (2.05% params)"]
+    s2["Stage 2 (DONE — Scout Gate)<br/>router_lora (100% Office recall)<br/>multiapp SFT scout 35.9% (-7.8)<br/>Positive-SFT Saturation Proved"]
+    s3a["Stage 3A (DONE — Control)<br/>Generalist 10-Domain RL<br/>eval64 39.1% (-3, p=0.58)<br/>Reproduced CUA-Lite -0.25pp"]
+    s3b["Stage 3B (READY — Specialist RL)<br/>specialist_libreoffice_rl<br/>libreoffice.synth814 (0 eval overlap)<br/>Traj-Mean + Persist AdamW + 4-8 steps/wave"]
+    serve["1x / 2x A100 vLLM 0.34.0 --enable-lora<br/>Live S-LoRA Routed Serving<br/>router_lora + frozen ep2 + specialist_lo_rl<br/>0s switching, 0% forgetting"]
 
     data --> s0 --> s1 --> s2
-    s1 --> s3
+    s1 --> s3a
+    s1 --> s3b
     s1 --> serve
     s2 --> serve
-    s3 --> serve
+    s3b --> serve
 ```
 
 ### Why This Architecture Matters (ML + Systems Pillars)
-- **ML Post-Training Rigor:** Strict train/eval multimodal protocol parity (`highr.i1`: `1920×1080`, `image_max=1`, `fold_size=1`, `history_n=100`, `<think>` reasoning), failure-trace-driven data curation, family-disjoint hyperparameter probing, 3-phase domain annealing with replay floor, LoRA weight souping (`WiSE-FT`), matched-budget causal controls (`General + Extra Data` vs. `Domain Specialist`), honest regression accounting (unrouted vs. routed S-LoRA), `pass@k` pre-RL headroom diagnostics, and verifiable on-policy RL (`GRPO`).
-- **Systems Post-Training Rigor:** Verified unmerged multi-LoRA serving parity (`safe8` Punica kernels `<1e-2` vs. PEFT), DDP super-block length-grouped sharding eliminating left-padding waste (`14,951 tok/s`, `96.4%` A100 utilization, `375 W / 400 W` TDP), lossless Slurm chunked checkpointing, `DP=4` / `DP=2` least-inflight inference routing (`1,169/1,169/1,169/1,168` load balance, `5.9×` lower latency), SSD-backed hardened container orchestration (`0 / 576` infra/CDP errors across all `eval64` campaigns), and `0`-second adapter hot-swapping.
+- **ML Post-Training Rigor:** Strict train/eval multimodal protocol parity (`highr.i1`: `1920×1080`, `image_max=1`, `fold_size=1`, `history_n=100`, `<think>` reasoning), failure-trace-driven data curation, family-disjoint hyperparameter probing, 3-phase domain annealing with replay floor, LoRA weight souping (`WiSE-FT`), honest regression accounting (unrouted vs. routed S-LoRA), `pass@k` pre-RL headroom diagnostics, diagnostic generalist-RL control reproducing upstream `-0.25pp` interference, and CUA-Lite-aligned domain-specialist verifiable RL (`libreoffice.synth814` → `eval115` + routed `eval64`/`eval328`).
+- **Systems Post-Training Rigor:** Verified unmerged multi-LoRA serving parity (`safe8` Punica kernels `<1e-2` vs. PEFT), DDP super-block length-grouped sharding (`14,951 tok/s`, `96.4%` A100 utilization), asymmetric burst RL (`1× A100` persistent serving with `0s` LoRA hot-swap + `4× A100` DDP bursts at `81.5%` util & `24–28 GiB` VRAM via `logits_to_keep`), zero-idle per-wave GCP VM lifecycle + Docker pruning, persistent AdamW across burst jobs, and zero-overlap zero-leakage manifests.
 
 ### Operating Principles (First-Principles Frontier Post-Training Discipline)
-1. **Audit failure traces before designing the next stage:** Never tune from aggregate scores alone — diagnose *why* failures happen (e.g., Stage 1 `ep2_think`'s `36` failures = `58%` false-confidence premature `Done.` at mean `15.9` turns + `42%` `max_steps=30`, vs. `8.8` mean turns on solved tasks and `0` token-cap truncations).
-2. **Data curation > blind volume:** Shape the training distribution (horizon/difficulty weighting, domain annealing, replay floors) to match the failure regime rather than uniformly sampling short trivial trajectories.
-3. **Every intervention gets a fast pre-flight diagnostic & causal control:** Run family-disjoint dual-NLL probes before full runs, test free-lunch LoRA souping (`WiSE-FT`) before eval, include matched-compute general controls (`general_matched_ctrl`), and run `pass@4` headroom checks before spending RL compute.
-4. **Co-design ML & Systems:** Right-size GPU DP vs. VM disk I/O from live telemetry (`26%` A100 util vs. `17–33%` `pd-standard` IO PSI → `DP=2` + `pd-balanced` SSD).
+1. **Audit upstream experiment logs & negative controls FIRST:** Before designing or launching any costly run, exhaustively read upstream lab notebooks and ablation logs (e.g., CUA-Lite `devs/exps/train/desktop/README.md`) to map what already failed vs. what succeeded — never repeat a documented negative result blindly.
+2. **Audit failure traces before designing the next stage:** Never tune from aggregate scores alone — diagnose *why* failures happen (e.g., Stage 1 `ep2`'s `58%` premature `Done.`, Stage 3A's `gimp/vlc` cross-domain interference & `4.06×` negative token-length bias).
+3. **Every intervention gets a fast pre-flight diagnostic & auth check:** Verify cloud/HPC auth lifetimes (`gcloud` + `sshproxy`), verify live container resets on new task splits (`train.synth`), run unit tests, and run `pass@k` headroom checks before spending compute.
+4. **Co-design ML & Systems:** Right-size serving GPUs (`DP=4 → DP=2 → DP=1` with prefix caching), offload idle CPU VMs (`0%` idle GCP spend during learner bursts), and optimize trainer memory (`logits_to_keep`, CPU multimodal tensor cache) from live telemetry.
 
 ---
 
@@ -122,42 +124,46 @@ flowchart LR
 
 ---
 
-### Stage 3 — Online Multimodal LoRA RL (`RLOO-N + TIS`) with Cognitive Hint Annealing (`NEXT — INITIALIZED FROM STAGE 1 CHAMPION ep2`)
-**Objective:** Close the full post-training loop (**Generalist LoRA SFT → Scout Gate → Online Verifiable RL**) and directly attack SFT's exposure-bias wall (`58%` false-confidence premature `Done.` + `42%` `max_steps=30` loops) using authentic OSWorld verifier rewards, stabilizing multi-turn VLM LoRA RL via **RLOO-N + TIS + Token-Mean Normalization + Neutral Infra Masking** (synthesizing Dr. GRPO / DAPO / Marin Snowball v0.1 stability insights while discarding standalone FTPO and KL=0 synthetic-JSON bloat) and **Hinted-Scaling Cognitive Hint Annealing (`H → 0`)** (`arXiv:2611.02270`).
-
-- **Zero-Leakage 3-Way Partition of Official `Lite.OSWorld` (`328` Verifiable Tasks):**
-  - **`eval64` (`64` tasks):** Frozen **Dev / Model-Selection Split** (exact apples-to-apples continuity with Stages 0–2 and CUA-Lite public full-FT).
-  - **`rl_train164` (`164` tasks, stratified from `328 \ eval64`):** Strictly disjoint **Stage 3 Online RL Training Pool** (zero overlap with `eval64` or `test100`).
-  - **`test100` (`100` tasks, stratified from `328 \ eval64`):** **Strictly Untouched Held-Out OOD Final Test Set** (never seen by SFT, RL, or checkpoint selection).
-- **Step 3.0 — Pre-RL `pass@4` Headroom & Sampling-Temperature Diagnostic (`T = 0.7` vs `T = 1.0`):**
-  - Run `pass@4` (`G = 4`) on a small stratified slice of `rl_train164` (`~16` tasks × `4` = `64` rollouts per temperature, `~30 min` & `~$1` GCP on `DP=2`) comparing **`T = 0.7, top_p = 0.95`** vs. **`T = 1.0, top_p = 1.0`**.
-  - Measures empirically: (a) **active non-zero-variance yield (`1/4–3/4` solves)**, (b) **`0/4`-dead task fraction**, (c) **`premature_done_rate` vs. `max_steps_loop_rate`**, and (d) **`parse_error_rate` / coordinate jitter** — locking the RL rollout sampling temperature from data instead of guessing.
-- **Step 3.1 — Core Online RL Algorithm (`g1/training/online_rl/` — reusing 100% of verified Stage 0–2 components):**
-  1. **Policy Serving (`DP=2` `vLLM 0.34.0 --enable-lora`):** Serve current `safe8 r=64` LoRA policy `rl_step_k` (initialized from Stage 1 Champion `ep2`). After each update, save `rl_step_{k+1}` (`364 MiB`, ~2 s) and **hot-swap `LoRARequest` with 0-second restart**.
-  2. **Group Rollout Collection (`rl_train164`, `G = 4–8`):** Sample `G` rollouts per task from clean identical OSWorld initial states, recording exact prompt token IDs, `1920×1080` screenshots, sampled `<think>` + action token IDs, and serving log-probabilities `log π_vllm`, graded by authentic OSWorld verifiers (`r_i ∈ [0, 1]`).
-  3. **Policy Update (`RLOO-N + TIS + Token-Mean + Frozen-ep2 KL`):**
-     - **Neutral Infra Masking (`-N`):** If an OSWorld container flakes (`valid=False`), mask it (`A = 0`) and retain the remaining valid rollouts when `n_valid ≥ 2` rather than wasting the entire prompt group. Drop only zero-variance groups (`all equal r_i`).
-     - **RLOO Unbiased Leave-One-Out Advantage (no `std(r)` division):** `A_i = r_i - (1 / (n_valid - 1)) * sum_{j != i} r_j`. Eliminates GRPO's difficulty bias (`1.73×–2.65×` over-weighting of `1/G` and `(G-1)/G` groups) and prevents gradient explosion on small partial-credit MER differences.
-     - **TIS (Truncated Importance Sampling):** Apply truncated serving-vs-learner ratio `w_t = min(exp(log π_old_trainer - log π_vllm), C=2.0)` alongside PPO clipping (`eps_clip = 0.2`, grad clip `0.5`) to eliminate the exact `ρ_t >> 1, A_i < 0` explosion under Gate 0A's measured `0.088` Punica-vs-PEFT mismatch.
-     - **Token-Mean / Fixed-Constant Normalization + `β_KL > 0` Anchor:** Normalize over valid assistant tokens (removing vanilla GRPO's `1/T_i` perverse length-inflation bias on failures) while keeping **`β_KL = 0.01–0.02`** against the **frozen Stage 1 `ep2` reference LoRA** (zero extra base VRAM) to guard against OSWorld's `~2.5:1` negative-to-positive turn-length asymmetry (`18.6–30` failed turns vs. `8.8` solved turns). *Optional targeted credit-assignment ablation:* only if uniform RLOO-N fails to reduce premature `Done.`, test gentle `1.5×–2.0×` terminal-turn weighting on `r = 0` `Done.` turns (updating `<think>` directly — never standalone logit-only FTPO).
-  4. **Automated Collapse Canaries & Selection Discipline:**
-     - Log per wave: `Full Solves`, `MER`, non-zero-variance group %, **`premature_done_rate`**, **`max_steps_loop_rate`**, **`parse_error_rate`** (canary: if `> 2%`, mix `10%` real Stage 1 `gpt5_5 + <think>` replay — no synthetic JSON tasks), **`mean_think_tokens`** (reasoning-collapse canary; `<think>` is worth `+15.6 pts`), policy KL, TIS clip %, grad norm, and `0` stale-policy version mixing.
-     - **Checkpoint Selection:** Select checkpoints **exclusively** on fixed unhinted (`H = 0`) `eval64` broken down by domain (`multi_apps`, `office`, `other`) — never from non-stationary training reward.
-- **Step 3.2 — Cognitive Hint Annealing (`H → 0`) & Self-Context-Distillation (Gated on Step 3.0 `0/4`-Dead Rate):**
-  - If Step 3.0 reveals a large bucket of `0/4`-dead tasks in `rl_train164`, inject concise high-level cognitive subgoal hints (no pixel coordinates) at $H \in \{0.5, 0.25\}$ to unlock verified `r = 1` solves, then either anneal $H \to 0$ across waves OR **self-context-distill** (`H > 0 → H = 0`) by reusing our already-built, unit-tested log-space **`TopKTailJSDLoss`** in [g1/training/opd/objective.py](../g1/training/opd/objective.py) (distilling hinted `ep2` Top-64 + Tail logits into the unhinted policy with zero external teacher model!).
-- **Step 3.3 — Post-RL `$0` CPU Safety Net (Exact SVD-Reprojected `DARE-TIES` & MLP-Only Selective Merge):**
-  - If Stage 3 RL lifts hard domains (`multi_apps` / Office) while regressing already-solved domains (`os`/`gimp`/`chrome`), run exact weight-space merging on CPU: form dense $\Delta W_{\text{mix}} = \text{merge}(B_{\text{ep2}} A_{\text{ep2}}, B_{\text{RL}} A_{\text{RL}})$ (eliminating factor-space cross-terms $\alpha(1-\alpha)(B_0 A_1 + B_1 A_0)$) using **`DARE-TIES` (`p = 0.20`)** or **MLP-only selective delta (`gate/up/down_proj` from RL; Attention + DeltaNet `out_proj` bit-identical to `ep2`)**, then re-factor via rank-64 truncated SVD for exact `vLLM --enable-lora` compatibility.
-- **Stage 3 Verification Gate:** Complete **≥ 3–5 end-to-end rollout → verifier reward → RLOO-N+TIS update → 0s LoRA hot-swap → next-wave rollout cycles**, verify checkpoint save/reload integrity, and evaluate on unhinted `eval64` before promoting to untouched `test100`.
-- **Stage 3 Estimated Budget:** `~15–25` A100-hrs + `~$4–6` GCP.
+### Stage 3A — Online RL Infrastructure & Generalist 10-Domain Diagnostic Control (`COMPLETE — ARCHIVED CONTROL`)
+**What We Built & Verified Live:**
+- **Asymmetric Burst RL Stack (`g1/training/online_rl/`, `scripts/eval/stage3_rl/`):** Persistent `1× A100-80GB` `vLLM 0.34.0 --enable-lora` server (`DP=1`, `1.53M` KV tokens, `logprobs=1` capture, content-addressed PNG dedup, `0s` LoRA hot-swap, `p50 = 2.8–4.3s` across `64` concurrent containers — `4×` cheaper than Stage 1 `DP=4`) paired with zero-idle GCP VM stopping during `4× A100` DDP learner bursts (`81.5%` mean GPU util, `24–28 GiB` peak VRAM via `logits_to_keep = r_len + 1`, `0` prompt mismatches, `mean |logp_PEFT − logp_vLLM| = 0.023–0.025`, `mean_tis_weight = 0.9994`).
+- **Step 3.0 Pre-RL `pass@4` Headroom Diagnostic (`wave_00`, `16` unseen tasks × `G = 4`):** `T = 0.7`: `48.4% → 56.3%` (`4/16` active); `T = 1.0`: `43.8% → 56.3%` (`5/16` active, unlocked `gimp 3/4`); combined `pass@8 = 62.5%` (`7/16` active, `0/2,083` parse errors). Receipt: [step30-comparison.json](../output/stage3-rl/step30-20261128/step30-comparison.json).
+- **Generalist 10-Domain RL Control (Waves 1–4, `512` rollouts → `rl_step_4`, `eval64`):**
+  - Waves 1–4 all completed `128/128` (`100%` valid), `100.0%` capture join, `0.0%` parse errors across `>9,000` turns, `KL = 0.0011 → 0.0018 → 0.0028 → 0.0055`, `grad_norm = 0.06–0.09`, `mean_think_chars = 198.7 → 222.2`.
+  - **Mid-run unhinted `eval64_rl_step_4`:** **`25/64 (39.1%)`** vs. Stage 1 Champion `ep2` **`28/64 (43.8%)`** — paired McNemar **`+5` new wins / `-8` losses** (`p = 0.5811`, `ep2 ∪ rl_step_4 = 33/64 = 51.6%`). Unlocked **`+3` brand-new `multi_apps` tasks** (`4/18 → 5/18`) and **`+1` `libreoffice_impress`** (`4/9 → 5/9`), while losing `gimp` (`3/3 → 1/3`, `-2`) and `vlc` (`2/3 → 1/3`, `-1`).
+- **Forensic Audit Against Official CUA-Lite Lab Notebook (`devs/exps/train/desktop/README.md` & `grpo.py`) — 6 Exact Root Causes Found:**
+  1. **Generalist 10-domain RL fails upstream too (`-0.25pp`):** CUA-Lite's own 10-domain generalist GRPO from `sft.highr.i1.reasoning.gpt5_5/epoch_2` scored `-0.25pp`; their entire desktop RL gain (`+5.8pp` to `+11.6pp`) came from **LibreOffice family specialist RL** on `libreoffice.synth814`. In our generalist waves, `gimp` had only `1` active task out of `30`, yet non-`gimp` updates knocked `gimp` `3/3 → 1/3` (`-2`) and `vlc` `-1` (100% of our `-3` drop).
+  2. **Per-token loss (`sum_of_token`) length bias:** CUA-Lite `grpo.py` explicitly throws a `ValueError` against `calculate_per_token_loss`, mandating per-trajectory `1/L_i` normalization so `22`-turn failures cannot outweigh `11`-turn solves. Our token-mean loss gave `neg/pos` token ratios of `1.42× → 2.29× → 2.11× → 4.06×`, nudging `premature_done` up (`58.3% → 64.1%`, `6/8` losses).
+  3. **Resetting AdamW state every wave:** Each burst job discarded `m_t, v_t`, degrading step 1 of every wave to unsmoothed sign-SGD.
+  4. **Under-stepped (`8` optimizer steps vs. `64–128` needed):** Accumulating a full wave into `1` step/epoch (`2` steps/wave) yielded only `8` total steps (`KL = 0.0055`), whereas CUA-Lite uses **`4–8` task-contiguous minibatch steps/wave** (`1` pass) and notes steps `16–32` still dip `-1.8pp` to `-3.6pp` before surging `+4.5pp → +6.0pp` at steps `64–128`.
+  5. **Carved eval tasks vs. zero-overlap `libreoffice.synth814`:** Carving `rl_train164` out of `eval328` left only `58` LibreOffice tasks and shrunk OOD eval to `100`, whereas CUA-Lite ships `814` zero-overlap synthetic LibreOffice tasks (`libreoffice.synth814.parquet`), keeping all `328` official eval tasks 100% untouched!
+  6. **High-noise single-draw `eval64 (n=1)` (`sd ≈ 5.5pp`):** CUA-Lite switched to `eval115/117` (`35%` of OSWorld) at `n=2–4` (`sd ≈ 1–2pp`).
 
 ---
 
-### Stage 4 — Strictly Uncontaminated OOD Verification (`test100` / `eval328`) & Portfolio Release (`PLANNED`)
-- **Strict Eval Hygiene (Zero Leakage):**
-  - **Stage 1 `ep2` (SFT-only):** 100% uncontaminated across all `328` official Lite.OSWorld tasks — run full unhinted (`H = 0`) **`eval328`** (`SE = ±2.7%`) for an exact apples-to-apples headline against CUA-Lite's 15 full-FT cells (`44.8%` full solves / `46.65%` MER), reporting `eval64` (dev) and `eval264` (`328 \ eval64`) separately alongside aggregate `eval328`.
-  - **Stage 3 RL (`RLOO-N + TIS`):** Report **`eval64` (dev)** and **`test100` (100% strictly untouched OOD — never seen in SFT, RL, or selection)** separately, plus combined RL-untouched **`eval164` (`eval64 ∪ test100`, `SE = ±3.9%`)** — never counting `rl_train164` training tasks as OOD test!
-- **Unified Behavioral & Pareto Reporting:** Report `Full Solves`, `MER`, `premature_done_rate`, `max_steps_loop_rate`, `parse_error_rate`, `mean_think_tokens`, and trainable-param / A100-hr Pareto curves across `Base → Stage 1 ep2 → Stage 2 scout → Stage 3 RL`.
-- **Optional Hinted Capability Profile & `pass@4` Ceiling Diagnostic (inspired by `arXiv:2611.02270`):** On a fixed ~30-task hard slice, plot `Acc(H ∈ {0, 1-hint, 2-hints})` and `pass@4` across stages to separate *capability ceiling* from *unhinted verification reliability*.
+### Stage 3B — S-LoRA Domain-Specialist Online RL (`specialist_libreoffice_rl` on `libreoffice.synth814`, `READY TO LAUNCH`)
+**Objective:** Directly unify **Stage 1 (`ep2` frozen generalist)** + **Stage 2 (`router_lora`, verified `100.0%` (`100/100`) LibreOffice recall & `0.0%` (`0/100`) General false positives)** + **Stage 3 (CUA-Lite-aligned LoRA GRPO+TIS)** to match/exceed CUA-Lite's full-FT LibreOffice RL gains (`+5.8pp` on `eval117`) while updating only `2.05%` LoRA params and guaranteeing **0% cross-domain forgetting** on `os`, `gimp`, `vlc`, `chrome`, `thunderbird`, and `vs_code`.
+
+- **Zero-Overlap Official Training Pool (`configs/eval/osworld-stage3-libreoffice-waves.json`):**
+  - Built from CUA-Lite's pinned `libreoffice.synth814.parquet` (`287` Impress + `278` Calc + `249` Writer = `814` tasks, verified exact SHA-256 `aec9e158...` and **0 overlap with ALL `328` official OSWorld eval tasks** including `osworld.eval115.libreoffice.parquet`).
+  - Stratified & shuffled (`seed=42`) via [prepare_libreoffice_waves.py](../scripts/eval/stage3_rl/prepare_libreoffice_waves.py) into **`50 × 16`-task balanced waves** (`~6` Impress, `~5` Calc, `~5` Writer per wave — zero task repetition across 50 waves!).
+- **All 6 CUA-Lite-Aligned Algorithmic & Systems Fixes Implemented & Verified (`12/12` Unit Tests Passing):**
+  1. **Per-Trajectory Normalization (`trajectory_mean`):** Exact DDP `sum_of_sample_mean` weighting (`1/L_i` per episode), eliminating the `2×–4×` negative token-length bias (`test_trajectory_mean_exact_length_invariance_vs_token_mean`).
+  2. **Persistent AdamW Across Waves:** Atomic CPU save/reload of `optimizer_step_{k}.pt` (`betas=(0.9, 0.98)`, `wd=0.01`, `LR=2e-5` LoRA).
+  3. **Single-Pass Task-Contiguous Minibatches (`ppo_epochs=1`, `tasks_per_step=2`):** `~4–6` optimizer steps per 16-task wave with zero split task groups (`2×` faster `~8–11m` `4× A100` bursts, reaching `~60–80` optimizer steps in `12` waves!).
+  4. **Bessel-Corrected `grpo_std` + DAPO/Dual-Clip/TIS:** Exact CUA-Lite Bessel std (`correction=1`), `eps=0.20/0.28`, `dual_clip_c=3.0`, `tis_cap=2.0`, light `beta_kl=0.002` anchor to frozen `ep2`.
+  5. **Matched Rollout Sampling:** `G=8`, `T=1.0`, `top_p=1.0`, `max_new_tokens=2048`, `--group-shared-seed false`.
+  6. **Two-Level Evaluation & Live S-LoRA Routing Payoff:**
+     - Track rolling unseen `libreoffice.synth814` `pass@1` every wave (early signal check at Wave 6, expecting upward trend matching CUA-Lite's `36.7% → 49.2%`).
+     - Score `specialist_libreoffice_rl` vs. frozen `ep2` on **`osworld.eval115.libreoffice.parquet`** (`115` unseen official LibreOffice tasks, `35%` of OSWorld!).
+     - Serve **frozen `ep2` + `specialist_libreoffice_rl` + `router_lora` (`100%` Office recall / `0%` General FP)** simultaneously on our `0s` S-LoRA server and evaluate live on **`eval64`** (and Stage 4 **`eval328`**).
+- **Stage 3B Estimated Budget (`12` waves, `1,536` rollouts, `~60–80` opt steps):** `~7.5–8.5h` wall, `~14–16` A100-hrs, `~$9–11` GCP (zero-idle).
+
+---
+
+### Stage 4 — Strictly Uncontaminated Full `eval328` & `eval115` Verification (`PLANNED`)
+- **Zero-Leakage Advantage of `libreoffice.synth814`:** Because `libreoffice.synth814` has **0 overlap with ALL `328` official Lite.OSWorld eval tasks**, **both** Stage 1 `ep2` (SFT-only) **and** Stage 3B `specialist_libreoffice_rl` (as well as the live S-LoRA routed system `router_lora + ep2 + specialist_libreoffice_rl`) remain **100% uncontaminated on the ENTIRE `328`-task official benchmark** and all **`115` official LibreOffice tasks**!
+- **Unified Behavioral & Pareto Reporting:** Report `Full Solves`, `MER`, `premature_done_rate`, `max_steps_loop_rate`, `parse_error_rate`, `mean_think_chars`, and trainable-param / A100-hr Pareto curves across `Base → Stage 1 ep2 → Stage 2 multiapp SFT scout → Stage 3A generalist RL control → Stage 3B S-LoRA routed LibreOffice RL`.
 
 ---
 
@@ -170,12 +176,14 @@ flowchart LR
 | **Multimodal SFT padding waste & OOM** | Variable-length multi-turn `1920×1080` batches wasted compute on `MBS≥2`; `grad_ckpt=False` hit `67 GiB` on 5K tokens | Locked `MBS=1 + grad_ckpt=True + super-block length grouping` | **`+74%` throughput** over `MBS=2`; **`14,951 tok/s`**, **`96.4%` A100 util** (`370 W`), `<32 GiB` on 40 GB A100 |
 | **Lossless Slurm multi-chunk training** | 4h interactive wall limit < 6.7h 2-epoch run | Implemented `graceful_stop_seconds` Trainer callback + strict `resume_identity` hash validation | Exact seamless handoff `step 177 → 178` (`LR 5.866e-5 → 5.822e-5`, zero loss jump) |
 | **GPFS `flock` crash (`Errno 524`) in vLLM** | FlashInfer JIT `FileLock` fails on Perlmutter GPFS `$HOME` | Isolated per-GPU local `/tmp` caches (`HOME`, `XDG_CACHE_HOME`, `FLASHINFER_WORKSPACE_BASE`, `TRITON_CACHE_DIR`) | All 4 vLLM S-LoRA replicas boot cleanly with `570K` KV tokens/GPU (`2.28M` total) |
-| **Single-GPU eval queueing (`13.6s` p50)** | `1× A100` queued `13` reqs on `thinking=ON` even at `1280×720` | Built `DP=4` `vLLM 0.34.0 --enable-lora` + `asyncio` least-inflight router (`dp_router.py`) + `0 s` adapter switch | **`1,169/1,169/1,169/1,168`** balance across 4,675 calls, **`2.31s` p50** at `1920×1080` (**`5.9×` faster!**), `0` HTTP errors |
-| **OSWorld Chrome CDP boot storms** | Cold parallel container starts starved disk/CDP readiness | Staggered `asyncio.Semaphore(boot_parallelism=8)` + fail-fast retryable CDP readiness guard | **`0 / 640`** infra/CDP errors across `step1-eval64` (`256`) + Stage 1 (`320`) + Stage 2 (`64`) |
+| **Single-GPU eval queueing (`13.6s` p50)** | `1× A100` queued `13` reqs on `thinking=ON` even at `1280×720` | Built `DP=4` → `DP=2` → `DP=1` (prefix-cached `1× A100-80GB`, `1.53M` KV tokens) `vLLM 0.34.0 --enable-lora` + `0s` hot-swap | `DP=1` handles `64` concurrent `G=8` rollouts at `p50 = 2.8–4.3s`, `0` HTTP errors (**`4×` cheaper** than `DP=4`!) |
+| **OSWorld Chrome CDP boot storms** | Cold parallel container starts starved disk/CDP readiness | Staggered `asyncio.Semaphore(boot_parallelism=8)` + fail-fast retryable CDP readiness guard + per-wave `docker system prune -f --volumes` | **`0 / 1,280+`** infra/CDP errors across clean per-wave VM boots |
 | **Stage 2 CPU export > 30m debug cap** | Unbounded `1.25×` candidate buffer inflated single-node export to `4,335` trajs (`~37m`) | Trimmed buffer to `1.03×`, added atomic per-traj JSON cache, scaled to **4 CPU nodes (`384` workers)** | Exported all `3,564` unique trajs + `35,667` dedup PNGs across 7 splits in **`11m48s` (`0` GPU-hrs, `0` failures)** |
-| **3-phase domain annealing DDP sharding** | Needed phase-scheduled target:replay ratios (`50/50 → 75/25 → 87.5/12.5`) without losing super-block efficiency or coverage | Built `DomainAnnealingTrajectorySampler` emitting exact rank-balanced length-grouped super-blocks per phase | **`~15,000 tok/s`**, exact `visit_count_histogram = {"2": 1280}`, `0` spikes/NaNs (`Job 62175980`) |
-| **Over-provisioned `DP=4` eval GPUs & router 422** | Stage 1 telemetry showed `26%` A100 util on `DP=4`; moving `Request` import inside `build_router()` under `from __future__ import annotations` triggered FastAPI `422` | Right-sized to **`DP=2` (`2× A100`)** + hoisted FastAPI/httpx imports to module top-level + added `router_lora` Step-0 routing hook | **`2×` lower eval GPU cost** (`1.05` A100-hrs/arm), **`p50 = 2.67s`** (`965+/965+` HTTP-200, `0` errors) |
-| **`podman-hpc` multi-GPU soup OOM** | Host-side `CUDA_VISIBLE_DEVICES=$gpu podman-hpc run --gpu` ignored per-process GPU pinning, piling 4 procs onto GPU 0 | Launched a single `podman-hpc --gpu` container spawning 4 workers with in-container `CUDA_VISIBLE_DEVICES=0..3` | Evaluated all `WiSE-FT` LoRA soup weights in parallel in **`15m48s`** with zero OOMs (`Job 62188006`) |
+| **3-phase domain annealing DDP sharding** | Needed phase-scheduled target:replay ratios without losing super-block efficiency | Built `DomainAnnealingTrajectorySampler` emitting exact rank-balanced length-grouped super-blocks per phase | **`~15,000 tok/s`**, exact `visit_count_histogram = {"2": 1280}`, `0` spikes/NaNs (`Job 62175980`) |
+| **`podman-hpc` multi-GPU soup OOM** | Host-side `CUDA_VISIBLE_DEVICES=$gpu podman-hpc run --gpu` ignored per-process GPU pinning | Launched single `podman-hpc --gpu` container spawning 4 workers with in-container `CUDA_VISIBLE_DEVICES=0..3` | Evaluated all `WiSE-FT` LoRA soup weights in parallel in **`15m48s`** with zero OOMs (`Job 62188006`) |
+| **Stage 3 DDP `40 GB` A100 OOM (`lm_head`)** | Projecting ~7,600 prompt tokens through `248K`-vocab `lm_head` spiked VRAM to `40.2 GiB` | Passed `logits_to_keep = r_len + 1` + cached CPU multimodal tensors across passes | Peak VRAM crushed **`40.2 GiB → 23.7–28.0 GiB`** (`-14 GiB`), mean `4× A100` util jumped **`54.5% → 81.5%`** (`345 W`) |
+| **GCP 2h `maxRunDuration` & macOS `EPERM`** | GCP VM enforces hard `7200s` deferredStop; overwriting aged `.txt` logs in `~/Documents` threw `EPERM` | Stopped GCP VM during every learner burst (`0%` idle spend, resets 2h timer) + unique `gcp-prep/<stamp>/` dirs + `docker prune` | **Zero** idle GCP spend, **zero** `maxRunDuration` kills, **zero** file-overwrite crashes |
+| **Stage 3A RL objective & optimizer flaws** | `sum_of_token` caused `4.06×` neg-length bias; discarded AdamW state per wave; only 2 full-wave steps/wave | Upgraded to CUA-Lite `trajectory_mean` (`1/L_i`), persistent `optimizer.pt` (`β2=0.98`), task-contiguous minibatches (`1` pass, `2` tasks/step), Bessel `grpo_std` | Verified exact length invariance, zero split groups, and AdamW persistence (`12/12` unit tests passing) |
 
 ---
 
@@ -186,11 +194,12 @@ flowchart LR
 | Stage 0 (Gates 0A/0C + `step1-eval64` + 3-LR Probe) | `~5.5` hrs | `~$2.24` | Done |
 | Stage 1 Generalist Training (`5K × 2 ep`, Jobs `62135223` + `62141016`) | **`26.91` hrs** | `$0.00` | Done |
 | Stage 1 `eval64` (5 arms / 320 rollouts, Job `62151942`) | **`7.72` hrs** | **`~$3.07`** | Done |
-| Stage 2 Scout Gate (4-node CPU export `0` GPU-hrs, `router_lora` `~1.15` hrs, Dual-NLL LR probes `~10.2` hrs, `multiapp` SFT `9.34` hrs, `WiSE-FT` soup `~2.0` hrs, `DP=2` `eval64` `~1.35` hrs) | **`~24.0` hrs** | **`~$1.10`** | Done (Scout Gate — saved ~18+ A100-hrs by skipping Office/Control offline SFT) |
-| **Spent (Stages 0–2)** | **`~64.1` hrs** | **`~$6.41`** | — |
-| **Remaining Runway** | **`~725+` hrs** | **`~$113+`** | **Huge runway for Stages 3–4** |
-| Projected Stage 3 (Step 3.0 `pass@4` + Online Multimodal LoRA `RLOO-N + TIS` w/ Cognitive Hints) | `~15–25` hrs | `~$4–6` | Next |
-| Projected Stage 4 (Uncontaminated `test100` OOD + `ep2` `eval328` + Hinted Capability Profile) | `~15–20` hrs | `~$5–7` | Planned |
+| Stage 2 Scout Gate (4-node CPU export `0` GPU-hrs, `router_lora` `~1.15` hrs, Dual-NLL probes, `multiapp` SFT, soup, `eval64`) | **`~24.0` hrs** | **`~$1.10`** | Done (Scout Gate) |
+| Stage 3A (Step 3.0 `pass@4` + Generalist RL Control Waves 1–4 + `eval64_rl_step_4`) | **`~13.5` hrs** | **`~$6.00`** | Done (Archived Control) |
+| **Spent (Stages 0–3A)** | **`~77.6` hrs** | **`~$12.41`** | — |
+| **Remaining Runway** | **`~710+` hrs** | **`~$107+`** | **Huge runway for Stages 3B–4** |
+| Projected Stage 3B (`specialist_libreoffice_rl`: `12` waves on `libreoffice.synth814` + `eval115` + routed `eval64`) | `~16–20` hrs | `~$10–13` | **Ready to Launch** |
+| Projected Stage 4 (Full Uncontaminated `eval328`: `ep2` + live S-LoRA routed `ep2 + specialist_libreoffice_rl`) | `~10–15` hrs | `~$5–7` | Planned |
 
 ---
 
@@ -200,12 +209,14 @@ flowchart LR
 - **Top-Level Overview:** [README.md](../README.md)
 - **Stage 1 Detailed Plan & Execution Log:** [docs/plans/2026-11-27-stage1-slora-generalist-plan.md](plans/2026-11-27-stage1-slora-generalist-plan.md)
 - **Stage 1 `eval64` Full Comparison Report:** [output/stage1-generalist/eval64-20261128/README.md](../output/stage1-generalist/eval64-20261128/README.md)
-- **Stage 1 Raw Training & Telemetry Receipts:** [output/stage1-generalist/](../output/stage1-generalist/)
-- **Stage 2 Scout Gate Receipts:**
-  - Data Export (7 strictly disjoint bundles): [stage2-export-summary.json](../output/stage2-specialists/stage2-export-summary.json)
-  - Dual-NLL LR Probe (`LR = 2e-5` optimum): [stage2-dual-nll-probe.json](../output/stage2-specialists/stage2-dual-nll-probe.json)
-  - Step-0 Semantic Router (`75.67%` zero-shot → `91.67%` / `93.57%` `router_lora`): [router-val-300-results.json](../output/stage2-specialists/router-val-300-results.json) · [router-lora-val-300-results.json](../output/stage2-specialists/router-lora-val-300-results.json)
-  - `specialist_multiapp` Training & `WiSE-FT` Soup Sweep: [multiapp-scout/run.json](../output/stage2-specialists/multiapp-scout/run.json) · [multiapp-soup-summary.json](../output/stage2-specialists/multiapp-scout/multiapp-soup-summary.json)
-  - Option A Live `eval64` Result (`23/64 = 35.9%`, `6/7` premature-`Done.` root cause): [eval64-multiapp-summary.json](../output/stage2-specialists/eval64-multiapp-scout-20261128/eval64-multiapp-summary.json)
+- **Stage 2 Scout Gate & Router Receipts:**
+  - Step-0 Semantic Router (`100%` LibreOffice recall, `0%` General FP): [router-lora-val-300-results.json](../output/stage2-specialists/router-lora-val-300-results.json)
+  - `specialist_multiapp` Live `eval64` (`23/64 = 35.9%`): [eval64-multiapp-summary.json](../output/stage2-specialists/eval64-multiapp-scout-20261128/eval64-multiapp-summary.json)
+- **Stage 3A Generalist RL Control & Stage 3B LibreOffice Specialist Assets:**
+  - Step 3.0 `pass@4` Diagnostic: [step30-comparison.json](../output/stage3-rl/step30-20261128/step30-comparison.json)
+  - Generalist Control `eval64_rl_step_4` (`25/64 = 39.1%`, `+5/-8` vs `ep2`): [wave-summary.json](../output/stage3-rl/overnight-rloo-20261129-p5/waves/eval64_rl_step_4/wave-summary.json)
+  - Zero-Overlap LibreOffice `synth814` Balanced Wave Manifest (`50 × 16`): [osworld-stage3-libreoffice-waves.json](../configs/eval/osworld-stage3-libreoffice-waves.json)
+  - Online RL Core (`GRPO/RLOO + TIS + trajectory_mean + persistent AdamW`): [g1/training/online_rl/objective.py](../g1/training/online_rl/objective.py) · [learner.py](../g1/training/online_rl/learner.py) · [svd_merge.py](../g1/training/online_rl/svd_merge.py)
+  - Orchestrator & Wave Prep: [run_overnight_rl.py](../scripts/eval/stage3_rl/run_overnight_rl.py) · [prepare_libreoffice_waves.py](../scripts/eval/stage3_rl/prepare_libreoffice_waves.py)
 - **Chronological Run Log:** [docs/G1_RUN_LOG.md](G1_RUN_LOG.md)
 - **Archived Historical Docs (Oct 25 – Nov 27):** [docs/archive/README.md](archive/README.md)

@@ -16,6 +16,8 @@ ref_scripts="$repo_root/output/cua-lite-step1-eval64/scripts"
 stage1_dir="$repo_root/scripts/eval/stage1_slora"
 archived_sel64="$repo_root/output/stage2-specialists/eval64-multiapp-scout-20261128/selection64.json"
 local_splits_out="$repo_root/configs/eval/osworld-stage3-splits.json"
+pinned_desktop_data="$repo_root/artifacts/lite-scalecua-overfit-five-preflight/pinned-cua/devs/exps/train/desktop/data"
+local_lo_manifest_out="$repo_root/configs/eval/osworld-stage3-libreoffice-waves.json"
 
 vm=g1-harbor-cpu
 cloud=(--project=your-gcp-project-1 --zone=us-central1-a --quiet)
@@ -98,14 +100,17 @@ nproc
 free -h
 df -h / /var/lib/docker
 mkdir -p ~/g1-stage3-rl
-' > "$prep_dir/gcp-host-info.txt" 2>&1
+' > "$prep_dir/gcp-host-info.log" 2>&1
 
 tar_gssh_retry "$ref_scripts" '~/g1-stage3-rl' run_rollout_hardened.py vm-sampler.py
 tar_gssh_retry "$stage1_dir" '~/g1-stage3-rl' desktop.use.highr.i1.reasoning.yaml
-tar_gssh_retry "$stage" '~/g1-stage3-rl' prepare_stage3_splits.py
+tar_gssh_retry "$stage" '~/g1-stage3-rl' prepare_stage3_splits.py prepare_libreoffice_waves.py
 tar_gssh_retry "$(dirname "$archived_sel64")" '~/g1-stage3-rl' "$(basename "$archived_sel64")"
+if [[ -f "$pinned_desktop_data/libreoffice.synth814.parquet" && -f "$pinned_desktop_data/osworld.eval115.libreoffice.parquet" ]]; then
+    tar_gssh_retry "$pinned_desktop_data" '~/g1-stage3-rl' libreoffice.synth814.parquet osworld.eval115.libreoffice.parquet
+fi
 
-echo "Generating & verifying zero-leakage Stage 3 splits (eval64 / rl_train164 / test100 + waves 00..09)..."
+echo "Generating & verifying zero-leakage Stage 3 splits (eval64 / rl_train164 / test100 + LibreOffice synth814 waves)..."
 gssh_retry --command='
 set -euo pipefail
 cd ~/g1-stage3-rl
@@ -113,6 +118,13 @@ cd ~/g1-stage3-rl
     --cua-root ~/g1-public-five-20261126/cua \
     --out-dir ~/g1-stage3-rl/splits \
     --verify-selection64 ~/g1-stage3-rl/selection64.json
+if [[ -f ~/g1-stage3-rl/libreoffice.synth814.parquet && -f ~/g1-stage3-rl/osworld.eval115.libreoffice.parquet ]]; then
+    ~/g1-public-five-20261126/cua/.venv/bin/python prepare_libreoffice_waves.py \
+        --synth-parquet ~/g1-stage3-rl/libreoffice.synth814.parquet \
+        --eval115-parquet ~/g1-stage3-rl/osworld.eval115.libreoffice.parquet \
+        --out-dir ~/g1-stage3-rl/splits \
+        --verify-eval-splits ~/g1-stage3-rl/splits/stage3-splits.json
+fi
 ~/g1-public-five-20261126/cua/.venv/bin/python -c "import run_rollout_hardened; print(\"HARDENED_IMPORT_OK\")"
 ' > "$prep_dir/stage3-splits-prep.log" 2>&1
 
@@ -123,6 +135,12 @@ if [[ ! -f "$run_dir/stage3-splits.json" ]]; then
 fi
 if [[ ! -f "$local_splits_out" ]]; then
     cp "$prep_dir/stage3-splits.json" "$local_splits_out" 2>/dev/null || true
+fi
+if grep -q "LIBREOFFICE_WAVES_OK" "$prep_dir/stage3-splits-prep.log"; then
+    gssh_retry --command='cat ~/g1-stage3-rl/splits/libreoffice-waves-manifest.json' > "$prep_dir/libreoffice-waves-manifest.json"
+    if [[ ! -f "$local_lo_manifest_out" ]]; then
+        cp "$prep_dir/libreoffice-waves-manifest.json" "$local_lo_manifest_out" 2>/dev/null || true
+    fi
 fi
 
 python3 - "$prep_dir/stage3-splits.json" << 'PY'

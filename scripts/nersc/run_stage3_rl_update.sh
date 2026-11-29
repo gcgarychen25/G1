@@ -14,13 +14,20 @@ JOINED_JSONL="${2:?joined_episodes_jsonl}"
 IMAGES_DIR="${3:?images_dir}"
 OUT_ADAPTER_DIR="${4:?output_adapter_dir}"
 OUT_SUMMARY="${5:?output_summary_json}"
-LR="${6:-1e-5}"
-PPO_EPOCHS="${7:-2}"
-BETA_KL="${8:-0.015}"
+LR="${6:-2e-5}"
+PPO_EPOCHS="${7:-1}"
+BETA_KL="${8:-0.002}"
 EPS_HIGH="${9:-0.28}"
 TIS_CAP="${10:-2.0}"
-ADV_MODE="${11:-rloo}"
+ADV_MODE="${11:-grpo_std}"
 TERM_DONE_W="${12:-1.0}"
+LOSS_NORM_MODE="${13:-trajectory_mean}"
+TASKS_PER_STEP="${14:-2}"
+ADAM_BETA2="${15:-0.98}"
+WEIGHT_DECAY="${16:-0.01}"
+INIT_OPTIM="${17:-}"
+OUT_OPTIM="${18:-}"
+SEED="${19:-42}"
 
 NGPU=$(nvidia-smi --query-gpu=index --format=csv,noheader | wc -l | tr -d ' ')
 mkdir -p "$(dirname "$OUT_ADAPTER_DIR")" "$(dirname "$OUT_SUMMARY")"
@@ -28,13 +35,22 @@ TELEM="$(dirname "$OUT_SUMMARY")/learner-gpu-${SLURM_JOB_ID:-local}.csv"
 
 echo "[$(date -u +%H:%M:%SZ)] Stage3 RL Learner Burst: Node=$(hostname -s) Job=${SLURM_JOB_ID:-local} NGPU=${NGPU}"
 echo "  init=$INIT_ADAPTER -> out=$OUT_ADAPTER_DIR"
-echo "  joined=$JOINED_JSONL lr=$LR ppo_epochs=$PPO_EPOCHS beta_kl=$BETA_KL eps_high=$EPS_HIGH tis_cap=$TIS_CAP adv=$ADV_MODE"
+echo "  joined=$JOINED_JSONL lr=$LR epochs=$PPO_EPOCHS tasks_per_step=$TASKS_PER_STEP loss_norm=$LOSS_NORM_MODE beta_kl=$BETA_KL adv=$ADV_MODE"
+echo "  init_optim=${INIT_OPTIM:-none} -> out_optim=${OUT_OPTIM:-none}"
 nvidia-smi --query-gpu=index,name,memory.total --format=csv
 
 nvidia-smi --query-gpu=timestamp,index,utilization.gpu,memory.used,power.draw \
     --format=csv,nounits -l 1 > "$TELEM" &
 SMI_PID=$!
 trap 'kill $SMI_PID 2>/dev/null || true' EXIT
+
+EXTRA_OPTIM_ARGS=()
+if [[ -n "$INIT_OPTIM" ]]; then
+    EXTRA_OPTIM_ARGS+=(--init-optimizer "$INIT_OPTIM")
+fi
+if [[ -n "$OUT_OPTIM" ]]; then
+    EXTRA_OPTIM_ARGS+=(--output-optimizer "$OUT_OPTIM")
+fi
 
 podman-hpc run --rm --gpu --net=host --ipc=host \
     -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
@@ -56,13 +72,19 @@ podman-hpc run --rm --gpu --net=host --ipc=host \
         --output-adapter-dir "$OUT_ADAPTER_DIR" \
         --out-summary "$OUT_SUMMARY" \
         --lr "$LR" \
+        --adam-beta2 "$ADAM_BETA2" \
+        --weight-decay "$WEIGHT_DECAY" \
         --ppo-epochs "$PPO_EPOCHS" \
+        --tasks-per-step "$TASKS_PER_STEP" \
+        --seed "$SEED" \
         --beta-kl "$BETA_KL" \
         --eps-high "$EPS_HIGH" \
         --tis-cap "$TIS_CAP" \
         --advantage-mode "$ADV_MODE" \
+        --loss-norm-mode "$LOSS_NORM_MODE" \
         --terminal-done-neg-weight "$TERM_DONE_W" \
         --max-grad-norm 0.5 \
-        --max-engine-logp-drift 0.25
+        --max-engine-logp-drift 0.25 \
+        "${EXTRA_OPTIM_ARGS[@]}"
 
 echo "[$(date -u +%H:%M:%SZ)] Stage3 RL Learner Burst COMPLETE -> $OUT_ADAPTER_DIR"

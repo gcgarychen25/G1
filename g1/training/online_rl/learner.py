@@ -22,6 +22,7 @@ import json
 import math
 import os
 from pathlib import Path
+import random
 import time
 from typing import Any
 
@@ -49,6 +50,7 @@ class PreparedRLTurn:
     prompt_token_count_vllm: int
     output_token_ids: list[int]
     vllm_logprobs: list[float]
+    episode_total_tokens: int = 0
 
 
 def prepare_active_rl_turns(
@@ -110,15 +112,22 @@ def prepare_active_rl_turns(
             if not ep_turns:
                 continue
             ep_turns = ep_turns[:max_turns_per_episode]
-            n_active_episodes += 1
-            last_idx = len(ep_turns) - 1
-            is_premature_done_ep = bool(ep.get("premature_done", False))
-
+            valid_turn_tuples: list[tuple[int, dict[str, Any], list[int], list[float]]] = []
             for idx, t in enumerate(ep_turns):
                 out_ids = [int(x) for x in (t.get("output_token_ids") or [])]
                 vllm_lps = [float(x) for x in (t.get("output_logprobs") or [])]
                 if not out_ids or len(out_ids) != len(vllm_lps):
                     continue
+                valid_turn_tuples.append((idx, t, out_ids, vllm_lps))
+            if not valid_turn_tuples:
+                continue
+
+            ep_total_tokens = sum(len(out_ids) for _, _, out_ids, _ in valid_turn_tuples)
+            n_active_episodes += 1
+            last_idx = len(ep_turns) - 1
+            is_premature_done_ep = bool(ep.get("premature_done", False))
+
+            for idx, t, out_ids, vllm_lps in valid_turn_tuples:
                 img_paths = [str(images_dir / f"{sha}.png") for sha in (t.get("image_sha256s") or [])]
                 tw = 1.0
                 if adv < 0.0 and is_premature_done_ep and idx == last_idx and t.get("is_done_call", False):
@@ -141,6 +150,7 @@ def prepare_active_rl_turns(
                     prompt_token_count_vllm=len(t.get("prompt_token_ids") or []),
                     output_token_ids=out_ids,
                     vllm_logprobs=vllm_lps,
+                    episode_total_tokens=ep_total_tokens,
                 ))
 
     stats = {
@@ -157,6 +167,123 @@ def prepare_active_rl_turns(
         "neg_to_pos_token_ratio": round(neg_tokens / max(1, pos_tokens), 3),
     }
     return turns, stats
+
+
+def partition_task_minibatches(
+    turns: list[PreparedRLTurn],
+    tasks_per_step: int = 2,
+    *,
+    seed: int = 42,
+) -> list[list[PreparedRLTurn]]:
+    """Split turns into deterministic task-contiguous minibatches (never splitting a task group).
+
+    When ``tasks_per_step <= 0``, returns all turns as a single full-wave minibatch.
+    Otherwise groups turns by ``task_id``, shuffles task order deterministically with ``seed``,
+    and packs ``tasks_per_step`` tasks per optimizer step so every task's G rollouts stay
+    together (zero-sum advantages inside every step, matching CUA-Lite dp_schedule invariant).
+    """
+    if not turns:
+        return []
+    by_task: dict[str, list[PreparedRLTurn]] = defaultdict(list)
+    for t in turns:
+        by_task[t.task_id].append(t)
+    task_ids = sorted(by_task.keys())
+    if tasks_per_step <= 0 or tasks_per_step >= len(task_ids):
+        return [list(turns)]
+
+    rng = random.Random(int(seed))
+    rng.shuffle(task_ids)
+    batches: list[list[PreparedRLTurn]] = []
+    for i in range(0, len(task_ids), tasks_per_step):
+        chunk_ids = task_ids[i : i + tasks_per_step]
+        chunk_turns: list[PreparedRLTurn] = []
+        for tid in chunk_ids:
+            chunk_turns.extend(by_task[tid])
+        batches.append(chunk_turns)
+    return batches
+
+
+def compute_minibatch_turn_denoms(
+    mb_turns: list[PreparedRLTurn],
+    *,
+    world_size: int,
+    loss_norm_mode: str = "trajectory_mean",
+) -> tuple[list[PreparedRLTurn], dict[str, float], int, int]:
+    """Prepare DDP-balanced minibatch turns and exact per-turn denominators.
+
+    Returns ``(kept_turns_global, ep_or_global_denom_map, global_tokens, global_episodes)``.
+    Under ``trajectory_mean`` (CUA-Lite ``sum_of_sample_mean``), dividing each turn's
+    ``loss_sum`` by ``(ep_kept_tokens[ep_key] * n_episodes / world_size)`` yields exact
+    equal weight ``1 / n_episodes`` per active trajectory across all DDP ranks regardless
+    of whether a failed trajectory took 30 turns and a solved trajectory took 4 turns.
+    """
+    if loss_norm_mode not in {"trajectory_mean", "token_mean"}:
+        raise ValueError(f"Unsupported loss_norm_mode={loss_norm_mode!r}")
+    ordered = sorted(
+        mb_turns,
+        key=lambda t: (t.prompt_token_count_vllm + len(t.output_token_ids), t.episode_key, t.turn_idx),
+        reverse=True,
+    )
+    if world_size > 1:
+        usable = (len(ordered) // world_size) * world_size
+        kept = ordered[:usable]
+    else:
+        kept = ordered
+
+    ep_tokens: dict[str, int] = defaultdict(int)
+    for t in kept:
+        ep_tokens[t.episode_key] += len(t.output_token_ids)
+    global_tokens = sum(ep_tokens.values())
+    global_episodes = len(ep_tokens)
+
+    denom_by_ep: dict[str, float] = {}
+    if loss_norm_mode == "trajectory_mean":
+        scale_ep = float(max(1, global_episodes)) / float(max(1, world_size))
+        for ep_key, tok_cnt in ep_tokens.items():
+            denom_by_ep[ep_key] = float(max(1, tok_cnt)) * scale_ep
+    else:
+        tok_denom = float(max(1, global_tokens)) / float(max(1, world_size))
+        for ep_key in ep_tokens:
+            denom_by_ep[ep_key] = tok_denom
+    return kept, denom_by_ep, global_tokens, global_episodes
+
+
+def load_optimizer_state(
+    optimizer: torch.optim.Optimizer,
+    path: Path,
+    *,
+    device: torch.device,
+    lr: float,
+    weight_decay: float,
+    adam_beta2: float,
+) -> bool:
+    """Reload persistent AdamW state across RL waves while honoring current CLI hyperparameters."""
+    if not path or not path.is_file():
+        return False
+    state = torch.load(str(path), map_location="cpu", weights_only=True)
+    optimizer.load_state_dict(state)
+    for grp in optimizer.param_groups:
+        grp["lr"] = float(lr)
+        grp["weight_decay"] = float(weight_decay)
+        grp["betas"] = (0.9, float(adam_beta2))
+    for st in optimizer.state.values():
+        for k, v in list(st.items()):
+            if isinstance(v, torch.Tensor):
+                st[k] = v.to(device)
+    return True
+
+
+def save_optimizer_state(optimizer: torch.optim.Optimizer, path: Path) -> None:
+    """Persist AdamW state atomically on CPU so momentum/variance carry seamlessly across waves."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sd = optimizer.state_dict()
+    cpu_state: dict[Any, Any] = {}
+    for k, st in sd["state"].items():
+        cpu_state[k] = {sk: (sv.detach().cpu() if isinstance(sv, torch.Tensor) else sv) for sk, sv in st.items()}
+    payload = {"state": cpu_state, "param_groups": sd["param_groups"]}
+    tmp = path.parent / f".{path.name}.tmp"
+    torch.save(payload, str(tmp))
+    os.replace(tmp, path)
 
 
 def shard_turns_balanced(turns: list[PreparedRLTurn], world_size: int, rank: int) -> list[PreparedRLTurn]:
@@ -317,6 +444,7 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
     t_start = time.monotonic()
     cfg = RLObjectiveConfig(
         advantage_mode=args.advantage_mode,
+        loss_norm_mode=args.loss_norm_mode,
         eps_low=args.eps_low,
         eps_high=args.eps_high,
         tis_cap=args.tis_cap,
@@ -333,11 +461,36 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
         if ln.strip()
     ]
     all_turns, data_stats = prepare_active_rl_turns(episodes, Path(args.images_dir), cfg)
-    local_turns = shard_turns_balanced(all_turns, world_size, rank)
+    raw_minibatches = partition_task_minibatches(all_turns, args.tasks_per_step, seed=args.seed)
+
+    # Pre-plan task-contiguous DDP-balanced minibatches identically on every rank.
+    planned_mbs: list[dict[str, Any]] = []
+    total_local_turns = 0
+    total_global_tokens = 0
+    for mb_turns in raw_minibatches:
+        kept_turns, denom_by_ep, mb_tokens, mb_eps = compute_minibatch_turn_denoms(
+            mb_turns, world_size=world_size, loss_norm_mode=cfg.loss_norm_mode
+        )
+        local_mb = shard_turns_balanced(kept_turns, world_size, rank)
+        if not local_mb or mb_tokens <= 0:
+            continue
+        planned_mbs.append({
+            "local_turns": local_mb,
+            "denom_by_ep": denom_by_ep,
+            "global_tokens": mb_tokens,
+            "global_episodes": mb_eps,
+            "tasks": sorted({t.task_id for t in kept_turns}),
+        })
+        total_local_turns += len(local_mb)
+        total_global_tokens += mb_tokens
 
     if is_main:
-        print(f"[RL-Learner] Loaded {len(episodes)} episodes -> {data_stats}", flush=True)
-    if not local_turns:
+        print(
+            f"[RL-Learner] Loaded {len(episodes)} episodes -> {data_stats} | "
+            f"minibatches={len(planned_mbs)} (tasks_per_step={args.tasks_per_step}, loss_norm={cfg.loss_norm_mode})",
+            flush=True,
+        )
+    if not planned_mbs or total_local_turns == 0:
         if world_size > 1:
             dist.barrier()
             dist.destroy_process_group()
@@ -367,8 +520,10 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
     set_peft_model_state_dict(peft_model, load_peft_weights(args.init_adapter, device="cpu"), adapter_name="policy")
 
     same_as_ref = Path(args.init_adapter).resolve() == Path(args.ref_adapter).resolve()
-    peft_model.add_adapter("ref_ep2", lora_cfg)
-    set_peft_model_state_dict(peft_model, load_peft_weights(args.ref_adapter, device="cpu"), adapter_name="ref_ep2")
+    need_ref_forward = (cfg.beta_kl > 0.0)
+    if need_ref_forward:
+        peft_model.add_adapter("ref_ep2", lora_cfg)
+        set_peft_model_state_dict(peft_model, load_peft_weights(args.ref_adapter, device="cpu"), adapter_name="ref_ep2")
 
     # Freeze everything except "policy" LoRA weights!
     peft_model.set_adapter("policy")
@@ -379,39 +534,49 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
     frozen_before = frozen_digest(peft_model) if is_main else ""
     policy_before = _adapter_state_digest(peft_model, "policy") if is_main else ""
 
-    # Pass 0: Precompute detached ref_logp and old_trainer_logp on this rank's turns.
-    # Cache CPU preprocessed multimodal tensors (pixel_values + input_ids) across PPO epochs
-    # to avoid repeating PIL PNG decode + AutoProcessor smart_resize on every epoch (~35% faster!).
+    # Pass 0: Precompute detached old_trainer_logp (and ref_logp when beta_kl > 0) for each minibatch.
+    # Cache CPU preprocessed multimodal tensors (pixel_values + input_ids) to avoid repeated PNG decode.
     peft_model.eval()
-    cached_inputs_cpu: list[tuple[dict[str, torch.Tensor], int, int]] = []
-    cached_ref_lps: list[torch.Tensor] = []
-    cached_old_lps: list[torch.Tensor] = []
     prompt_len_mismatches = 0
     engine_diffs: list[float] = []
 
     with torch.no_grad():
-        for turn in local_turns:
-            inputs_cpu, p_len, r_len = build_multimodal_turn_tensors(processor, turn, torch.device("cpu"))
-            cached_inputs_cpu.append((inputs_cpu, p_len, r_len))
-            inputs = {k: v.to(device, non_blocking=True) for k, v in inputs_cpu.items()}
-            if turn.prompt_token_count_vllm and p_len != turn.prompt_token_count_vllm:
-                prompt_len_mismatches += 1
+        for mb in planned_mbs:
+            mb_inputs_cpu: list[tuple[dict[str, torch.Tensor], int, int]] = []
+            mb_ref_lps: list[torch.Tensor] = []
+            mb_old_lps: list[torch.Tensor] = []
+            for turn in mb["local_turns"]:
+                inputs_cpu, p_len, r_len = build_multimodal_turn_tensors(processor, turn, torch.device("cpu"))
+                mb_inputs_cpu.append((inputs_cpu, p_len, r_len))
+                inputs = {k: v.to(device, non_blocking=True) for k, v in inputs_cpu.items()}
+                if turn.prompt_token_count_vllm and p_len != turn.prompt_token_count_vllm:
+                    prompt_len_mismatches += 1
 
-            peft_model.set_adapter("ref_ep2")
-            out_ref = peft_model(**inputs, logits_to_keep=r_len + 1)
-            lp_ref = gather_response_logprobs(out_ref.logits, inputs["input_ids"], p_len, r_len).cpu()
-            cached_ref_lps.append(lp_ref)
+                if need_ref_forward:
+                    peft_model.set_adapter("ref_ep2")
+                    out_ref = peft_model(**inputs, logits_to_keep=r_len + 1)
+                    lp_ref = gather_response_logprobs(out_ref.logits, inputs["input_ids"], p_len, r_len).cpu()
+                else:
+                    lp_ref = None
 
-            if same_as_ref:
-                lp_old = lp_ref
-            else:
-                peft_model.set_adapter("policy")
-                out_old = peft_model(**inputs, logits_to_keep=r_len + 1)
-                lp_old = gather_response_logprobs(out_old.logits, inputs["input_ids"], p_len, r_len).cpu()
-            cached_old_lps.append(lp_old)
+                if need_ref_forward and same_as_ref:
+                    lp_old = lp_ref
+                else:
+                    peft_model.set_adapter("policy")
+                    out_old = peft_model(**inputs, logits_to_keep=r_len + 1)
+                    lp_old = gather_response_logprobs(out_old.logits, inputs["input_ids"], p_len, r_len).cpu()
 
-            vllm_lp = torch.tensor(turn.vllm_logprobs, dtype=torch.float32)
-            engine_diffs.append(float((lp_old - vllm_lp).abs().mean().item()))
+                if lp_ref is None:
+                    lp_ref = lp_old
+                mb_ref_lps.append(lp_ref)
+                mb_old_lps.append(lp_old)
+
+                vllm_lp = torch.tensor(turn.vllm_logprobs, dtype=torch.float32)
+                engine_diffs.append(float((lp_old - vllm_lp).abs().mean().item()))
+
+            mb["cached_inputs_cpu"] = mb_inputs_cpu
+            mb["cached_ref_lps"] = mb_ref_lps
+            mb["cached_old_lps"] = mb_old_lps
 
     local_mean_drift = sum(engine_diffs) / max(1, len(engine_diffs))
     drift_tensor = torch.tensor([local_mean_drift, float(prompt_len_mismatches)], device=device)
@@ -423,7 +588,7 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
     if is_main:
         print(
             f"[RL-Learner] Precompute done: mean|logp_PEFT - logp_vLLM|={global_mean_drift:.4f}, "
-            f"prompt_len_mismatches={global_prompt_mismatches}",
+            f"prompt_len_mismatches={global_prompt_mismatches}, ref_pass={'ON' if need_ref_forward else 'OFF(kl=0)'}",
             flush=True,
         )
     if global_mean_drift > args.max_engine_logp_drift:
@@ -449,87 +614,138 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
         )
 
     trainable_params = [p for p in peft_model.parameters() if p.requires_grad]
-    optimizer = torch.optim.AdamW(trainable_params, lr=args.lr, betas=(0.9, 0.95), weight_decay=0.0)
+    optimizer = torch.optim.AdamW(
+        trainable_params,
+        lr=args.lr,
+        betas=(0.9, args.adam_beta2),
+        weight_decay=args.weight_decay,
+    )
+    optimizer_loaded = False
+    if args.init_optimizer:
+        optimizer_loaded = load_optimizer_state(
+            optimizer,
+            Path(args.init_optimizer),
+            device=device,
+            lr=args.lr,
+            weight_decay=args.weight_decay,
+            adam_beta2=args.adam_beta2,
+        )
+        if is_main:
+            print(f"[RL-Learner] Persistent AdamW state loaded={optimizer_loaded} from {args.init_optimizer}", flush=True)
 
-    local_tokens = sum(len(t.output_token_ids) for t in local_turns)
-    tok_tensor = torch.tensor([local_tokens], dtype=torch.long, device=device)
-    if world_size > 1:
-        dist.all_reduce(tok_tensor, op=dist.ReduceOp.SUM)
-    global_tokens = int(tok_tensor.item())
-    # DDP averages gradients by 1/W, so dividing local loss_sum by (global_tokens / W) yields exact global Token-Mean!
-    loss_denom = float(global_tokens) / float(world_size)
-
+    global_tokens = total_global_tokens
     epoch_logs: list[dict[str, Any]] = []
+    step_logs: list[dict[str, Any]] = []
+    step_counter = 0
+
     for ppo_ep in range(1, args.ppo_epochs + 1):
-        optimizer.zero_grad(set_to_none=True)
         ep_pg_sum = 0.0
         ep_kl_sum = 0.0
         ep_tis_w_sum = 0.0
         ep_tis_clip = 0
         ep_ppo_clip = 0
-        ep_max_diff = 0.0
+        ep_grad_norms: list[float] = []
 
-        n_local = len(local_turns)
-        for idx, (turn, (inputs_cpu, p_len, r_len), ref_lp_cpu, old_lp_cpu) in enumerate(
-            zip(local_turns, cached_inputs_cpu, cached_ref_lps, cached_old_lps)
-        ):
-            is_last = (idx == n_local - 1)
-            sync_ctx = (
-                train_module.no_sync()
-                if (world_size > 1 and not is_last)
-                else torch.enable_grad()
-            )
-            with sync_ctx:
-                inputs = {k: v.to(device, non_blocking=True) for k, v in inputs_cpu.items()}
-                out = train_module(**inputs, logits_to_keep=r_len + 1)
-                cur_lp = gather_response_logprobs(out.logits, inputs["input_ids"], p_len, r_len)
-                res = compute_rloo_tis_turn_loss(
-                    cur_logp=cur_lp,
-                    old_trainer_logp=old_lp_cpu.to(device),
-                    vllm_logp=torch.tensor(turn.vllm_logprobs, dtype=torch.float32, device=device),
-                    ref_logp=ref_lp_cpu.to(device),
-                    advantage=turn.advantage,
-                    cfg=cfg,
-                    turn_weight=turn.turn_weight,
+        for mb_idx, mb in enumerate(planned_mbs, start=1):
+            optimizer.zero_grad(set_to_none=True)
+            mb_pg_sum = 0.0
+            mb_kl_sum = 0.0
+            mb_tis_w_sum = 0.0
+            mb_tis_clip = 0
+            mb_ppo_clip = 0
+
+            local_turns_mb = mb["local_turns"]
+            denom_by_ep = mb["denom_by_ep"]
+            mb_global_tokens = mb["global_tokens"]
+            n_local = len(local_turns_mb)
+
+            for idx, (turn, (inputs_cpu, p_len, r_len), ref_lp_cpu, old_lp_cpu) in enumerate(
+                zip(local_turns_mb, mb["cached_inputs_cpu"], mb["cached_ref_lps"], mb["cached_old_lps"])
+            ):
+                is_last = (idx == n_local - 1)
+                sync_ctx = (
+                    train_module.no_sync()
+                    if (world_size > 1 and not is_last)
+                    else torch.enable_grad()
                 )
-                scaled_loss = res.loss_sum / loss_denom
-                if not torch.isfinite(scaled_loss):
-                    raise RuntimeError(f"Non-finite RL loss on {turn.episode_key} t={turn.turn_idx}")
-                scaled_loss.backward()
+                with sync_ctx:
+                    inputs = {k: v.to(device, non_blocking=True) for k, v in inputs_cpu.items()}
+                    out = train_module(**inputs, logits_to_keep=r_len + 1)
+                    cur_lp = gather_response_logprobs(out.logits, inputs["input_ids"], p_len, r_len)
+                    res = compute_rloo_tis_turn_loss(
+                        cur_logp=cur_lp,
+                        old_trainer_logp=old_lp_cpu.to(device),
+                        vllm_logp=torch.tensor(turn.vllm_logprobs, dtype=torch.float32, device=device),
+                        ref_logp=ref_lp_cpu.to(device),
+                        advantage=turn.advantage,
+                        cfg=cfg,
+                        turn_weight=turn.turn_weight,
+                    )
+                    turn_denom = float(denom_by_ep[turn.episode_key])
+                    scaled_loss = res.loss_sum / turn_denom
+                    if not torch.isfinite(scaled_loss):
+                        raise RuntimeError(f"Non-finite RL loss on {turn.episode_key} t={turn.turn_idx}")
+                    scaled_loss.backward()
 
-            ep_pg_sum += res.pg_loss_sum
-            ep_kl_sum += res.kl_sum
-            ep_tis_w_sum += res.mean_tis_weight * res.num_tokens
-            ep_tis_clip += res.tis_clipped_tokens
-            ep_ppo_clip += res.ppo_clipped_tokens
-            ep_max_diff = max(ep_max_diff, res.max_abs_engine_logp_diff)
+                mb_pg_sum += res.pg_loss_sum
+                mb_kl_sum += res.kl_sum
+                mb_tis_w_sum += res.mean_tis_weight * res.num_tokens
+                mb_tis_clip += res.tis_clipped_tokens
+                mb_ppo_clip += res.ppo_clipped_tokens
 
-        grad_norm = float(torch.nn.utils.clip_grad_norm_(trainable_params, max_norm=args.max_grad_norm).item())
-        if not math.isfinite(grad_norm):
-            raise RuntimeError(f"Non-finite grad_norm={grad_norm} at ppo_epoch={ppo_ep}")
-        optimizer.step()
+            grad_norm = float(torch.nn.utils.clip_grad_norm_(trainable_params, max_norm=args.max_grad_norm).item())
+            if not math.isfinite(grad_norm):
+                raise RuntimeError(f"Non-finite grad_norm={grad_norm} at ppo_epoch={ppo_ep} mb={mb_idx}")
+            optimizer.step()
+            step_counter += 1
+            ep_grad_norms.append(grad_norm)
 
-        agg = torch.tensor([ep_pg_sum, ep_kl_sum, ep_tis_w_sum, float(ep_tis_clip), float(ep_ppo_clip)], device=device)
-        if world_size > 1:
-            dist.all_reduce(agg, op=dist.ReduceOp.SUM)
+            mb_agg = torch.tensor([mb_pg_sum, mb_kl_sum, mb_tis_w_sum, float(mb_tis_clip), float(mb_ppo_clip)], device=device)
+            if world_size > 1:
+                dist.all_reduce(mb_agg, op=dist.ReduceOp.SUM)
+            s_rec = {
+                "step": step_counter,
+                "ppo_epoch": ppo_ep,
+                "minibatch": mb_idx,
+                "n_tasks": len(mb["tasks"]),
+                "n_episodes": mb["global_episodes"],
+                "tokens": mb_global_tokens,
+                "mean_pg_loss": round(float(mb_agg[0].item()) / mb_global_tokens, 6),
+                "mean_kl": round(float(mb_agg[1].item()) / mb_global_tokens, 6),
+                "mean_tis_weight": round(float(mb_agg[2].item()) / mb_global_tokens, 5),
+                "tis_clip_frac": round(float(mb_agg[3].item()) / mb_global_tokens, 5),
+                "ppo_clip_frac": round(float(mb_agg[4].item()) / mb_global_tokens, 5),
+                "grad_norm": round(grad_norm, 5),
+            }
+            step_logs.append(s_rec)
+            ep_pg_sum += float(mb_agg[0].item())
+            ep_kl_sum += float(mb_agg[1].item())
+            ep_tis_w_sum += float(mb_agg[2].item())
+            ep_tis_clip += int(mb_agg[3].item())
+            ep_ppo_clip += int(mb_agg[4].item())
+
         rec = {
             "ppo_epoch": ppo_ep,
-            "mean_pg_loss": round(float(agg[0].item()) / global_tokens, 6),
-            "mean_kl": round(float(agg[1].item()) / global_tokens, 6),
-            "mean_tis_weight": round(float(agg[2].item()) / global_tokens, 5),
-            "tis_clip_frac": round(float(agg[3].item()) / global_tokens, 5),
-            "ppo_clip_frac": round(float(agg[4].item()) / global_tokens, 5),
-            "grad_norm": round(grad_norm, 5),
+            "num_steps": len(planned_mbs),
+            "mean_pg_loss": round(ep_pg_sum / max(1, global_tokens), 6),
+            "mean_kl": round(ep_kl_sum / max(1, global_tokens), 6),
+            "mean_tis_weight": round(ep_tis_w_sum / max(1, global_tokens), 5),
+            "tis_clip_frac": round(ep_tis_clip / max(1, global_tokens), 5),
+            "ppo_clip_frac": round(ep_ppo_clip / max(1, global_tokens), 5),
+            "grad_norm": round(max(ep_grad_norms) if ep_grad_norms else 0.0, 5),
+            "mean_grad_norm": round(sum(ep_grad_norms) / max(1, len(ep_grad_norms)), 5),
             "global_tokens": global_tokens,
         }
         epoch_logs.append(rec)
         if is_main:
-            print(f"[RL-Learner] ppo_epoch={ppo_ep}: {json.dumps(rec)}", flush=True)
+            print(f"[RL-Learner] ppo_epoch={ppo_ep} ({len(planned_mbs)} steps): {json.dumps(rec)}", flush=True)
 
     summary: dict[str, Any] = {}
     if is_main:
         out_dir = Path(args.output_adapter_dir)
         _save_flat_policy_adapter(peft_model, out_dir, adapter_name="policy")
+        if args.output_optimizer:
+            save_optimizer_state(optimizer, Path(args.output_optimizer))
         policy_after = _adapter_state_digest(peft_model, "policy")
         frozen_after = frozen_digest(peft_model)
 
@@ -543,15 +759,21 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
         reload_equal = (h_reload.hexdigest() == policy_after)
 
         summary = {
-            "schema_version": 1,
+            "schema_version": 2,
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
             "status": "PASS" if (policy_after != policy_before and frozen_after == frozen_before and reload_equal) else "FAIL",
             "init_adapter": str(args.init_adapter),
             "ref_adapter": str(args.ref_adapter),
             "output_adapter_dir": str(out_dir),
+            "optimizer_loaded": optimizer_loaded,
+            "output_optimizer": str(args.output_optimizer or ""),
             "world_size": world_size,
             "lr": args.lr,
+            "adam_beta2": args.adam_beta2,
+            "weight_decay": args.weight_decay,
             "ppo_epochs": args.ppo_epochs,
+            "tasks_per_step": args.tasks_per_step,
+            "total_optimizer_steps": step_counter,
             "max_grad_norm": args.max_grad_norm,
             "objective_config": asdict(cfg),
             "data_stats": data_stats,
@@ -561,6 +783,7 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
                 "prompt_len_mismatches": global_prompt_mismatches,
             },
             "epochs": epoch_logs,
+            "steps": step_logs,
             "integrity": {
                 "changed_adapter_weights": policy_after != policy_before,
                 "frozen_base_unchanged": frozen_after == frozen_before,
@@ -573,7 +796,7 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
         receipt_path = Path(args.out_summary) if args.out_summary else (out_dir / "rl-update-summary.json")
         receipt_path.parent.mkdir(parents=True, exist_ok=True)
         receipt_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-        print(f"[RL-Learner] DONE status={summary['status']} wall={summary['wall_seconds']}s -> {out_dir}", flush=True)
+        print(f"[RL-Learner] DONE status={summary['status']} steps={step_counter} wall={summary['wall_seconds']}s -> {out_dir}", flush=True)
         if summary["status"] != "PASS":
             raise RuntimeError(f"RL learner integrity check FAILED: {summary['integrity']}")
 
@@ -584,7 +807,7 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Stage 3 DDP RLOO-N + TIS + frozen-ep2 KL LoRA RL learner")
+    parser = argparse.ArgumentParser(description="Stage 3 DDP GRPO/RLOO + TIS LoRA RL learner (CUA-Lite aligned)")
     parser.add_argument("--model-path", required=True)
     parser.add_argument("--init-adapter", required=True)
     parser.add_argument("--ref-adapter", required=True)
@@ -592,15 +815,22 @@ def main() -> None:
     parser.add_argument("--images-dir", required=True)
     parser.add_argument("--output-adapter-dir", required=True)
     parser.add_argument("--out-summary", default="")
-    parser.add_argument("--lr", type=float, default=1e-5)
-    parser.add_argument("--ppo-epochs", type=int, default=2)
+    parser.add_argument("--init-optimizer", default="", help="Optional persisted AdamW optimizer.pt from prior wave")
+    parser.add_argument("--output-optimizer", default="", help="Optional output path to persist AdamW optimizer.pt")
+    parser.add_argument("--lr", type=float, default=2e-5)
+    parser.add_argument("--adam-beta2", type=float, default=0.98)
+    parser.add_argument("--weight-decay", type=float, default=0.01)
+    parser.add_argument("--ppo-epochs", type=int, default=1)
+    parser.add_argument("--tasks-per-step", type=int, default=2, help="Task-contiguous active tasks per optimizer step (0=full wave)")
+    parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-grad-norm", type=float, default=0.5)
-    parser.add_argument("--advantage-mode", default="rloo", choices=["rloo", "dr_grpo", "grpo_std"])
+    parser.add_argument("--advantage-mode", default="grpo_std", choices=["rloo", "dr_grpo", "grpo_std"])
+    parser.add_argument("--loss-norm-mode", default="trajectory_mean", choices=["trajectory_mean", "token_mean"])
     parser.add_argument("--eps-low", type=float, default=0.20)
     parser.add_argument("--eps-high", type=float, default=0.28)
     parser.add_argument("--tis-cap", type=float, default=2.0)
     parser.add_argument("--dual-clip-c", type=float, default=3.0)
-    parser.add_argument("--beta-kl", type=float, default=0.015)
+    parser.add_argument("--beta-kl", type=float, default=0.002)
     parser.add_argument("--min-valid-group", type=int, default=2)
     parser.add_argument("--terminal-done-neg-weight", type=float, default=1.0)
     parser.add_argument("--max-engine-logp-drift", type=float, default=0.25)

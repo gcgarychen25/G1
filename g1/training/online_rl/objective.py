@@ -18,12 +18,13 @@ import torch
 
 @dataclass(frozen=True)
 class RLObjectiveConfig:
-    advantage_mode: str = "rloo"  # "rloo" | "dr_grpo" | "grpo_std"
+    advantage_mode: str = "grpo_std"  # "grpo_std" (CUA-Lite Bessel GRPO) | "rloo" | "dr_grpo"
+    loss_norm_mode: str = "trajectory_mean"  # "trajectory_mean" (CUA-Lite 1/L_i) | "token_mean"
     eps_low: float = 0.20
     eps_high: float = 0.28        # DAPO Clip-Higher (set 0.20 for symmetric PPO clip)
     tis_cap: float = 2.0          # Truncated Importance Sampling cap C on pi_old_trainer / pi_vllm
     dual_clip_c: float = 3.0      # Dual-Clip PPO lower bound on negative-advantage surrogate
-    beta_kl: float = 0.015        # Frozen Stage 1 ep2 reference KL weight
+    beta_kl: float = 0.002        # Light frozen Stage 1 ep2 reference KL tether (0.0 disables ref pass)
     min_valid_group: int = 2      # Minimum valid OSWorld rollouts needed to keep a prompt group
     var_eps: float = 1e-6
     terminal_done_neg_weight: float = 1.0  # Optional >1.0 credit boost on r=0 premature Done. turn
@@ -31,6 +32,8 @@ class RLObjectiveConfig:
     def validate(self) -> None:
         if self.advantage_mode not in {"rloo", "dr_grpo", "grpo_std"}:
             raise ValueError(f"Unsupported advantage_mode={self.advantage_mode!r}")
+        if self.loss_norm_mode not in {"trajectory_mean", "token_mean"}:
+            raise ValueError(f"Unsupported loss_norm_mode={self.loss_norm_mode!r}")
         if not (0.0 < self.eps_low < 1.0):
             raise ValueError(f"eps_low must lie in (0, 1), got {self.eps_low}")
         if not (0.0 < self.eps_high < 5.0):
@@ -100,7 +103,8 @@ def compute_rloo_advantages(
         for i in valid_indices:
             advs[i] = float(rewards[i]) - mean_r
     elif advantage_mode == "grpo_std":
-        var = sum((v - mean_r) ** 2 for v in valid_vals) / n_valid
+        # Exact Bessel-corrected std (correction=1), matching CUA-Lite grpo.py & veRL/Slime.
+        var = sum((v - mean_r) ** 2 for v in valid_vals) / max(1, n_valid - 1)
         std = var ** 0.5
         for i in valid_indices:
             advs[i] = (float(rewards[i]) - mean_r) / (std + var_eps)
