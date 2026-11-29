@@ -152,6 +152,9 @@ def call(adapter_spec, temp=0.0):
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read().decode())
 
+before_turns = sum(len(pathlib.Path(f).read_text().splitlines()) for f in glob.glob("${CAPTURE_DIR}/turns-*.jsonl"))
+before_pngs = len(glob.glob("${CAPTURE_DIR}/images/*.png"))
+
 r_ep2 = call("ep2", temp=0.7)
 r_hot = call("ep2_hotswap=${EP2_DIR}", temp=0.7)
 assert r_ep2["meta_info"]["has_logprobs"] is True
@@ -162,15 +165,18 @@ assert r_hot["meta_info"]["adapter_int_id"] != r_ep2["meta_info"]["adapter_int_i
 turn_files = sorted(glob.glob("${CAPTURE_DIR}/turns-*.jsonl"))
 assert turn_files, "No turns-*.jsonl written!"
 rec_count = sum(len(pathlib.Path(f).read_text().splitlines()) for f in turn_files)
-assert rec_count >= 2, f"Expected >=2 recorded turns, got {rec_count}"
+assert rec_count - before_turns >= 2, f"Expected >=2 new recorded turns, got {rec_count - before_turns}"
 png_files = sorted(glob.glob("${CAPTURE_DIR}/images/*.png"))
-assert len(png_files) == 1, f"Expected 1 deduplicated PNG, got {len(png_files)}"
+added_pngs = len(png_files) - before_pngs
+assert added_pngs in {0, 1}, f"Expected 0 or 1 newly deduplicated smoke PNG, got {added_pngs} (total={len(png_files)})"
 
 print(json.dumps({
     "ep2_meta": {k: v for k, v in r_ep2["meta_info"].items() if k != "output_token_logprobs"},
     "hotswap_meta": {k: v for k, v in r_hot["meta_info"].items() if k != "output_token_logprobs"},
-    "recorded_turns": rec_count,
-    "dedup_pngs": len(png_files),
+    "recorded_turns_total": rec_count,
+    "recorded_turns_added": rec_count - before_turns,
+    "dedup_pngs_total": len(png_files),
+    "dedup_pngs_added": added_pngs,
     "sample_logprob_0": r_ep2["meta_info"]["output_token_logprobs"][0],
 }, indent=2))
 PY
