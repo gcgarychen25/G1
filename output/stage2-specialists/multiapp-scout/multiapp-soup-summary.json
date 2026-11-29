@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "ep2_baseline": {
+    "val_office": {
+      "val_token_nll": 0.33013,
+      "val_perplexity": 1.3911,
+      "val_traj_mean_nll": 0.315983,
+      "val_tokens": 52728,
+      "val_trajectories": 48,
+      "eval_seconds": 279.82
+    },
+    "val_multiapp": {
+      "val_token_nll": 0.401175,
+      "val_perplexity": 1.4936,
+      "val_traj_mean_nll": 0.377544,
+      "val_tokens": 79453,
+      "val_trajectories": 48,
+      "eval_seconds": 356.83
+    },
+    "val_nontarget": {
+      "val_token_nll": 0.321118,
+      "val_perplexity": 1.3787,
+      "val_traj_mean_nll": 0.312221,
+      "val_tokens": 51642,
+      "val_trajectories": 48,
+      "eval_seconds": 243.23
+    },
+    "_load_seconds": 24.92
+  },
+  "results": [
+    {
+      "adapter_dir": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage2/runs/stage2-multiapp-1280-2ep-r64-lr2e5/checkpoints/checkpoint-40",
+      "candidate": "multiapp_ep1_a100",
+      "deltas_vs_ep2": {
+        "val_multiapp": -0.007677,
+        "val_nontarget": -0.005345,
+        "val_office": -0.004266
+      },
+      "eval_seconds": 884.38,
+      "val": {
+        "val_multiapp": {
+          "val_perplexity": 1.4822,
+          "val_token_nll": 0.393498,
+          "val_tokens": 79453
+        },
+        "val_nontarget": {
+          "val_perplexity": 1.3713,
+          "val_token_nll": 0.315773,
+          "val_tokens": 51642
+        },
+        "val_office": {
+          "val_perplexity": 1.3852,
+          "val_token_nll": 0.325864,
+          "val_tokens": 52728
+        }
+      }
+    },
+    {
+      "adapter_dir": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage2/multiapp-soup/soups/multiapp_ep2_a050",
+      "candidate": "multiapp_ep2_a050",
+      "deltas_vs_ep2": {
+        "val_multiapp": -0.006347,
+        "val_nontarget": -0.004095,
+        "val_office": -0.003836
+      },
+      "eval_seconds": 886.71,
+      "val": {
+        "val_multiapp": {
+          "val_perplexity": 1.4841,
+          "val_token_nll": 0.394828,
+          "val_tokens": 79453
+        },
+        "val_nontarget": {
+          "val_perplexity": 1.373,
+          "val_token_nll": 0.317023,
+          "val_tokens": 51642
+        },
+        "val_office": {
+          "val_perplexity": 1.3858,
+          "val_token_nll": 0.326294,
+          "val_tokens": 52728
+        }
+      }
+    },
+    {
+      "adapter_dir": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage2/multiapp-soup/soups/multiapp_ep2_a075",
+      "candidate": "multiapp_ep2_a075",
+      "deltas_vs_ep2": {
+        "val_multiapp": -0.007758,
+        "val_nontarget": -0.004972,
+        "val_office": -0.004389
+      },
+      "eval_seconds": 878.22,
+      "val": {
+        "val_multiapp": {
+          "val_perplexity": 1.482,
+          "val_token_nll": 0.393417,
+          "val_tokens": 79453
+        },
+        "val_nontarget": {
+          "val_perplexity": 1.3718,
+          "val_token_nll": 0.316146,
+          "val_tokens": 51642
+        },
+        "val_office": {
+          "val_perplexity": 1.3851,
+          "val_token_nll": 0.325741,
+          "val_tokens": 52728
+        }
+      }
+    },
+    {
+      "adapter_dir": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage2/runs/stage2-multiapp-1280-2ep-r64-lr2e5/adapter",
+      "candidate": "multiapp_ep2_a100",
+      "deltas_vs_ep2": {
+        "val_multiapp": -0.008431,
+        "val_nontarget": -0.005146,
+        "val_office": -0.004065
+      },
+      "eval_seconds": 885.04,
+      "val": {
+        "val_multiapp": {
+          "val_perplexity": 1.481,
+          "val_token_nll": 0.392744,
+          "val_tokens": 79453
+        },
+        "val_nontarget": {
+          "val_perplexity": 1.3716,
+          "val_token_nll": 0.315972,
+          "val_tokens": 51642
+        },
+        "val_office": {
+          "val_perplexity": 1.3855,
+          "val_token_nll": 0.326065,
+          "val_tokens": 52728
+        }
+      }
+    }
+  ]
+}
