@@ -36,6 +36,7 @@ NERSC_DIR = REPO_ROOT / "scripts/nersc"
 
 EP2_ADAPTER = "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-gen/runs/stage1-gpt55-5k-2ep-r64-p2/adapter"
 REMOTE_REPO = "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage0-20261127/G1"
+NERSC_PY = "/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/flash-next-smoke/env-034/bin/python"
 VM_NAME = "g1-harbor-cpu"
 GCP_PROJECT = "your-gcp-project-1"
 GCP_ZONE = "us-central1-a"
@@ -346,7 +347,7 @@ class OvernightSession:
             subprocess.run(NSSH + [f'cat > "{remote_tar}"'], stdin=f, check=True, timeout=60)
 
         nersc_exec(
-            f'python3 "{REMOTE_REPO}/scripts/eval/stage3_rl/analyze_wave.py" '
+            f'"{NERSC_PY}" "{REMOTE_REPO}/scripts/eval/stage3_rl/analyze_wave.py" '
             f'--traces "{remote_tar}" '
             f'--capture-dir "$SCRATCH/{self.nersc_work}/rl-capture" '
             f'--wave-tag "{wave_tag}" '

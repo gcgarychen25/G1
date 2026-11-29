@@ -286,7 +286,7 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
     from peft.utils.save_and_load import load_peft_weights
     from transformers import AutoModelForImageTextToText, AutoProcessor
 
-    from g1.training.acceptance import frozen_digest, target_modules
+    from g1.training.acceptance import SAFE8_TARGETS, frozen_digest, target_modules
 
     world_size = int(os.environ.get("WORLD_SIZE", "1"))
     rank = int(os.environ.get("RANK", "0"))
@@ -330,14 +330,14 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
     processor = AutoProcessor.from_pretrained(args.model_path, local_files_only=True, trust_remote_code=False)
     base = AutoModelForImageTextToText.from_pretrained(
         args.model_path,
-        torch_dtype=torch.bfloat16,
+        dtype=torch.bfloat16,
         local_files_only=True,
         trust_remote_code=False,
         attn_implementation="sdpa",
     )
     base.config.use_cache = False
 
-    safe8_cfg = {"lora_target_profile": "safe8"}
+    safe8_cfg = {"mode": "real_cua_sft", "lora_target_modules": sorted(SAFE8_TARGETS)}
     mod_names = target_modules(base, safe8_cfg)
     lora_cfg = LoraConfig(
         r=64,
