@@ -309,6 +309,29 @@ class OvernightSession:
         }, indent=2) + "\n", encoding="utf-8")
         log(f"Tunnel + relay healthy on 127.0.0.1:{self.relay_port} -> {node}:{port_str}")
 
+    def ensure_tunnel_healthy(self) -> None:
+        """Verify local relay -> Perlmutter tunnel is alive; recreate SSH tunnel if dropped."""
+        try:
+            run_cmd(["curl", "-fsS", "--max-time", "6", f"http://127.0.0.1:{self.relay_port}/health"], timeout=15)
+            return
+        except Exception:
+            pass
+        if not self.serve_node:
+            self.ensure_serving_ready(min_minutes_needed=65.0)
+            return
+        log(f"Local tunnel to {self.serve_node}:18186 unhealthy; recreating SSH tunnel...")
+        subprocess.run(["pkill", "-f", f"127.0.0.1:{self.tunnel_port}:"], check=False)
+        time.sleep(1)
+        run_cmd([
+            "ssh", "-f", "-N", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes",
+            "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3",
+            "-L", f"127.0.0.1:{self.tunnel_port}:{self.serve_node}:18186",
+            "perlmutter",
+        ], timeout=60)
+        time.sleep(2)
+        run_cmd(["curl", "-fsS", "--max-time", "6", f"http://127.0.0.1:{self.relay_port}/health"], timeout=15)
+        log(f"Tunnel to {self.serve_node}:18186 restored.")
+
     def run_gcp_wave(
         self,
         wave_tag: str,
@@ -319,6 +342,7 @@ class OvernightSession:
         top_p: float,
         concurrency: int,
         boot_par: int,
+        max_attempts: int = 3,
     ) -> dict[str, Any]:
         cmd = [
             "bash",
@@ -333,15 +357,24 @@ class OvernightSession:
             str(concurrency),
             str(boot_par),
         ]
-        log(f"Launching GCP wave={wave_tag} adapter={adapter_spec} parquet={remote_parquet} G={group_size} T={temp} p={top_p}")
-        res = run_cmd(cmd, check=False, timeout=5100, capture=True)
-        (self.run_dir / "waves" / wave_tag / "driver-stdout.log").write_text(res.stdout or "", encoding="utf-8")
-        summary_path = self.run_dir / "waves" / wave_tag / "wave-summary.json"
-        if not summary_path.is_file():
-            raise RuntimeError(f"Wave {wave_tag} produced no wave-summary.json (rc={res.returncode})")
-        summary = json.loads(summary_path.read_text(encoding="utf-8"))
-        summary["driver_rc"] = res.returncode
-        return summary
+        last_rc = -1
+        for attempt in range(1, max_attempts + 1):
+            self.ensure_tunnel_healthy()
+            log(f"Launching GCP wave={wave_tag} adapter={adapter_spec} parquet={remote_parquet} G={group_size} T={temp} p={top_p} (attempt {attempt}/{max_attempts})")
+            res = run_cmd(cmd, check=False, timeout=5100, capture=True)
+            last_rc = res.returncode
+            (self.run_dir / "waves" / wave_tag / f"driver-stdout-try{attempt}.log").write_text(res.stdout or "", encoding="utf-8")
+            (self.run_dir / "waves" / wave_tag / "driver-stdout.log").write_text(res.stdout or "", encoding="utf-8")
+            summary_path = self.run_dir / "waves" / wave_tag / "wave-summary.json"
+            if summary_path.is_file():
+                summary = json.loads(summary_path.read_text(encoding="utf-8"))
+                summary["driver_rc"] = res.returncode
+                if summary.get("n_rollouts_valid", 0) > 0:
+                    return summary
+            if attempt < max_attempts:
+                log(f"Transient GCP/IAP failure on {wave_tag} (rc={res.returncode}, no valid wave-summary.json); retrying in 20s...")
+                time.sleep(20)
+        raise RuntimeError(f"Wave {wave_tag} failed after {max_attempts} attempts (last rc={last_rc})")
 
     def join_and_run_learner_burst(
         self,
@@ -482,10 +515,12 @@ class OvernightSession:
         run_cmd(["bash", str(STAGE3_DIR / "prep_gcp_stage3.sh"), str(self.run_dir), self.args.gcp_machine], timeout=600)
 
         current_adapter_path = self.args.init_adapter
-        current_adapter_name = "ep2" if current_adapter_path == EP2_ADAPTER else "rl_step_0"
+        start_step = int(self.args.start_step)
+        current_adapter_name = "ep2" if (current_adapter_path == EP2_ADAPTER and start_step == 0) else f"rl_step_{start_step}"
         baseline_think_chars = float(self.args.baseline_think_chars)
 
-        for idx, wave_num in enumerate(range(self.args.start_wave, self.args.start_wave + self.args.num_waves), start=1):
+        for offset, wave_num in enumerate(range(self.args.start_wave, self.args.start_wave + self.args.num_waves), start=1):
+            step_num = start_step + offset
             elapsed_h = (time.monotonic() - self.started_mono) / 3600.0
             if elapsed_h >= self.args.max_gcp_hours:
                 self.halt_reason = f"Reached max_gcp_hours={self.args.max_gcp_hours} ({elapsed_h:.2f}h)"
@@ -495,7 +530,7 @@ class OvernightSession:
             min_serve_m = 95.0 if self.args.group_size >= 8 else 65.0
             self.ensure_serving_ready(min_minutes_needed=min_serve_m)
 
-            wave_tag = f"wave_{wave_num:02d}_step{idx - 1}"
+            wave_tag = f"wave_{wave_num:02d}_step{step_num - 1}"
             adapter_spec = current_adapter_name if current_adapter_name == "ep2" else f"{current_adapter_name}={current_adapter_path}"
             remote_parquet = f"splits/waves/wave_{wave_num:02d}.parquet"
 
@@ -539,7 +574,7 @@ class OvernightSession:
             if part["active_nonzero_var"] < 2:
                 log(f"[{wave_tag}] Only {part['active_nonzero_var']} active groups (< 2); skipping optimizer step cleanly.")
             else:
-                next_name = f"rl_step_{idx}"
+                next_name = f"rl_step_{step_num}"
                 next_adapter_dir = f"/pscratch/sd/u/YOUR_NERSC_USER/{self.nersc_work}/adapters/{next_name}"
                 upd_summary = self.join_and_run_learner_burst(
                     wave_tag=wave_tag,
@@ -556,7 +591,7 @@ class OvernightSession:
                 current_adapter_name = next_name
 
             self.wave_history.append({
-                "wave_idx": idx,
+                "wave_idx": step_num,
                 "wave_tag": wave_tag,
                 "pass_at_1_pct": wave_sum["pass_at_1_pct"],
                 "pass_at_g_pct": wave_sum["pass_at_g_pct"],
@@ -570,8 +605,8 @@ class OvernightSession:
             })
 
             # Mid-run & final unhinted eval64 checkpoints
-            is_final = (idx == self.args.num_waves)
-            should_eval = (self.args.eval_every > 0 and idx % self.args.eval_every == 0) or is_final
+            is_final = (offset == self.args.num_waves)
+            should_eval = (self.args.eval_every > 0 and step_num % self.args.eval_every == 0) or is_final
             if should_eval and current_adapter_name != "ep2":
                 self.ensure_serving_ready(min_minutes_needed=45.0)
                 eval_tag = f"eval64_{current_adapter_name}"
@@ -609,6 +644,7 @@ def main() -> None:
     parser.add_argument("--nersc-work", required=True, help="Relative path under $SCRATCH on Perlmutter")
     parser.add_argument("--gcp-run", required=True)
     parser.add_argument("--init-adapter", default=EP2_ADAPTER)
+    parser.add_argument("--start-step", type=int, default=0, help="Starting RL step index (e.g. 2 when resuming from rl_step_2)")
     parser.add_argument("--start-wave", type=int, default=1, help="First rl_train164 wave index (wave_00 used in Step 3.0)")
     parser.add_argument("--num-waves", type=int, default=8)
     parser.add_argument("--group-size", type=int, default=8)
