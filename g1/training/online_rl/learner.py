@@ -193,14 +193,26 @@ def gather_response_logprobs(
 ) -> torch.Tensor:
     """Extract exact FP32 per-token log-probabilities for ``response_len`` tokens starting at ``prompt_len``.
 
-    Causal LM convention: logit at position ``prompt_len - 1 + j`` predicts ``full_input_ids[0, prompt_len + j]``.
+    Supports BOTH:
+      - Full-sequence logits ``[1, P + L, V]`` (slices ``[P - 1 : P - 1 + L]``), AND
+      - Sliced logits from ``logits_to_keep = L + 1`` of shape ``[1, L + 1, V]`` (slices ``[:L]``),
+        which avoids projecting ~7,500 prompt tokens through the 248K-vocab lm_head (~10 GiB VRAM saved!).
     """
     if response_len <= 0:
         return torch.empty((0,), dtype=torch.float32, device=logits.device)
     if prompt_len < 1:
         raise ValueError(f"prompt_len must be >= 1, got {prompt_len}")
-    # Slice strictly to the response positions BEFORE FP32 log_softmax to save massive VRAM!
-    resp_logits = logits[0, prompt_len - 1 : prompt_len - 1 + response_len, :].float()  # [L, V]
+
+    seq_logits = int(logits.shape[1])
+    total_len = int(full_input_ids.shape[1])
+    if seq_logits == response_len + 1:
+        resp_logits = logits[0, :response_len, :].float()                                # [L, V]
+    elif seq_logits == total_len:
+        resp_logits = logits[0, prompt_len - 1 : prompt_len - 1 + response_len, :].float()
+    else:
+        raise ValueError(
+            f"Unexpected logits seq dim {seq_logits} (expected {response_len + 1} for sliced or {total_len} for full)"
+        )
     target_ids = full_input_ids[0, prompt_len : prompt_len + response_len].long()        # [L]
     log_probs = F.log_softmax(resp_logits, dim=-1)
     return log_probs.gather(-1, target_ids.unsqueeze(-1)).squeeze(-1)                    # [L]
@@ -386,7 +398,7 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
                 prompt_len_mismatches += 1
 
             peft_model.set_adapter("ref_ep2")
-            out_ref = peft_model(**inputs)
+            out_ref = peft_model(**inputs, logits_to_keep=r_len + 1)
             lp_ref = gather_response_logprobs(out_ref.logits, inputs["input_ids"], p_len, r_len).cpu()
             cached_ref_lps.append(lp_ref)
 
@@ -394,7 +406,7 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
                 lp_old = lp_ref
             else:
                 peft_model.set_adapter("policy")
-                out_old = peft_model(**inputs)
+                out_old = peft_model(**inputs, logits_to_keep=r_len + 1)
                 lp_old = gather_response_logprobs(out_old.logits, inputs["input_ids"], p_len, r_len).cpu()
             cached_old_lps.append(lp_old)
 
@@ -469,7 +481,7 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
             )
             with sync_ctx:
                 inputs = {k: v.to(device, non_blocking=True) for k, v in inputs_cpu.items()}
-                out = train_module(**inputs)
+                out = train_module(**inputs, logits_to_keep=r_len + 1)
                 cur_lp = gather_response_logprobs(out.logits, inputs["input_ids"], p_len, r_len)
                 res = compute_rloo_tis_turn_loss(
                     cur_logp=cur_lp,

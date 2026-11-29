@@ -96,11 +96,15 @@ def test_gather_response_logprobs_causal_shift_exact():
     logits[0, 3, 1] = 2.0
     full_ids = torch.tensor([[0, 1, 2, 4, 1]], dtype=torch.long)
     lps = gather_response_logprobs(logits, full_ids, prompt_len=3, response_len=2)
+    # Sliced logits (logits_to_keep = response_len + 1 = 3 -> last 3 positions [2, 3, 4]) must match bit-identically!
+    sliced_logits = logits[:, -(2 + 1):, :]
+    lps_sliced = gather_response_logprobs(sliced_logits, full_ids, prompt_len=3, response_len=2)
     expected_0 = torch.log_softmax(logits[0, 2].float(), dim=-1)[4]
     expected_1 = torch.log_softmax(logits[0, 3].float(), dim=-1)[1]
     assert lps.shape == (2,)
     assert lps[0].item() == pytest.approx(expected_0.item(), abs=1e-5)
     assert lps[1].item() == pytest.approx(expected_1.item(), abs=1e-5)
+    assert torch.equal(lps, lps_sliced)
 
 
 def test_prepare_active_rl_turns_and_balanced_ddp_sharding(tmp_path: Path):
