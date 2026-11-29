@@ -32,8 +32,8 @@ flowchart LR
     s0["Stage 0 (DONE)<br/>vLLM S-LoRA Parity<br/>DDP + Kernel Tuning"]
     s1["Stage 1 (DONE — 43.8%)<br/>Generalist LoRA SFT<br/>5K GPT-5.5 + &lt;think&gt;"]
     s2["Stage 2 (DONE — Scout Gate)<br/>router_lora 93.6% + multiapp scout<br/>Positive-SFT Saturation Proved"]
-    s3["Stage 3 (NEXT — from ep2)<br/>Online Multimodal LoRA GRPO<br/>Cognitive Hint Annealing (H -> 0)"]
-    s4["Stage 4 (PLANNED)<br/>Full eval328 Verification<br/>& Release"]
+    s3["Stage 3 (NEXT — from ep2)<br/>Online Multimodal LoRA RLOO-N + TIS<br/>Cognitive Hint Annealing (H -> 0)"]
+    s4["Stage 4 (PLANNED)<br/>Untouched test100 OOD + eval328<br/>& Release"]
 
     s0 --> s1 --> s2
     s1 --> s3 --> s4
