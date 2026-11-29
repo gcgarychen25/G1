@@ -55,7 +55,7 @@ for i in "${!GPU_INDICES[@]}"; do
     gid="${GPU_INDICES[$i]}"
     rport=$((BASE_PORT + i))
     BACKENDS+=("http://127.0.0.1:${rport}")
-    rcache="/tmp/vllm-s3rl-${SLURM_JOB_ID}-gpu${i}"
+    rcache="/tmp/vllm-s3rl-${USER}-gpu${i}"
     mkdir -p "$rcache/vllm" "$rcache/inductor" "$rcache/triton" "$rcache/flashinfer" "$rcache/xdg"
     echo "[$(date -u +%H:%M:%SZ)] Starting Stage3 RL vLLM replica $i on GPU $gid port $rport (cache=$rcache)"
     CUDA_VISIBLE_DEVICES="$gid" \

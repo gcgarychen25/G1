@@ -22,6 +22,15 @@ import time
 from typing import Any
 import uuid
 
+try:
+    from fastapi import FastAPI, HTTPException, Request
+    from fastapi.responses import JSONResponse
+except ImportError:  # pragma: no cover - local unit-test environments without fastapi
+    FastAPI = Any  # type: ignore[misc, assignment]
+    HTTPException = Exception  # type: ignore[misc, assignment]
+    Request = Any  # type: ignore[misc, assignment]
+    JSONResponse = Any  # type: ignore[misc, assignment]
+
 STOP_TOKEN_IDS = [248046, 248044]  # <|im_end|>, <|endoftext|>
 
 
@@ -194,8 +203,6 @@ class RLTurnRecorder:
 
 
 def build_app(args: argparse.Namespace):
-    from fastapi import FastAPI, HTTPException, Request
-    from fastapi.responses import JSONResponse
     from PIL import Image
     from vllm import SamplingParams
     from vllm.engine.arg_utils import AsyncEngineArgs
