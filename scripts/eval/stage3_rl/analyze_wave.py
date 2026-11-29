@@ -26,6 +26,12 @@ def _domain_from_task_id(task_id: str) -> str:
         body = task_id[len("osworld_"):]
         if "_" in body:
             return body.rsplit("_", 1)[0]
+    if task_id.startswith("synth_impress_"):
+        return "libreoffice_impress"
+    if task_id.startswith("synth_calc_"):
+        return "libreoffice_calc"
+    if task_id.startswith("synth_writer_"):
+        return "libreoffice_writer"
     return "unknown"
 
 
