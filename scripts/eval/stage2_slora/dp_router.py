@@ -26,6 +26,12 @@ from pathlib import Path
 import re
 import time
 
+try:
+    from fastapi import FastAPI, HTTPException, Request, Response
+    import httpx
+except ImportError:  # Allow importing pure parsing helpers on hosts without FastAPI
+    FastAPI = HTTPException = Request = Response = httpx = None  # type: ignore[assignment]
+
 ROUTER_PROMPT_TEMPLATE = (
     "You are a desktop task router. Given the user's task instruction and the initial desktop screenshot, "
     "classify the task into EXACTLY ONE category:\n"
@@ -89,8 +95,8 @@ def build_router(
     route_to_adapter: dict[str, str] | None = None,
     router_adapter: str = "base",
 ):
-    from fastapi import FastAPI, HTTPException, Request, Response
-    import httpx
+    if FastAPI is None or httpx is None:
+        raise RuntimeError("fastapi and httpx are required to run dp_router")
 
     inflight = [0] * len(backends)
     totals = [0] * len(backends)
