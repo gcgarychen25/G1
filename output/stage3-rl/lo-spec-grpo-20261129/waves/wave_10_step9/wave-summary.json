@@ -1,0 +1,202 @@
+{
+  "n_tasks": 16,
+  "n_rollouts_total": 128,
+  "n_rollouts_valid": 128,
+  "valid_rate_pct": 100.0,
+  "pass_at_1_pct": 52.34,
+  "mer_pct": 52.34,
+  "pass_at_g_pct": 87.5,
+  "headroom_pts": 35.16,
+  "rl_group_partition": {
+    "active_nonzero_var": 11,
+    "active_pct": 68.75,
+    "dead_zero_solves": 2,
+    "dead_zero_pct": 12.5,
+    "saturated_all_solved": 3,
+    "insufficient_valid": 0
+  },
+  "behavioral_canaries": {
+    "premature_done_count": 42,
+    "premature_done_of_failures_pct": 68.85,
+    "max_steps_loop_count": 19,
+    "max_steps_of_failures_pct": 31.15,
+    "total_turns": 2050,
+    "parse_error_turns": 0,
+    "parse_error_rate_pct": 0.0,
+    "mean_think_chars": 182.0,
+    "mean_turns_solved": 12.04,
+    "mean_turns_failed": 20.38
+  },
+  "per_domain": {
+    "libreoffice_calc": {
+      "tasks": 6,
+      "valid_rollouts": 48,
+      "solved_rollouts": 23,
+      "pass_at_g_tasks": 5,
+      "active_groups": 4,
+      "dead_zero_groups": 1
+    },
+    "libreoffice_impress": {
+      "tasks": 5,
+      "valid_rollouts": 40,
+      "solved_rollouts": 32,
+      "pass_at_g_tasks": 5,
+      "active_groups": 3,
+      "dead_zero_groups": 0
+    },
+    "libreoffice_writer": {
+      "tasks": 5,
+      "valid_rollouts": 40,
+      "solved_rollouts": 12,
+      "pass_at_g_tasks": 4,
+      "active_groups": 4,
+      "dead_zero_groups": 1
+    }
+  },
+  "per_task": [
+    {
+      "task_id": "synth_calc_f_calc_19__sort_by_revenue_desc_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 8,
+      "mean_return": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "synth_calc_f_calc_26__sheet_rename_q1_summary_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 6,
+      "mean_return": 0.75,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_41__groupby_dept_cost_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_calc_f_calc_47__derived_average_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 4,
+      "mean_return": 0.5,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_5__total_row_amount_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 3,
+      "mean_return": 0.375,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_75__derived_per_device_fee_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 2,
+      "mean_return": 0.25,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_impress_d_imp_09__title_color_2x2_0001",
+      "domain": "libreoffice_impress",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 8,
+      "mean_return": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "synth_impress_d_imp_14__bg_color_pagenum_0002",
+      "domain": "libreoffice_impress",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 8,
+      "mean_return": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "synth_impress_d_imp_22__title_size_to4_0002",
+      "domain": "libreoffice_impress",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 7,
+      "mean_return": 0.875,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_impress_d_imp_34__title_color_fb6_0002",
+      "domain": "libreoffice_impress",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 5,
+      "mean_return": 0.625,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_impress_d_imp_76__doc_wide_title_bold_to_0002",
+      "domain": "libreoffice_impress",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 4,
+      "mean_return": 0.5,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_writer_f_writer_47__compound_double_spacing_two_paras_0001",
+      "domain": "libreoffice_writer",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_writer_f_writer_57__underline_quote_alice_0001",
+      "domain": "libreoffice_writer",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 1,
+      "mean_return": 0.125,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_writer_f_writer_69__doc_font_0002",
+      "domain": "libreoffice_writer",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 7,
+      "mean_return": 0.875,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_writer_f_writer_81__insert_image_0001",
+      "domain": "libreoffice_writer",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 1,
+      "mean_return": 0.125,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_writer_f_writer_94__subscript_chem_0001",
+      "domain": "libreoffice_writer",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 3,
+      "mean_return": 0.375,
+      "status": "active"
+    }
+  ]
+}
