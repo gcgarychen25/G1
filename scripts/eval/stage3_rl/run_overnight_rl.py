@@ -433,10 +433,19 @@ class OvernightSession:
             if summary_path.is_file():
                 summary = json.loads(summary_path.read_text(encoding="utf-8"))
                 summary["driver_rc"] = res.returncode
-                if summary.get("n_rollouts_valid", 0) > 0:
+                valid_pct = float(summary.get("valid_rate_pct", 0.0))
+                if res.returncode == 0 and summary.get("n_rollouts_valid", 0) > 0 and valid_pct >= 80.0:
                     return summary
+                if attempt >= max_attempts and summary.get("n_rollouts_valid", 0) > 0:
+                    return summary
+                log(
+                    f"Partial/interrupted GCP/IAP attempt {attempt}/{max_attempts} on {wave_tag} "
+                    f"(rc={res.returncode}, valid={summary.get('n_rollouts_valid', 0)}/{summary.get('n_rollouts_total', 0)}, "
+                    f"valid_rate={valid_pct}%); recycling remote partial dir and retrying..."
+                )
             if attempt < max_attempts:
-                log(f"Transient GCP/IAP failure on {wave_tag} (rc={res.returncode}, no valid wave-summary.json); retrying in 20s...")
+                log(f"Transient GCP/IAP failure on {wave_tag} (rc={res.returncode}); retrying in 20s...")
+                self.stop_gcp_vm_for_idle()
                 time.sleep(20)
         raise RuntimeError(f"Wave {wave_tag} failed after {max_attempts} attempts (last rc={last_rc})")
 

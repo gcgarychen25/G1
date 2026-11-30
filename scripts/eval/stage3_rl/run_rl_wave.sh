@@ -26,7 +26,7 @@ stage="$(cd "$(dirname "$0")" && pwd)"
 vm=g1-harbor-cpu
 cloud=(--project=your-gcp-project-1 --zone=us-central1-a --quiet)
 nssh=(ssh -o BatchMode=yes -o ForwardAgent=no -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 perlmutter)
-gssh=(gcloud compute ssh "$vm" "${cloud[@]}" --tunnel-through-iap --strict-host-key-checking=yes --ssh-flag='-o ConnectTimeout=15' --ssh-flag='-o ServerAliveInterval=30' --ssh-flag='-o ServerAliveCountMax=3')
+gssh=(gcloud compute ssh "$vm" "${cloud[@]}" --tunnel-through-iap --strict-host-key-checking=yes --ssh-flag='-o ConnectTimeout=25' --ssh-flag='-o ServerAliveInterval=30' --ssh-flag='-o ServerAliveCountMax=10' --ssh-flag='-o TCPKeepAlive=yes')
 
 read -r job_id nersc_work gcp_run listen_port < <(python3 - "$run_dir/session.json" << 'PY'
 import json, sys

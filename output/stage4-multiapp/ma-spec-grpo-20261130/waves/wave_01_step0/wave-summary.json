@@ -1,0 +1,186 @@
+{
+  "n_tasks": 16,
+  "n_rollouts_total": 128,
+  "n_rollouts_valid": 128,
+  "valid_rate_pct": 100.0,
+  "pass_at_1_pct": 39.06,
+  "mer_pct": 39.06,
+  "pass_at_g_pct": 68.75,
+  "headroom_pts": 29.69,
+  "rl_group_partition": {
+    "active_nonzero_var": 8,
+    "active_pct": 50.0,
+    "dead_zero_solves": 5,
+    "dead_zero_pct": 31.25,
+    "saturated_all_solved": 3,
+    "insufficient_valid": 0
+  },
+  "behavioral_canaries": {
+    "premature_done_count": 54,
+    "premature_done_of_failures_pct": 69.23,
+    "max_steps_loop_count": 24,
+    "max_steps_of_failures_pct": 30.77,
+    "total_turns": 1833,
+    "parse_error_turns": 0,
+    "parse_error_rate_pct": 0.0,
+    "mean_think_chars": 212.5,
+    "mean_turns_solved": 8.54,
+    "mean_turns_failed": 18.03
+  },
+  "per_domain": {
+    "unknown": {
+      "tasks": 16,
+      "valid_rollouts": 128,
+      "solved_rollouts": 50,
+      "pass_at_g_tasks": 11,
+      "active_groups": 8,
+      "dead_zero_groups": 5
+    }
+  },
+  "per_task": [
+    {
+      "task_id": "g1_ma_bridge_calc_doc_spec_cafe_margin_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 4,
+      "mean_return": 0.5,
+      "status": "active"
+    },
+    {
+      "task_id": "g1_ma_bridge_calc_doc_spec_fleet_fuel_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 4,
+      "mean_return": 0.5,
+      "status": "active"
+    },
+    {
+      "task_id": "g1_ma_bridge_chrome_html_csv_bike_inventory_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "g1_ma_bridge_chrome_spec_tabs_garden_tabs_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 3,
+      "mean_return": 0.375,
+      "status": "active"
+    },
+    {
+      "task_id": "g1_ma_bridge_img_spec_resize_thumb_square_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 5,
+      "mean_return": 0.625,
+      "status": "active"
+    },
+    {
+      "task_id": "g1_ma_bridge_impress_to_doc_marine_notes_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "g1_ma_bridge_tb_extract_txt_parcel_tracking_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 2,
+      "mean_return": 0.25,
+      "status": "active"
+    },
+    {
+      "task_id": "g1_ma_bridge_tb_to_chrome_notice_link_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "g1_ma_bridge_writer_merge_txt_workshop_guide_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 1,
+      "mean_return": 0.125,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_apps_asset_csv_to_xlsx_state_income_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 8,
+      "mean_return": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "synth_apps_multi_code_to_docx_chi_mux_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_apps_multi_compare_pdfs_merge_three_papers_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 8,
+      "mean_return": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "synth_apps_multi_image_list_food_collection_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 8,
+      "mean_return": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "synth_apps_multi_pytest_fix_dict_merge_0002",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 3,
+      "mean_return": 0.375,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_apps_multi_tabs_open_earth_pair_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_apps_shell_grep_holmes_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 4,
+      "mean_return": 0.5,
+      "status": "active"
+    }
+  ]
+}
