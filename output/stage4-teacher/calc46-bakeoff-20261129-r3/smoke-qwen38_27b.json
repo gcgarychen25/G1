@@ -1,0 +1,29 @@
+{
+  "arm": "qwen38_27b",
+  "enable_thinking": false,
+  "gen_latency_s": 2.095,
+  "meta_info": {
+    "request_id": "req-b288460066464f3aae0a32c6d8970152",
+    "finish_reason": {
+      "type": "stop"
+    },
+    "prompt_tokens": 2143,
+    "completion_tokens": 40,
+    "served_name": "qwen38_27b",
+    "latency_s": 2.039,
+    "has_logprobs": true
+  },
+  "has_tool_call": true,
+  "has_think_close": true,
+  "text_preview": "<tool_call>\n<function=computer_use><parameter=action>\nleft_click\n</parameter><parameter=coordinate>\n[100, 100]</parameter></function></tool_call>",
+  "opd_prompt_logprobs_probe": {
+    "ok": true,
+    "served_name": "qwen38_27b",
+    "prompt_tokens": 2182,
+    "scored_positions": 2181,
+    "requested_k": 20,
+    "returned_k_last_pos": 20,
+    "latency_s": 1.237,
+    "prefill_tok_per_s": 1763.9
+  }
+}

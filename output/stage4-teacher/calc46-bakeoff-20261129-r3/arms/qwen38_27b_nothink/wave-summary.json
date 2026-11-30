@@ -1,0 +1,456 @@
+{
+  "n_tasks": 46,
+  "n_rollouts_total": 46,
+  "n_rollouts_valid": 46,
+  "valid_rate_pct": 100.0,
+  "pass_at_1_pct": 39.13,
+  "mer_pct": 39.13,
+  "pass_at_g_pct": 39.13,
+  "headroom_pts": 0.0,
+  "rl_group_partition": {
+    "active_nonzero_var": 0,
+    "active_pct": 0.0,
+    "dead_zero_solves": 0,
+    "dead_zero_pct": 0.0,
+    "saturated_all_solved": 0,
+    "insufficient_valid": 46
+  },
+  "behavioral_canaries": {
+    "premature_done_count": 23,
+    "premature_done_of_failures_pct": 82.14,
+    "max_steps_loop_count": 5,
+    "max_steps_of_failures_pct": 17.86,
+    "total_turns": 642,
+    "parse_error_turns": 10,
+    "parse_error_rate_pct": 1.558,
+    "mean_think_chars": 0,
+    "mean_turns_solved": 11.56,
+    "mean_turns_failed": 15.5
+  },
+  "per_domain": {
+    "libreoffice_calc": {
+      "tasks": 46,
+      "valid_rollouts": 46,
+      "solved_rollouts": 18,
+      "pass_at_g_tasks": 18,
+      "active_groups": 0,
+      "dead_zero_groups": 0
+    }
+  },
+  "per_task": [
+    {
+      "task_id": "osworld_libreoffice_calc_01b269ae",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_0326d92d",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_035f41ba",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_04d9aeaf",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_0a2e43bf",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_0bf05a7d",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_0cecd4f3",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_12382c62",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_1273e544",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_1334ca3e",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_1954cced",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_1d17d234",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_1de60575",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_1e8df695",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_21ab7b40",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_21df9241",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_26a8440e",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_30e3e107",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_347ef137",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_357ef137",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_37608790",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_3a7c8185",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_3aaa4e37",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_4172ea6e",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_4188d3a4",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_42e0a640",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_4de54231",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_4e6fcf72",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_4f07fbe9",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_51719eea",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_51b11269",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_535364ea",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_6054afcb",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_6e99a1ad",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_7a4e4bc8",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_7e429b8d",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_7efeb4b1",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_8b1ce5f2",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_a01fbce3",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_a9f325aa",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_aa3a8974",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_abed40dc",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_d681960f",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_eb03d19a",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_ecb0df7a",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 1,
+      "mean_return": 1.0,
+      "status": "insufficient_valid"
+    },
+    {
+      "task_id": "osworld_libreoffice_calc_f9584479",
+      "domain": "libreoffice_calc",
+      "group_total": 1,
+      "valid": 1,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "insufficient_valid"
+    }
+  ]
+}

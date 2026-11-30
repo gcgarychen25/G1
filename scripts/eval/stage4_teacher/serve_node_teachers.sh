@@ -38,12 +38,15 @@ SMI_PID=$!
 PIDS=()
 stop_phase_procs() {
     for p in "${PIDS[@]:-}"; do
+        pkill -TERM -P "$p" 2>/dev/null || true
         kill -TERM "$p" 2>/dev/null || true
     done
     sleep 3
     for p in "${PIDS[@]:-}"; do
+        pkill -KILL -P "$p" 2>/dev/null || true
         kill -KILL "$p" 2>/dev/null || true
     done
+    pkill -KILL -f "VLLM::EngineCore|VLLM::Worker_|serve_teacher_vllm.py|dp_router.py" 2>/dev/null || true
     wait "${PIDS[@]:-}" 2>/dev/null || true
     PIDS=()
 }

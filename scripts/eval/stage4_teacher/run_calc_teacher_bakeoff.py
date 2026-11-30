@@ -202,7 +202,8 @@ class TeacherBakeoffSession:
         while time.monotonic() - t0 < timeout_s:
             out = nersc_exec(
                 f'if [ -f "$SCRATCH/{self.nersc_work}/ready-{arm}" ]; then cat "$SCRATCH/{self.nersc_work}/ready-{arm}"; '
-                f'else squeue -h -j {self.slurm_job_id} -o "STATE:%T %M %R" 2>/dev/null || echo "STATE:GONE"; fi',
+                f'else st=$(squeue -h -j {self.slurm_job_id} -o "%T %M %R" 2>/dev/null | head -n 1); '
+                f'if [ -n "$st" ]; then echo "STATE:$st"; else echo "STATE:GONE"; fi; fi',
                 check=False, timeout=45,
             )
             lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
@@ -457,7 +458,18 @@ sudo -n env \
             },
             "arms": {},
         }
-        for arm_id, s in self.results.items():
+        # Include any previously completed arms in self.run_dir/arms/*/wave-summary.json
+        all_arms = dict(self.results)
+        arms_root = self.run_dir / "arms"
+        if arms_root.exists():
+            for adir in sorted(arms_root.iterdir()):
+                sp = adir / "wave-summary.json"
+                if sp.exists() and adir.name not in all_arms:
+                    try:
+                        all_arms[adir.name] = json.loads(sp.read_text(encoding="utf-8"))
+                    except Exception:
+                        pass
+        for arm_id, s in all_arms.items():
             tm = {x["task_id"]: x for x in s["per_task"]}
             wins_ep2 = sum(1 for tid in ep2_calc if ep2_calc[tid]["solved"] == 0 and tm.get(tid, {}).get("solved", 0) >= 1)
             loss_ep2 = sum(1 for tid in ep2_calc if ep2_calc[tid]["solved"] >= 1 and tm.get(tid, {}).get("solved", 0) == 0)
