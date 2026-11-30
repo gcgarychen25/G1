@@ -51,6 +51,12 @@ def log(msg: str) -> None:
     print(f"[{ts}] {msg}", flush=True)
 
 
+def atomic_write(path: Path, text: str) -> None:
+    tmp = path.parent / f".{path.name}.{os.getpid()}.{secrets.token_hex(4)}.tmp"
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def run_cmd(cmd: list[str], *, check: bool = True, timeout: int | None = None, capture: bool = True, input_bytes: bytes | None = None):
     env = os.environ.copy()
     env["CLOUDSDK_CORE_DISABLE_PROMPTS"] = "1"
@@ -158,7 +164,7 @@ class TeacherBakeoffSession:
                 if len(parts) >= 2 and parts[0].isdigit():
                     jid = parts[0]
                     self.slurm_job_id = jid
-                    (self.run_dir / "slurm_job_id.txt").write_text(jid + "\n", encoding="utf-8")
+                    atomic_write(self.run_dir / "slurm_job_id.log", jid + "\n")
                     log(f"Allocated 4x A100-80GB interactive Slurm job={jid} state={parts[1]} node={parts[2] if len(parts) > 2 else '?'}")
                     return jid
             time.sleep(3)
@@ -239,9 +245,9 @@ class TeacherBakeoffSession:
             ],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
-        arm_file = self.run_dir / "current-arm.txt"
+        arm_file = self.run_dir / "current-arm.log"
         if not arm_file.exists():
-            arm_file.write_text("init\n", encoding="utf-8")
+            atomic_write(arm_file, "init\n")
         relay_log = (self.run_dir / "relay.log").open("ab")
         self.relay_proc = subprocess.Popen(
             [
@@ -344,7 +350,7 @@ print(f"STAGED_CALC46 rows={len(calc)} path={dst}")
     def run_arm(self, arm_id: str, served_name: str, yaml_name: str, concurrency: int = 32, boot_par: int = 8) -> dict[str, Any]:
         arm_dir = self.run_dir / "arms" / arm_id
         arm_dir.mkdir(parents=True, exist_ok=True)
-        (self.run_dir / "current-arm.txt").write_text(f"{arm_id}\n", encoding="utf-8")
+        atomic_write(self.run_dir / "current-arm.log", f"{arm_id}\n")
         rport = self.args.relay_port
 
         self.prune_gcp_docker()
@@ -465,7 +471,7 @@ sudo -n env \
                 "solved_step12_regressions": f"{solved_regr}/{len(regr_ids)}",
             }
         out_p = self.run_dir / "bakeoff-summary.json"
-        out_p.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        atomic_write(out_p, json.dumps(report, indent=2) + "\n")
         log(f"Wrote bakeoff-summary.json -> {out_p}")
 
     def teardown(self) -> None:

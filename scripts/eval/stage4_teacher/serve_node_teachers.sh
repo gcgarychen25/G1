@@ -158,7 +158,7 @@ wait_for_done() {
 # PHASE 1: Qwen3.8-27B (auto DP=4 x TP=1 on 80GB, or DP=2 x TP=2 on 40GB)
 # =====================================================================
 if [[ ! -f "$WORK/skip-qwen38_27b" ]]; then
-    GPU_MEM_MIB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | head -n 1 | tr -d ' ')
+    GPU_MEM_MIB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | awk 'NR==1{m=$1} END{print m}')
     if (( GPU_MEM_MIB >= 70000 )); then
         TP_27B=1
         GROUPS=("0" "1" "2" "3")
