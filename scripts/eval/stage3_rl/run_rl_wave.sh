@@ -82,11 +82,20 @@ cleanup_remote() {
 }
 trap cleanup_remote EXIT
 cd "\$suite"
+runner="\$stage/run_rollout_hardened.py"
+extra_jsonl=""
+if [ -f "\$stage/run_rollout_stage4.py" ]; then
+    runner="\$stage/run_rollout_stage4.py"
+fi
+if [ -f "\$stage/g1_extra_tasks.jsonl" ]; then
+    extra_jsonl="\$stage/g1_extra_tasks.jsonl"
+fi
 sudo -n env \
     HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONUNBUFFERED=1 \
     G1_BOOT_PARALLELISM=$boot_par G1_CDP_MAX_ATTEMPTS=25 G1_CDP_RETRY_SLEEP_S=2.0 \
+    G1_EXTRA_TASKS_JSONL="\$extra_jsonl" \
     timeout --signal=TERM --kill-after=30 4800 \
-    "\$suite/.venv/bin/python" "\$stage/run_rollout_hardened.py" \
+    "\$suite/.venv/bin/python" "\$runner" \
     --model-id Qwen/Qwen3.5-4B --model-path "\$proc" \
     --env-id lite.osworld --sglang-server-url http://127.0.0.1:30012 \
     --prompt-data "\$stage/$remote_parquet" \

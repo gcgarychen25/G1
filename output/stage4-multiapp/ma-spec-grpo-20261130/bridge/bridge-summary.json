@@ -1,0 +1,26 @@
+{
+  "n_tasks": 80,
+  "jsonl_sha256": "5733aa05fcc22564263bd99ff1410c4bf7eb0f1fe50cd264cbf311ff78b5ad45",
+  "by_bucket": {
+    "chrome_browser_cross": 26,
+    "calc_cross_app": 16,
+    "writer_doc_cross": 14,
+    "thunderbird_cross": 12,
+    "image_impress_cross": 12
+  },
+  "by_tier": {
+    "L1": 40,
+    "L2": 40
+  },
+  "by_eval_func": {
+    "compare_csv": 8,
+    "compare_table": 26,
+    "compare_docx_files_and_ignore_new_lines": 20,
+    "is_expected_tabs": 6,
+    "compare_docx_tables": 4,
+    "compare_archive": 4,
+    "compare_text_file": 6,
+    "check_image_size": 6
+  },
+  "zero_overlap_checked": true
+}

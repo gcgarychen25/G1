@@ -1,0 +1,529 @@
+{
+  "schema_version": "g1.stage4.multiapp_bridged_waves.v1",
+  "seed": 42,
+  "num_waves": 12,
+  "wave_size": 16,
+  "total_unique_tasks": 192,
+  "zero_overlap_eval_verified": true,
+  "eval_ma_count": 90,
+  "bridge_jsonl_sha256": "5733aa05fcc22564263bd99ff1410c4bf7eb0f1fe50cd264cbf311ff78b5ad45",
+  "bridge_verified_count": 80,
+  "dropped_counts": {
+    "photo_clone": 106,
+    "free_prose_exact": 4,
+    "tool_leak": 17,
+    "free_prose_3app": 7,
+    "eval_mimicry": 55
+  },
+  "overall_source_counts": {
+    "train.synth": 116,
+    "g1_bridge": 76
+  },
+  "overall_bucket_counts": {
+    "python_vscode": 17,
+    "chrome_browser_cross": 28,
+    "calc_cross_app": 46,
+    "pdf_pipeline": 14,
+    "image_impress_cross": 24,
+    "thunderbird_cross": 12,
+    "writer_doc_cross": 27,
+    "shell_files_archive": 24
+  },
+  "waves": [
+    {
+      "wave_idx": 1,
+      "phase": "L1_bridge_anneal",
+      "file": "multiapp_waves/wave_01.parquet",
+      "n_tasks": 16,
+      "source_counts": {
+        "train.synth": 7,
+        "g1_bridge": 9
+      },
+      "tier_counts": {
+        "S": 7,
+        "L1": 9
+      },
+      "bucket_counts": {
+        "python_vscode": 1,
+        "chrome_browser_cross": 3,
+        "calc_cross_app": 3,
+        "pdf_pipeline": 1,
+        "image_impress_cross": 3,
+        "thunderbird_cross": 2,
+        "writer_doc_cross": 2,
+        "shell_files_archive": 1
+      },
+      "task_ids": [
+        "synth_apps_multi_pytest_fix_dict_merge_0002",
+        "g1_ma_bridge_chrome_html_csv_bike_inventory_0001",
+        "synth_apps_multi_tabs_open_earth_pair_0001",
+        "g1_ma_bridge_calc_doc_spec_cafe_margin_0001",
+        "g1_ma_bridge_chrome_spec_tabs_garden_tabs_0001",
+        "synth_apps_multi_compare_pdfs_merge_three_papers_0001",
+        "synth_apps_asset_csv_to_xlsx_state_income_0001",
+        "synth_apps_multi_image_list_food_collection_0001",
+        "g1_ma_bridge_tb_extract_txt_parcel_tracking_0001",
+        "g1_ma_bridge_img_spec_resize_thumb_square_0001",
+        "synth_apps_multi_code_to_docx_chi_mux_0001",
+        "g1_ma_bridge_writer_merge_txt_workshop_guide_0001",
+        "g1_ma_bridge_calc_doc_spec_fleet_fuel_0001",
+        "g1_ma_bridge_tb_to_chrome_notice_link_0001",
+        "synth_apps_shell_grep_holmes_0001",
+        "g1_ma_bridge_impress_to_doc_marine_notes_0001"
+      ]
+    },
+    {
+      "wave_idx": 2,
+      "phase": "L1_bridge_anneal",
+      "file": "multiapp_waves/wave_02.parquet",
+      "n_tasks": 16,
+      "source_counts": {
+        "train.synth": 7,
+        "g1_bridge": 9
+      },
+      "tier_counts": {
+        "S": 7,
+        "L1": 9
+      },
+      "bucket_counts": {
+        "writer_doc_cross": 3,
+        "calc_cross_app": 3,
+        "chrome_browser_cross": 3,
+        "pdf_pipeline": 1,
+        "python_vscode": 1,
+        "image_impress_cross": 3,
+        "thunderbird_cross": 1,
+        "shell_files_archive": 1
+      },
+      "task_ids": [
+        "synth_apps_txt_to_docx_coffee_0002",
+        "g1_ma_bridge_writer_merge_txt_sprint_log_0001",
+        "g1_ma_bridge_writer_json_docx_speakers_json_0001",
+        "g1_ma_bridge_calc_to_docx_tbl_open_labs_docx_0001",
+        "synth_apps_multi_tabs_open_tech_pair_0001",
+        "g1_ma_bridge_chrome_html_csv_botanical_hours_0001",
+        "synth_apps_multi_compare_table_dept_subset_0001",
+        "synth_apps_multi_xlsx_to_pdf_inventory_0001",
+        "synth_apps_multi_pytest_fix_add_function_0001",
+        "g1_ma_bridge_impress_to_doc_bakery_notes_0001",
+        "synth_apps_multi_check_image_file_size_compress_pizza_0001",
+        "g1_ma_bridge_calc_to_docx_tbl_top_trails_docx_0001",
+        "g1_ma_bridge_tb_extract_txt_workshop_rooms_0001",
+        "g1_ma_bridge_chrome_spec_tabs_ocean_tabs_0001",
+        "synth_apps_extract_targz_0001",
+        "g1_ma_bridge_img_spec_resize_icon_scale_0001"
+      ]
+    },
+    {
+      "wave_idx": 3,
+      "phase": "L1_bridge_anneal",
+      "file": "multiapp_waves/wave_03.parquet",
+      "n_tasks": 16,
+      "source_counts": {
+        "g1_bridge": 9,
+        "train.synth": 7
+      },
+      "tier_counts": {
+        "L1": 9,
+        "S": 7
+      },
+      "bucket_counts": {
+        "chrome_browser_cross": 3,
+        "calc_cross_app": 3,
+        "thunderbird_cross": 2,
+        "image_impress_cross": 2,
+        "pdf_pipeline": 1,
+        "shell_files_archive": 1,
+        "writer_doc_cross": 3,
+        "python_vscode": 1
+      },
+      "task_ids": [
+        "g1_ma_bridge_chrome_html_csv_bakery_menu_0001",
+        "g1_ma_bridge_chrome_html_csv_ferry_schedule_0001",
+        "synth_apps_multi_csv_to_docx_table_us_state_income_0001",
+        "g1_ma_bridge_tb_to_chrome_schedule_link_0001",
+        "synth_apps_multi_image_list_energy_collection_0001",
+        "g1_ma_bridge_calc_to_docx_tbl_active_clubs_docx_0001",
+        "g1_ma_bridge_calc_doc_spec_studio_append_0001",
+        "synth_apps_multi_compare_pdfs_extract_first_page_pix2pix_0002",
+        "synth_apps_extract_targz_0002",
+        "g1_ma_bridge_writer_merge_txt_museum_tour_0001",
+        "synth_apps_multi_tabs_open_science_pair_0001",
+        "g1_ma_bridge_writer_json_docx_instruments_json_0001",
+        "g1_ma_bridge_tb_extract_txt_permit_nums_0001",
+        "synth_apps_multi_compare_python_pure_text_fizzbuzz_0001",
+        "g1_ma_bridge_img_spec_resize_banner_resize_0001",
+        "synth_apps_multi_code_to_docx_tokio_lib_0001"
+      ]
+    },
+    {
+      "wave_idx": 4,
+      "phase": "L1_bridge_anneal",
+      "file": "multiapp_waves/wave_04.parquet",
+      "n_tasks": 16,
+      "source_counts": {
+        "g1_bridge": 9,
+        "train.synth": 7
+      },
+      "tier_counts": {
+        "L1": 9,
+        "S": 7
+      },
+      "bucket_counts": {
+        "chrome_browser_cross": 3,
+        "calc_cross_app": 3,
+        "image_impress_cross": 2,
+        "writer_doc_cross": 4,
+        "shell_files_archive": 1,
+        "pdf_pipeline": 1,
+        "thunderbird_cross": 1,
+        "python_vscode": 1
+      },
+      "task_ids": [
+        "g1_ma_bridge_chrome_html_csv_trail_guide_0001",
+        "synth_apps_multi_tabs_open_landmark_pair_0001",
+        "synth_apps_xlsx_to_docx_table_us_gdp_0001",
+        "g1_ma_bridge_calc_to_docx_tbl_in_stock_docx_0001",
+        "synth_apps_multi_image_list_industrial_collection_0001",
+        "g1_ma_bridge_calc_doc_spec_hardware_total_0001",
+        "g1_ma_bridge_chrome_spec_tabs_planet_tabs_0001",
+        "g1_ma_bridge_writer_merge_txt_recipe_book_0001",
+        "synth_apps_txt_to_docx_solar_system_0001",
+        "synth_apps_multi_html_fact_count_engineering_employees_0001",
+        "g1_ma_bridge_writer_merge_txt_concert_notes_0001",
+        "synth_apps_multi_compare_pdfs_merge_attention_bert_0002",
+        "g1_ma_bridge_tb_extract_txt_events_codes_0001",
+        "g1_ma_bridge_impress_to_doc_solar_notes_0001",
+        "g1_ma_bridge_writer_merge_txt_field_notes_0001",
+        "synth_apps_multi_pytest_fix_is_palindrome_0001"
+      ]
+    },
+    {
+      "wave_idx": 5,
+      "phase": "eval_matched_bridge",
+      "file": "multiapp_waves/wave_05.parquet",
+      "n_tasks": 16,
+      "source_counts": {
+        "train.synth": 11,
+        "g1_bridge": 5
+      },
+      "tier_counts": {
+        "S": 11,
+        "L2": 5
+      },
+      "bucket_counts": {
+        "image_impress_cross": 3,
+        "chrome_browser_cross": 3,
+        "pdf_pipeline": 2,
+        "writer_doc_cross": 2,
+        "shell_files_archive": 1,
+        "thunderbird_cross": 1,
+        "calc_cross_app": 3,
+        "python_vscode": 1
+      },
+      "task_ids": [
+        "synth_apps_multi_image_list_education_collection_0001",
+        "g1_ma_bridge_impress_to_doc_robotics_text_0001",
+        "synth_apps_multi_tabs_open_culture_pair_0001",
+        "synth_apps_multi_compare_pdfs_extract_pages_gpt3_2to5_0001",
+        "synth_apps_multi_compare_pdfs_extract_pages_bert_0001",
+        "g1_ma_bridge_writer_doc_zip_essay_pack_0001",
+        "synth_apps_multi_tabs_open_food_pair_0001",
+        "synth_apps_txt_to_docx_octopus_0001",
+        "g1_ma_bridge_chrome_html_xlsx_robotics_parts_0001",
+        "synth_apps_multi_diff_text_reverse_lines_0001",
+        "g1_ma_bridge_tb_to_calc_catering_order_0001",
+        "synth_apps_multi_compare_pdf_images_attention_p1_0001",
+        "g1_ma_bridge_calc_doc_spec_library_overdue_0001",
+        "synth_apps_csv_to_xlsx_us_gdp_0001",
+        "synth_apps_asset_csv_to_xlsx_state_income_0002",
+        "synth_apps_multi_pytest_fix_max_in_list_0001"
+      ]
+    },
+    {
+      "wave_idx": 6,
+      "phase": "eval_matched_bridge",
+      "file": "multiapp_waves/wave_06.parquet",
+      "n_tasks": 16,
+      "source_counts": {
+        "train.synth": 11,
+        "g1_bridge": 5
+      },
+      "tier_counts": {
+        "S": 11,
+        "L2": 5
+      },
+      "bucket_counts": {
+        "python_vscode": 2,
+        "image_impress_cross": 3,
+        "writer_doc_cross": 3,
+        "calc_cross_app": 3,
+        "shell_files_archive": 2,
+        "pdf_pipeline": 1,
+        "chrome_browser_cross": 1,
+        "thunderbird_cross": 1
+      },
+      "task_ids": [
+        "synth_apps_multi_pytest_fix_factorial_0001",
+        "synth_apps_multi_compare_audios_sine_440_0001",
+        "synth_apps_txt_to_docx_eiffel_tower_0001",
+        "synth_apps_xlsx_to_docx_table_world_gdp_0001",
+        "synth_apps_multi_diff_text_sed_replace_lines_0001",
+        "synth_apps_multi_docx_to_pdf_policy_memo_0001",
+        "g1_ma_bridge_chrome_html_docx_radio_shows_0001",
+        "g1_ma_bridge_writer_doc_zip_lab_pack_0001",
+        "g1_ma_bridge_tb_to_calc_studio_booking_0001",
+        "synth_apps_multi_code_to_docx_express_index_0001",
+        "synth_apps_multi_image_list_portrait_collection_0001",
+        "g1_ma_bridge_img_spec_resize_cover_docx_spec_0001",
+        "g1_ma_bridge_calc_csv_merge_warehouse_append_0001",
+        "synth_apps_shell_tr_lower_0001",
+        "synth_apps_multi_csv_concat_fred_3way_economic_0001",
+        "synth_apps_multi_check_direct_json_object_user_summary_0001"
+      ]
+    },
+    {
+      "wave_idx": 7,
+      "phase": "eval_matched_bridge",
+      "file": "multiapp_waves/wave_07.parquet",
+      "n_tasks": 16,
+      "source_counts": {
+        "train.synth": 11,
+        "g1_bridge": 5
+      },
+      "tier_counts": {
+        "S": 11,
+        "L2": 5
+      },
+      "bucket_counts": {
+        "image_impress_cross": 2,
+        "python_vscode": 2,
+        "writer_doc_cross": 3,
+        "chrome_browser_cross": 1,
+        "pdf_pipeline": 2,
+        "calc_cross_app": 3,
+        "shell_files_archive": 2,
+        "thunderbird_cross": 1
+      },
+      "task_ids": [
+        "synth_apps_multi_check_image_size_resize_pizza_0001",
+        "synth_apps_multi_pytest_fix_sort_by_length_0002",
+        "synth_apps_multi_pytest_fix_fibonacci_0001",
+        "g1_ma_bridge_img_spec_resize_avatar_docx_spec_0001",
+        "synth_apps_multi_compare_docx_ignore_blanks_meeting_0001",
+        "g1_ma_bridge_chrome_html_docx_clinic_hours_0001",
+        "synth_apps_multi_compare_pdfs_extract_first_page_attention_0001",
+        "g1_ma_bridge_calc_doc_spec_garden_discount_0001",
+        "synth_apps_xlsx_to_docx_table_us_population_0001",
+        "synth_apps_multi_code_to_docx_gin_handler_0001",
+        "g1_ma_bridge_writer_json_docx_orders_json_0001",
+        "synth_apps_multi_compare_pdfs_extract_pages_bert_2to4_0002",
+        "synth_apps_csv_to_xlsx_world_gdp_0001",
+        "synth_apps_multi_exact_match_max_temperature_0001",
+        "g1_ma_bridge_tb_to_calc_lab_supply_0001",
+        "synth_apps_asset_grep_g7_world_gdp_0001"
+      ]
+    },
+    {
+      "wave_idx": 8,
+      "phase": "eval_matched_bridge",
+      "file": "multiapp_waves/wave_08.parquet",
+      "n_tasks": 16,
+      "source_counts": {
+        "g1_bridge": 5,
+        "train.synth": 11
+      },
+      "tier_counts": {
+        "L2": 5,
+        "S": 11
+      },
+      "bucket_counts": {
+        "writer_doc_cross": 3,
+        "thunderbird_cross": 1,
+        "image_impress_cross": 3,
+        "chrome_browser_cross": 1,
+        "python_vscode": 2,
+        "calc_cross_app": 2,
+        "shell_files_archive": 2,
+        "pdf_pipeline": 2
+      },
+      "task_ids": [
+        "g1_ma_bridge_writer_json_docx_fleet_json_0001",
+        "g1_ma_bridge_tb_to_calc_bike_repair_0001",
+        "synth_apps_multi_image_list_product_collection_0001",
+        "synth_apps_txt_to_docx_coffee_0001",
+        "g1_ma_bridge_chrome_html_xlsx_marine_samples_0001",
+        "g1_ma_bridge_impress_to_doc_museum_text_0001",
+        "synth_apps_multi_pytest_fix_dict_merge_0001",
+        "g1_ma_bridge_calc_doc_spec_clinic_bonus_0001",
+        "synth_apps_multi_exact_match_unique_dept_count_0001",
+        "synth_apps_multi_compare_pdfs_extract_first_page_pix2pix_0001",
+        "synth_apps_multi_check_json_settings_theme_0001",
+        "synth_apps_multi_docx_to_pdf_event_brief_0001",
+        "synth_apps_multi_code_to_docx_requests_api_0001",
+        "synth_apps_multi_csv_concat_world_to_xlsx_2sheet_0001",
+        "synth_apps_multi_image_list_landscape_collection_0001",
+        "synth_apps_multi_diff_text_uniq_dedupe_0001"
+      ]
+    },
+    {
+      "wave_idx": 9,
+      "phase": "eval_matched_bridge",
+      "file": "multiapp_waves/wave_09.parquet",
+      "n_tasks": 16,
+      "source_counts": {
+        "train.synth": 11,
+        "g1_bridge": 5
+      },
+      "tier_counts": {
+        "S": 11,
+        "L2": 5
+      },
+      "bucket_counts": {
+        "writer_doc_cross": 3,
+        "calc_cross_app": 3,
+        "image_impress_cross": 2,
+        "pdf_pipeline": 2,
+        "thunderbird_cross": 1,
+        "chrome_browser_cross": 1,
+        "python_vscode": 2,
+        "shell_files_archive": 2
+      },
+      "task_ids": [
+        "synth_apps_multi_code_to_docx_flask_app_0001",
+        "synth_apps_multi_code_to_docx_django_utils_0001",
+        "g1_ma_bridge_calc_csv_merge_donation_append_0001",
+        "g1_ma_bridge_img_spec_resize_card_docx_spec_0001",
+        "synth_apps_pdfinfo_pagecount_gpt3_0001",
+        "g1_ma_bridge_writer_doc_zip_code_pack_0001",
+        "g1_ma_bridge_tb_to_calc_greenhouse_bill_0001",
+        "g1_ma_bridge_chrome_html_xlsx_vineyard_cases_0001",
+        "synth_apps_multi_pytest_fix_running_sum_0002",
+        "synth_apps_asset_head_oil_wti_0001",
+        "synth_apps_multi_image_list_wildlife_collection_0001",
+        "synth_apps_multi_html_fact_tallest_peak_0001",
+        "synth_apps_multi_compare_pdfs_extract_pages_pix2pix_0001",
+        "synth_apps_xlsx_to_docx_table_us_unemployment_0001",
+        "synth_apps_xlsx_to_csv_shipments_0001",
+        "synth_apps_multi_pytest_fix_count_vowels_0001"
+      ]
+    },
+    {
+      "wave_idx": 10,
+      "phase": "eval_matched_bridge",
+      "file": "multiapp_waves/wave_10.parquet",
+      "n_tasks": 16,
+      "source_counts": {
+        "g1_bridge": 5,
+        "train.synth": 11
+      },
+      "tier_counts": {
+        "L2": 5,
+        "S": 11
+      },
+      "bucket_counts": {
+        "chrome_browser_cross": 1,
+        "python_vscode": 3,
+        "calc_cross_app": 5,
+        "writer_doc_cross": 1,
+        "image_impress_cross": 1,
+        "pdf_pipeline": 1,
+        "thunderbird_cross": 1,
+        "shell_files_archive": 3
+      },
+      "task_ids": [
+        "g1_ma_bridge_chrome_html_docx_weather_alerts_0001",
+        "synth_apps_multi_pytest_fix_fibonacci_0002",
+        "synth_apps_multi_compare_table_sort_by_revenue_0001",
+        "g1_ma_bridge_writer_doc_zip_data_pack_0001",
+        "g1_ma_bridge_impress_to_doc_garden_text_0001",
+        "synth_apps_multi_pytest_fix_running_sum_0001",
+        "synth_apps_asset_concat_fred_csvs_0001",
+        "synth_apps_multi_xlsx_to_pdf_payroll_0001",
+        "synth_apps_multi_csv_to_docx_table_us_population_top5_0001",
+        "g1_ma_bridge_tb_to_calc_vendor_coffee_0001",
+        "synth_apps_shell_cut_third_col_0001",
+        "synth_apps_multi_pytest_fix_sort_by_length_0001",
+        "synth_apps_multi_html_fact_top_grossing_film_0001",
+        "synth_apps_xlsx_to_csv_sales_0001",
+        "synth_apps_multi_check_line_number_timestamp_log_0001",
+        "g1_ma_bridge_calc_doc_spec_museum_filter_sheet2_0001"
+      ]
+    },
+    {
+      "wave_idx": 11,
+      "phase": "eval_matched_bridge",
+      "file": "multiapp_waves/wave_11.parquet",
+      "n_tasks": 16,
+      "source_counts": {
+        "g1_bridge": 5,
+        "train.synth": 11
+      },
+      "tier_counts": {
+        "L2": 5,
+        "S": 11
+      },
+      "bucket_counts": {
+        "calc_cross_app": 7,
+        "shell_files_archive": 5,
+        "chrome_browser_cross": 3,
+        "python_vscode": 1
+      },
+      "task_ids": [
+        "g1_ma_bridge_calc_csv_merge_class_append_0001",
+        "synth_apps_multi_html_fact_smallest_country_gdp_0001",
+        "synth_apps_shell_awk_filter_rate_0001",
+        "synth_apps_csv_to_xlsx_us_unemployment_0001",
+        "synth_apps_asset_sort_uniq_artofwar_0001",
+        "g1_ma_bridge_chrome_html_xlsx_bakery_sales_0001",
+        "g1_ma_bridge_chrome_html_docx_museum_wings_0001",
+        "g1_ma_bridge_calc_csv_merge_sensor_append_0001",
+        "synth_apps_xlsx_to_csv_invoices_0001",
+        "synth_apps_csv_to_xlsx_us_population_0001",
+        "synth_apps_multi_pytest_fix_count_vowels_0002",
+        "synth_apps_multi_check_list_jpg_files_0001",
+        "synth_apps_extract_sort_by_ext_0002",
+        "g1_ma_bridge_chrome_html_xlsx_greenhouse_pots_0001",
+        "synth_apps_multi_html_fact_top_country_gdp_0001",
+        "synth_apps_xlsx_to_docx_table_world_population_0001"
+      ]
+    },
+    {
+      "wave_idx": 12,
+      "phase": "eval_matched_bridge",
+      "file": "multiapp_waves/wave_12.parquet",
+      "n_tasks": 16,
+      "source_counts": {
+        "train.synth": 11,
+        "g1_bridge": 5
+      },
+      "tier_counts": {
+        "S": 11,
+        "L2": 5
+      },
+      "bucket_counts": {
+        "calc_cross_app": 8,
+        "chrome_browser_cross": 5,
+        "shell_files_archive": 3
+      },
+      "task_ids": [
+        "synth_apps_xlsx_to_csv_grades_0001",
+        "synth_apps_shell_concat_csv_0001",
+        "g1_ma_bridge_chrome_html_xlsx_bookstore_orders_0001",
+        "g1_ma_bridge_chrome_html_docx_music_recitals_0001",
+        "synth_apps_multi_is_in_list_answer_capital_0001",
+        "synth_apps_multi_csv_concat_macro_to_xlsx_3sheet_0001",
+        "synth_apps_multi_html_fact_python_rank_0001",
+        "synth_apps_asset_sort_case_earnest_0001",
+        "synth_apps_multi_compare_table_filter_high_score_0001",
+        "g1_ma_bridge_chrome_html_xlsx_pottery_kiln_0001",
+        "synth_apps_xlsx_to_csv_employees_0001",
+        "g1_ma_bridge_chrome_html_xlsx_orchestra_tickets_0001",
+        "g1_ma_bridge_chrome_html_docx_transit_lines_0001",
+        "synth_apps_multi_csv_to_docx_table_unemployment_recent12m_0001",
+        "synth_apps_multi_csv_to_docx_table_us_gdp_recent8_0001",
+        "synth_apps_multi_csv_concat_us_states_to_xlsx_3sheet_0001"
+      ]
+    }
+  ]
+}

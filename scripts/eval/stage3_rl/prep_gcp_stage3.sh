@@ -103,6 +103,9 @@ mkdir -p ~/g1-stage3-rl
 ' > "$prep_dir/gcp-host-info.log" 2>&1
 
 tar_gssh_retry "$ref_scripts" '~/g1-stage3-rl' run_rollout_hardened.py vm-sampler.py
+if [[ -f "$repo_root/scripts/eval/stage4_multiapp/run_rollout_stage4.py" ]]; then
+    tar_gssh_retry "$repo_root/scripts/eval/stage4_multiapp" '~/g1-stage3-rl' run_rollout_stage4.py
+fi
 tar_gssh_retry "$stage1_dir" '~/g1-stage3-rl' desktop.use.highr.i1.reasoning.yaml
 tar_gssh_retry "$stage" '~/g1-stage3-rl' prepare_stage3_splits.py prepare_libreoffice_waves.py
 tar_gssh_retry "$(dirname "$archived_sel64")" '~/g1-stage3-rl' "$(basename "$archived_sel64")"
