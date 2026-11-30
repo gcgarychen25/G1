@@ -1,0 +1,186 @@
+{
+  "n_tasks": 16,
+  "n_rollouts_total": 128,
+  "n_rollouts_valid": 128,
+  "valid_rate_pct": 100.0,
+  "pass_at_1_pct": 35.94,
+  "mer_pct": 35.94,
+  "pass_at_g_pct": 62.5,
+  "headroom_pts": 26.56,
+  "rl_group_partition": {
+    "active_nonzero_var": 8,
+    "active_pct": 50.0,
+    "dead_zero_solves": 6,
+    "dead_zero_pct": 37.5,
+    "saturated_all_solved": 2,
+    "insufficient_valid": 0
+  },
+  "behavioral_canaries": {
+    "premature_done_count": 48,
+    "premature_done_of_failures_pct": 58.54,
+    "max_steps_loop_count": 34,
+    "max_steps_of_failures_pct": 41.46,
+    "total_turns": 2303,
+    "parse_error_turns": 0,
+    "parse_error_rate_pct": 0.0,
+    "mean_think_chars": 208.6,
+    "mean_turns_solved": 11.74,
+    "mean_turns_failed": 21.5
+  },
+  "per_domain": {
+    "unknown": {
+      "tasks": 16,
+      "valid_rollouts": 128,
+      "solved_rollouts": 46,
+      "pass_at_g_tasks": 10,
+      "active_groups": 8,
+      "dead_zero_groups": 6
+    }
+  },
+  "per_task": [
+    {
+      "task_id": "g1_ma_bridge_calc_to_docx_tbl_open_labs_docx_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "g1_ma_bridge_calc_to_docx_tbl_top_trails_docx_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "g1_ma_bridge_chrome_html_csv_botanical_hours_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "g1_ma_bridge_chrome_spec_tabs_ocean_tabs_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 2,
+      "mean_return": 0.25,
+      "status": "active"
+    },
+    {
+      "task_id": "g1_ma_bridge_img_spec_resize_icon_scale_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 8,
+      "mean_return": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "g1_ma_bridge_impress_to_doc_bakery_notes_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 4,
+      "mean_return": 0.5,
+      "status": "active"
+    },
+    {
+      "task_id": "g1_ma_bridge_tb_extract_txt_workshop_rooms_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 2,
+      "mean_return": 0.25,
+      "status": "active"
+    },
+    {
+      "task_id": "g1_ma_bridge_writer_json_docx_speakers_json_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 2,
+      "mean_return": 0.25,
+      "status": "active"
+    },
+    {
+      "task_id": "g1_ma_bridge_writer_merge_txt_sprint_log_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_apps_extract_targz_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 8,
+      "mean_return": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "synth_apps_multi_check_image_file_size_compress_pizza_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 5,
+      "mean_return": 0.625,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_apps_multi_compare_table_dept_subset_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_apps_multi_pytest_fix_add_function_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 5,
+      "mean_return": 0.625,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_apps_multi_tabs_open_tech_pair_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_apps_multi_xlsx_to_pdf_inventory_0001",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 6,
+      "mean_return": 0.75,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_apps_txt_to_docx_coffee_0002",
+      "domain": "unknown",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 4,
+      "mean_return": 0.5,
+      "status": "active"
+    }
+  ]
+}
