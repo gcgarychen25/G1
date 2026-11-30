@@ -111,6 +111,7 @@ class TeacherBakeoffSession:
         self.tunnel_proc: subprocess.Popen | None = None
         self.relay_proc: subprocess.Popen | None = None
         self.gcp_started = False
+        self.gcp_ever_started = False
         self.results: dict[str, Any] = {}
 
     def stage_perlmutter_scripts(self) -> None:
@@ -136,16 +137,14 @@ class TeacherBakeoffSession:
         if self.args.skip_flash_next:
             nersc_exec(f'touch "$SCRATCH/{self.nersc_work}/skip-flash_next_fp8"')
 
-    def allocate_4x_a100_80g(self) -> None:
-        wall = self.args.wall_time
-        qos_candidates = [self.args.qos] + (["regular"] if self.args.qos != "regular" else [])
+    def allocate_slurm(self, *, constraint: str, qos_list: list[str], wall: str, tag: str) -> str:
         last_err = ""
-        for qos in qos_candidates:
+        for qos in qos_list:
             sbatch_script = f"""#!/bin/bash
-#SBATCH --job-name=g1-s4-tchr
+#SBATCH --job-name=g1-s4-{tag}
 #SBATCH --account=YOUR_NERSC_GPU_ACCOUNT
 #SBATCH --qos={qos}
-#SBATCH --constraint=gpu&hbm80g
+#SBATCH --constraint={constraint}
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=128
@@ -157,21 +156,46 @@ set -euo pipefail
 srun --ntasks=1 --gpus-per-task=4 bash "$SCRATCH/{self.nersc_work}/serve_node_teachers.sh" "$SCRATCH/{self.nersc_work}"
 """
             subprocess.run(
-                NSSH + [f'cat > "$SCRATCH/{self.nersc_work}/submit.sbatch"'],
+                NSSH + [f'cat > "$SCRATCH/{self.nersc_work}/submit-{tag}.sbatch"'],
                 input=sbatch_script.encode("utf-8"), check=True, timeout=30,
             )
-            res = run_cmd(NSSH + [f'sbatch --parsable "$SCRATCH/{self.nersc_work}/submit.sbatch"'], check=False, timeout=60)
+            res = run_cmd(NSSH + [f'sbatch --parsable "$SCRATCH/{self.nersc_work}/submit-{tag}.sbatch"'], check=False, timeout=60)
             out = (res.stdout or b"").decode("utf-8", errors="replace").strip()
             if res.returncode == 0:
                 jid = out.splitlines()[-1].split(";")[0].strip()
                 if jid.isdigit():
                     self.slurm_job_id = jid
-                    (self.run_dir / "slurm_job_id.txt").write_text(jid + "\n", encoding="utf-8")
-                    log(f"Submitted 4x A100-80GB Slurm job={jid} (qos={qos}, time={wall})")
-                    return
+                    (self.run_dir / f"slurm_job_id_{tag}.txt").write_text(jid + "\n", encoding="utf-8")
+                    log(f"Submitted 4x A100 ({constraint}) Slurm job={jid} (qos={qos}, time={wall}, tag={tag})")
+                    return jid
             last_err = out
-            log(f"sbatch qos={qos} rejected ({out[:180]}); trying next QOS...")
-        raise RuntimeError(f"Failed to submit 4x A100-80GB Slurm job: {last_err}")
+            log(f"sbatch qos={qos} constraint={constraint} rejected; trying next QOS...")
+        raise RuntimeError(f"Failed to submit Slurm job ({constraint}): {last_err}")
+
+    def stop_gcp_for_idle(self) -> None:
+        if not self.gcp_started:
+            return
+        log("Stopping GCP VM during Slurm wait (0% idle GCP spend)...")
+        run_cmd([
+            "gcloud", "compute", "instances", "stop", GCP_VM,
+            f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}", "--quiet",
+        ], check=False, timeout=180)
+        self.gcp_started = False
+
+    def pull_telemetry_and_cancel_current_job(self) -> None:
+        if not self.slurm_job_id:
+            return
+        jid = self.slurm_job_id
+        try:
+            csv_txt = nersc_exec(f'cat "$SCRATCH/{self.nersc_work}/gpu-telemetry-{jid}.csv" 2>/dev/null || true', check=False, timeout=45)
+            if "timestamp" in csv_txt:
+                (self.run_dir / f"gpu-telemetry-{jid}.csv").write_text(
+                    csv_txt[csv_txt.index("timestamp"):], encoding="utf-8"
+                )
+        except Exception:
+            pass
+        nersc_exec(f'scancel {jid} 2>/dev/null || true', check=False, timeout=30)
+        self.slurm_job_id = None
 
     def wait_for_arm_ready(self, arm: str, timeout_s: int = 1200) -> str:
         log(f"Waiting for Perlmutter ready-{arm} (job={self.slurm_job_id}, timeout={timeout_s}s)...")
@@ -280,6 +304,7 @@ srun --ntasks=1 --gpus-per-task=4 bash "$SCRATCH/{self.nersc_work}/serve_node_te
                 f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}", "--quiet",
             ])
         self.gcp_started = True
+        self.gcp_ever_started = True
         # Wait for SSH
         for attempt in range(1, 20):
             r = gcp_ssh("echo GCP_SSH_OK", check=False, timeout=30, retries=1)
@@ -462,7 +487,7 @@ sudo -n env \
                 )
             except Exception as exc:
                 log(f"Warning cancelling Slurm {self.slurm_job_id}: {exc}")
-        if self.gcp_started:
+        if self.gcp_ever_started:
             try:
                 run_cmd([
                     "gcloud", "compute", "instances", "stop", GCP_VM,
@@ -495,9 +520,14 @@ sudo -n env \
 
     def run(self) -> None:
         self.stage_perlmutter_scripts()
-        self.allocate_4x_a100_80g()
 
+        # ARM 1: Qwen3.8-27B on INSTANT interactive 4x A100-40GB (DP=2 x TP=2)
         if not self.args.skip_27b:
+            nersc_exec(
+                f'rm -f "$SCRATCH/{self.nersc_work}"/ready-* "$SCRATCH/{self.nersc_work}"/done-* "$SCRATCH/{self.nersc_work}"/skip-* && '
+                f'touch "$SCRATCH/{self.nersc_work}/skip-flash_next_fp8"'
+            )
+            self.allocate_slurm(constraint="gpu", qos_list=["interactive", "regular"], wall="01:00:00", tag="27b")
             node = self.wait_for_arm_ready("qwen38_27b", timeout_s=900)
             self.start_tunnel_and_relay(node)
             self.ensure_gcp_ready_and_stage_calc46()
@@ -505,18 +535,24 @@ sudo -n env \
                 "qwen38_27b_nothink", "qwen38_27b", "desktop.use.highr.i1.yaml",
                 concurrency=self.args.concurrency, boot_par=self.args.boot_par,
             )
-            # Signal Perlmutter immediately to swap to Flash-Next-FP8 while we prune Docker in parallel!
-            log("Signaling Perlmutter to stop 27B and start loading Flash-Next-FP8...")
+            self.write_comparison()
             nersc_exec(f'touch "$SCRATCH/{self.nersc_work}/done-qwen38_27b"')
-            self.prune_gcp_docker()
+            self.stop_tunnel_and_relay()
+            self.pull_telemetry_and_cancel_current_job()
+            if not self.args.skip_flash_next:
+                # Stop GCP VM cleanly while Flash-Next-FP8 queues on regular 4x A100-80GB (0% idle GCP spend!)
+                self.stop_gcp_for_idle()
 
+        # ARM 2: Qwen3.8-Flash-Next-FP8 on regular 4x A100-80GB (TP=4 + EP=4, short 1h15m wall for fast backfill)
         if not self.args.skip_flash_next:
-            node = self.wait_for_arm_ready("flash_next_fp8", timeout_s=1200)
-            if not self.gcp_started:
-                self.ensure_gcp_ready_and_stage_calc46()
-            # Re-verify tunnel+relay (same compute node & port 18186!)
+            nersc_exec(
+                f'rm -f "$SCRATCH/{self.nersc_work}"/ready-* "$SCRATCH/{self.nersc_work}"/done-* "$SCRATCH/{self.nersc_work}"/skip-* && '
+                f'touch "$SCRATCH/{self.nersc_work}/skip-qwen38_27b"'
+            )
+            self.allocate_slurm(constraint="gpu&hbm80g", qos_list=["regular"], wall="01:15:00", tag="fn")
+            node = self.wait_for_arm_ready("flash_next_fp8", timeout_s=self.args.wait_timeout)
             self.start_tunnel_and_relay(node)
-            # Check smoke XML gate before burning GCP eval
+            self.ensure_gcp_ready_and_stage_calc46()
             smoke_p = self.run_dir / "smoke-flash_next_fp8.json"
             yaml_fn = "desktop.use.highr.i1.reasoning.yaml"
             arm_fn = "flash_next_fp8_think"
@@ -529,6 +565,8 @@ sudo -n env \
                 concurrency=self.args.concurrency, boot_par=self.args.boot_par,
             )
             nersc_exec(f'touch "$SCRATCH/{self.nersc_work}/done-flash_next_fp8"')
+            self.stop_tunnel_and_relay()
+            self.pull_telemetry_and_cancel_current_job()
 
         self.write_comparison()
 
@@ -538,8 +576,7 @@ def main() -> None:
     parser.add_argument("--run-dir", default="output/stage4-teacher/calc46-bakeoff-20261129")
     parser.add_argument("--nersc-work", default="g1-stage4-teacher/calc46-bakeoff-20261129")
     parser.add_argument("--gcp-run", default="stage4-calc46-bakeoff-20261129")
-    parser.add_argument("--qos", default="interactive")
-    parser.add_argument("--wall-time", default="02:00:00")
+    parser.add_argument("--wait-timeout", type=int, default=7200)
     parser.add_argument("--concurrency", type=int, default=32)
     parser.add_argument("--boot-par", type=int, default=8)
     parser.add_argument("--tunnel-port", type=int, default=18586)

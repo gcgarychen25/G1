@@ -155,18 +155,30 @@ wait_for_done() {
 }
 
 # =====================================================================
-# PHASE 1: Qwen3.8-27B (DP=4 independent 1x A100-80GB replicas)
+# PHASE 1: Qwen3.8-27B (auto DP=4 x TP=1 on 80GB, or DP=2 x TP=2 on 40GB)
 # =====================================================================
 if [[ ! -f "$WORK/skip-qwen38_27b" ]]; then
-    echo "[$(date -u +%H:%M:%SZ)] === PHASE 1: Starting Qwen3.8-27B (DP=${NGPU}, TP=1, BF16) ==="
+    GPU_MEM_MIB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | head -n 1 | tr -d ' ')
+    if (( GPU_MEM_MIB >= 70000 )); then
+        TP_27B=1
+        GROUPS=("0" "1" "2" "3")
+    else
+        TP_27B=2
+        GROUPS=("0,1" "2,3")
+    fi
+    echo "[$(date -u +%H:%M:%SZ)] === PHASE 1: Starting Qwen3.8-27B (mem=${GPU_MEM_MIB}MiB -> DP=${#GROUPS[@]} x TP=${TP_27B}, BF16) ==="
     BACKENDS=()
-    for i in "${!GPU_INDICES[@]}"; do
-        gid="${GPU_INDICES[$i]}"
+    for i in "${!GROUPS[@]}"; do
+        gset="${GROUPS[$i]}"
         rport=$((BASE_PORT + i))
         BACKENDS+=("http://127.0.0.1:${rport}")
-        rcache="/tmp/vllm-s4-27b-${USER}-gpu${i}"
+        rcache="/tmp/vllm-s4-27b-${USER}-rep${i}"
         mkdir -p "$rcache/vllm" "$rcache/inductor" "$rcache/triton" "$rcache/flashinfer" "$rcache/xdg"
-        CUDA_VISIBLE_DEVICES="$gid" \
+        EXTRA_27B=()
+        if (( TP_27B > 1 )); then
+            EXTRA_27B+=(--disable-custom-all-reduce)
+        fi
+        CUDA_VISIBLE_DEVICES="$gset" \
             HOME="$rcache" \
             XDG_CACHE_HOME="$rcache/xdg" \
             VLLM_CACHE_ROOT="$rcache/vllm" \
@@ -179,13 +191,14 @@ if [[ ! -f "$WORK/skip-qwen38_27b" ]]; then
             --served-name "qwen38_27b" \
             --host 127.0.0.1 \
             --port "$rport" \
-            --tp 1 \
+            --tp "$TP_27B" \
             --dtype bfloat16 \
             --max-model-len 32768 \
             --gpu-memory-utilization 0.90 \
             --max-num-seqs 16 \
             --limit-mm-image 1 \
             --enable-prefix-caching \
+            "${EXTRA_27B[@]}" \
             --token-file "$WORK/endpoint-token" \
             --capture-dir "$WORK/capture/qwen38_27b" \
             --capture-logprobs \
