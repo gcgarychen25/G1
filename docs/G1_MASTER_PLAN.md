@@ -1,10 +1,10 @@
 # G1 Master Plan — Multi-Stage S-LoRA & Online RL Post-Training for Multimodal Computer-Use Agents
 
-**Status:** ACTIVE SINGLE SOURCE OF TRUTH (Updated `2026-11-29 EST`)  
+**Status:** ACTIVE SINGLE SOURCE OF TRUTH (Updated `2026-11-30 EST`)  
 **Supersedes:** All prior specs, Codex drafts, OPD-only plans, and Oct/Nov workstreams (preserved in [docs/archive/](archive/README.md)).  
-**Base Model:** `Qwen/Qwen3.5-4B` (rev `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`, hybrid 3:1 Gated DeltaNet + Full Attention VLM)  
-**Benchmark:** `Lite.OSWorld` (pinned CUA-Lite `2af69268c0573f4c12aac391cc03125e6d5c7974`, official 328-task eval catalog, `eval64` dev suite, `osworld.eval115.libreoffice` 115-task LibreOffice suite, and full uncontaminated `eval328` target)  
-**Core Thesis:** Build an end-to-end, systems-engineered **multi-stage S-LoRA post-training pipeline** — **Generalist LoRA SFT → Domain-Specialized S-LoRA Scout Gate → S-LoRA Domain-Specialist Online RL (`GRPO + TIS`, LibreOffice `synth814`)** — that matches or exceeds full-parameter fine-tuning (`44.8%–46.65%`) while updating only **`2.05%`** of parameters (`95.2M` / `4.63B`) and serving frozen generalist `ep2` + RL domain specialist(s) + `router_lora` concurrently over a single frozen base model via **`vLLM 0.34.0 --enable-lora`**.
+**Base Model:** `Qwen/Qwen3.5-4B` (rev `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`)  
+**Benchmark:** `Lite.OSWorld` (pinned CUA-Lite `2af69268c0573f4c12aac391cc03125e6d5c7974`, official 328-task eval catalog, `eval64` dev suite, `osworld.eval115.libreoffice` 115-task LibreOffice suite, `eval90` `multi_apps` suite, and full uncontaminated `eval328` target)  
+**Core Thesis:** Build an end-to-end **multi-stage LoRA post-training pipeline** — **Generalist S-LoRA SFT (`ep2`) → Domain-Specialist Online RL (`specialist_libreoffice_rl`) → Prompt-Aligned Off-Policy LUFFY RL (`specialist_calc_rl` cracking `dead0`) → Same-Base Multi-Teacher On-Policy Distillation (`MOPD`)** — delivering **1 frozen `Qwen3.5-4B` base + 1 unified `safe8 r=64` LoRA (`2.05%` params, zero router at inference)** that beats CUA-Lite's matched-resolution full-FT reference (`44.8%` `pass@1` / `0.4665 ± 0.0011` MER on `eval328`).
 
 ---
 
@@ -165,9 +165,36 @@ flowchart LR
 
 ---
 
-### Stage 4 — Strictly Uncontaminated Full `eval328` & `eval115` Verification (`PLANNED`)
-- **Zero-Leakage Advantage of `libreoffice.synth814`:** Because `libreoffice.synth814` has **0 overlap with ALL `328` official Lite.OSWorld eval tasks**, **both** Stage 1 `ep2` (SFT-only) **and** Stage 3B `specialist_libreoffice_rl` (as well as the live S-LoRA routed system `router_lora + ep2 + specialist_libreoffice_rl`) remain **100% uncontaminated on the ENTIRE `328`-task official benchmark** and all **`115` official LibreOffice tasks**!
-- **Unified Behavioral & Pareto Reporting:** Report `Full Solves`, `MER`, `premature_done_rate`, `max_steps_loop_rate`, `parse_error_rate`, `mean_think_chars`, and trainable-param / A100-hr Pareto curves across `Base → Stage 1 ep2 → Stage 2 multiapp SFT scout → Stage 3A generalist RL control → Stage 3B S-LoRA routed LibreOffice RL`.
+### Stage 4A — Calc Teacher Qualification Bake-Off & Trace Forensics (`COMPLETE — UNFILTERED OPD BLOCKED`)
+- **Evaluated on Official `osworld.eval46.calc.parquet` (`46` tasks, `highr.i1`, `T=0.0, G=1`, `46/46` valid):**
+  - `ep2` (`4B`): `17/46 (37.0%)` | `Qwen3.8-27B` (`thinking=OFF`, `DP=4`, `Job 62271487`, `11m53s`): `18/46 (39.1%, +8W/-7L, p=1.00)` | `Qwen3.8-Flash-Next-FP8` (`thinking=ON`, `TP=4+EP=4`, `Job 62272957`, `30m22s`): `19/46 (41.3%, +11W/-9L, p=0.82)`; **Oracle Union `30/46 (65.2%)`**.
+- **Raw-Trace Autopsy Overturned Aggregate Telemetry:** Although aggregate telemetry flagged `88.9%` premature `Done.`, inspecting all 46 raw traces showed **`13/27` failures were `shift+click`/`ctrl+click`/`["shift","g12"]`/lone `["shift"]` action-schema kills** after writing right formulas, **`4/27` were `<think>` truncations at `max_new_tokens=2048`**, **`2/27` were XML tool-call slips**, and **`14/19` winning runs omitted `<tool_call>` on the final turn** (plain-text `response` finish). Unfiltered white-box OPD was cleanly blocked.
+- **Receipts:** [bakeoff-summary.json](../output/stage4-teacher/calc46-bakeoff-20261129-r3/bakeoff-summary.json) (commit `fc018fa`).
+
+---
+
+### Stage 4B — Trace-Driven Distribution-Bridged `specialist_multiapp_rl` (`COMPLETE — ON-POLICY dead0 BOUNDARY MAPPED`)
+- **Anti-Contamination Audit & Verified Bridge Tasks (`e173ec3`):** Audited `365` upstream `train.synth` `multi_apps` rows, stripping `55` `_eval_*` eval-mimicry leaks, `106` photo-to-docx/pptx clones, `17` backtick tool leaks, and `11` exact-match free-prose traps (plus rejected `scalecua.rl` & `train.perturb`). Authored `80` zero-overlap bridge tasks ([generate.py](../g1/data/multiapp_bridge/generate.py)), **`80/80 (100.0%)` live-Docker verified (`noop=0.0, oracle=1.0`)**.
+- **Waves 1–6 Online RL (`768` rollouts, `24` cum opt steps, `0.0%` parse err, `100%` capture join):** Unseen train `pass@1` climbed `39.1% → 53.1%`. On held-out official `eval90` (`27.4%` of OSWorld): `ep2 19/90 (21.11%)` → **`rl_step_3 (11 steps) 21/90 (23.33%, +4W/-2L, p=0.69)`** → `rl_step_6 (24 steps) 18/90 (20.00%, prem_done 57.8% → 44.4%, max_steps 30 → 40)` reproducing Stage 3B's step 24–28 over-persistence dip. Clean transfer on partial-skill doc/code workflows (`writer_doc 1→3/9`, `python 2→3/5`), `0` lift on `dead0` Chrome/Calc/Thunderbird flows.
+- **Decision:** Do not include noisy `+2` `multi_apps` adapter in Stage 5 consolidation; keep `ep2` as the Multi-App anchor teacher and focus Stage 5 compute on cracking Calc `dead0` + single-adapter consolidation.
+
+---
+
+### Stage 5 — Closing 3-Task Plan: Calc `dead0` LUFFY RL → MOPD Single-LoRA Consolidation → Flagship `3 × eval328` (`IN PROGRESS`)
+
+1. **Task 5.1 — Crack Calc `dead0` via Prompt-Aligned Off-Policy `LUFFY` RL (`specialist_calc_rl`):**
+   - **Step 5.1.1 (35–40 min Gate — RUNNING):** Fix `Flash-Next-FP8` teacher-only prompt ([calc_teacher.yaml](../scripts/eval/stage4_teacher/desktop.use.highr.i1.reasoning.calc_teacher.yaml): forbid `shift+click`/`ctrl+click`, teach Name Box range selection, enforce exact single `<tool_call>` + `action=terminate` on every turn, concise `<think>`) and raise `max_new_tokens=4096`. **GO Gate:** `eval46 ≥ 55%` and `parse_error < 0.5%` (if NO-GO, pivot to external-teacher-free Hint Annealing `H→0`).
+   - **Step 5.1.2 (Zero-Leakage Sharded Harvest):** Strictly zero touch on `eval46`. Run prompt-fixed `Flash-Next-FP8` on the `278` zero-overlap `libreoffice.synth814` Calc train tasks in ~75-task resumable shards (prioritizing the `32` known Stage 3B `dead0` Calc tasks first). Retain only `reward == 1.0`, `parse_error == 0`, strict `action=terminate` ending, and per-turn output tokens `≤ 1,800`.
+   - **Step 5.1.3 (Calc-Only `LUFFY` Hybrid GRPO):** `12` Calc-only waves (`16` tasks/wave, `G=8`). On `dead0` groups, mix `1` verified teacher trace (with teacher-only Calc prompt stripped back to standard `USE_SYSTEM_PROMPT`) + `7` live 4B rollouts: on-policy rollouts use `Clip-Higher + TIS + 1/L_i`; off-policy teacher trace uses exact differentiable LUFFY surrogate $f(\pi_\theta)=\frac{\pi_\theta}{\pi_\theta+\gamma}\ (\gamma=0.1)$ ([objective.py](../g1/training/online_rl/objective.py)); auto-anneal off-policy injection off once a task hits `≥ 2/7` on-policy solves. **Target:** `eval46` (`avg@3`) `37.0% → 48%–55%+`.
+
+2. **Task 5.2 — Same-Base Multi-Teacher On-Policy Distillation (`MOPD`) → 1 Unified 4B LoRA:**
+   - **Teacher Roster (100% same `ep2` lineage & schema):** `lo_rl_step_12` → Impress (`55.3%`) + Writer (`50.0%`); `specialist_calc_rl` → Calc (`~50%+`); frozen `ep2` → 6 general domains + `multi_apps` anti-forgetting anchor.
+   - **Warm Start & Zero-Training Control:** Exact 3-way task-vector SVD merge (`ep2 + lo_rl_step_12 + specialist_calc_rl` via [svd_merge.py](../g1/training/online_rl/svd_merge.py)).
+   - **Online `G=1` MOPD (`8` balanced waves ≈ `384` rollouts):** Single `student` + 3 frozen specialist LoRAs co-resident on `4× A100` DDP (`364 MiB` each); teacher forward via `ddp_model.module.set_adapter(teacher)` under `torch.no_grad()`, updating `student` via **`Top-64 + Tail-Bucket JSD_0.5`** ([g1/training/opd/objective.py](../g1/training/opd/objective.py)). Monitor per-domain JSD/KL, cross-domain gradient cosine similarity $\cos(g_i, g_j)$, and `premature_done` / `max_steps`. **Target:** `≥ 95%` specialist retention and `≥ 0` forgetting on general anchor domains.
+
+3. **Task 5.3 — Final Flagship Uncontaminated Full `eval328` (`3 × 328 = 984` Rollouts):**
+   - Run **`3` full `eval328` passes (`highr.i1 + <think>`, `T=0.0`)** on the **flagship MOPD Consolidated Single LoRA** (1 frozen base + 1 LoRA, zero router at inference) — reporting both **`pass@1`** and **`MER (mean ± std)`** across all 328 tasks & 10 subdomains.
+   - Direct apples-to-apples benchmark against CUA-Lite's official `3/3` `T=0.0` `highr.i1` full-FT SFT reference (**`44.8%` `pass@1` (`147/328`) / `0.4665 ± 0.0011` MER**; `base + <think>` **`27.1%` / `0.2850 ± 0.0122` MER**) plus our existing exact paired `ep2` receipts covering `205/328` tasks (`eval115` + `eval90`).
 
 ---
 
@@ -201,9 +228,14 @@ flowchart LR
 | Stage 2 Scout Gate (4-node CPU export `0` GPU-hrs, `router_lora` `~1.15` hrs, Dual-NLL probes, `multiapp` SFT, soup, `eval64`) | **`~24.0` hrs** | **`~$1.10`** | Done (Scout Gate) |
 | Stage 3A (Step 3.0 `pass@4` + Generalist RL Control Waves 1–4 + `eval64_rl_step_4`) | **`~13.5` hrs** | **`~$6.00`** | Done (Archived Control) |
 | Stage 3B (`specialist_libreoffice_rl`: `12` waves on `libreoffice.synth814`, `56` opt steps + 3× `eval115`) | **`~18–20` hrs** | **`~$11–13`** | **Done (`51/115 = 44.35%`, `+4.35pp`)** |
-| **Spent (Stages 0–3B)** | **`~96–98` hrs** | **`~$24–26`** | — |
-| **Remaining Runway** | **`~690+` hrs** | **`~$95+` (2 open Ed. accounts)** | **Huge runway for Stage 3B ext. & Stage 4** |
-| Projected Stage 4 (Full Uncontaminated `eval328`: `ep2` + live S-LoRA routed `ep2 + specialist_libreoffice_rl`) | `~10–15` hrs | `~$5–7` | Next |
+| Stage 4A (`Calc46` Teacher Bake-Off: `27B` + `Flash-Next-FP8`) | **`~3.0` hrs** | **`~$1.5`** | **Done (Unfiltered OPD Blocked)** |
+| Stage 4B (Bridged `specialist_multiapp_rl`: `80` bridge verification + `6` waves + `3× eval90`) | **`~20–24` hrs** | **`~$13–15`** | **Done (`21/90 = 23.3%` at `s3`)** |
+| **Spent (Stages 0–4B)** | **`~120–125` hrs** | **`~$39–42`** | — |
+| **Remaining Runway** | **`~660+` hrs** | **`~$80+` (2 open Ed. accounts)** | **Comfortable margin for Stage 5** |
+| **Projected Task 5.1** (`Flash-Next` gate `~2.5h/$1` + Calc harvest `~12–16h/$4–6` + `12`-wave LUFFY Calc RL `~22–28h/$12–15`) | `~37–47` hrs | `~$17–22` | **Running (Step 5.1.1 Gate)** |
+| **Projected Task 5.2** (3-way SVD init + `8`-wave `G=1` Same-Base MOPD `~384` rollouts) | `~25–35` hrs | `~$5–7` | Next |
+| **Projected Task 5.3** (Flagship MOPD Single LoRA `3 × eval328` = `984` rollouts) | `~22–26` hrs | `~$10–12` | Final |
+| **Total Projected Stage 5** | **`~85–110` hrs** (of `~660`) | **`~$32–41`** (of `~$80`) | **~50% GCP safety margin** |
 
 ---
 

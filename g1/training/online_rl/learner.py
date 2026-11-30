@@ -32,6 +32,7 @@ import torch.nn.functional as F
 
 from g1.training.online_rl.objective import (
     RLObjectiveConfig,
+    compute_luffy_offpolicy_turn_loss,
     compute_rloo_advantages,
     compute_rloo_tis_turn_loss,
 )
@@ -51,6 +52,7 @@ class PreparedRLTurn:
     output_token_ids: list[int]
     vllm_logprobs: list[float]
     episode_total_tokens: int = 0
+    is_offpolicy: bool = False
 
 
 def prepare_active_rl_turns(
@@ -59,8 +61,11 @@ def prepare_active_rl_turns(
     cfg: RLObjectiveConfig,
     *,
     max_turns_per_episode: int = 30,
+    teacher_bank_by_task: dict[str, dict[str, Any]] | None = None,
+    teacher_images_dir: Path | None = None,
+    luffy_anneal_solves: int = 1,
 ) -> tuple[list[PreparedRLTurn], dict[str, Any]]:
-    """Group episodes by task_id, compute RLOO-N advantages, and flatten active turns."""
+    """Group episodes by task_id, compute advantages (with optional LUFFY dead0 injection), and flatten active turns."""
     cfg.validate()
     by_task: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for ep in episodes:
@@ -74,6 +79,9 @@ def prepare_active_rl_turns(
     n_active_episodes = 0
     n_masked_invalid = 0
     n_unmatched_skipped = 0
+    n_tasks_luffy_injected = 0
+    n_luffy_turns = 0
+    luffy_tokens = 0
     pos_tokens = 0
     neg_tokens = 0
 
@@ -89,6 +97,41 @@ def prepare_active_rl_turns(
                 n_masked_invalid += 1
             valid_mask.append(is_valid)
             rewards.append(ep.get("episode_return") if is_valid else None)
+
+        # LUFFY hybrid dead0 injection with automatic on-policy annealing:
+        # Inject 1 verified teacher trajectory ONLY when on-policy solves < luffy_anneal_solves
+        # (default 1 => pure dead0 rescue; automatically turns off once student solves on-policy).
+        n_onpolicy_valid = sum(1 for v in valid_mask if v)
+        n_onpolicy_solves = sum(
+            1 for r, v in zip(rewards, valid_mask) if v and r is not None and float(r) >= 1.0
+        )
+        if (
+            teacher_bank_by_task
+            and task_id in teacher_bank_by_task
+            and n_onpolicy_valid >= max(1, cfg.min_valid_group - 1)
+            and n_onpolicy_solves < int(luffy_anneal_solves)
+        ):
+            t_ep = dict(teacher_bank_by_task[task_id])
+            t_ep["valid"] = True
+            t_ep["all_turns_matched"] = True
+            t_ep["episode_return"] = float(t_ep.get("episode_return", 1.0))
+            t_ep["is_offpolicy"] = True
+            t_ep["sample_idx"] = 99
+            # Replace the last failed on-policy rollout to keep group size G (e.g. 1 teacher + 7 student).
+            fail_indices = [
+                i for i, (r, v) in enumerate(zip(rewards, valid_mask))
+                if v and (r is None or float(r) < 1.0)
+            ]
+            if fail_indices and len(group) >= 2:
+                drop_i = fail_indices[-1]
+                group = [ep for i, ep in enumerate(group) if i != drop_i] + [t_ep]
+                rewards = [r for i, r in enumerate(rewards) if i != drop_i] + [t_ep["episode_return"]]
+                valid_mask = [v for i, v in enumerate(valid_mask) if i != drop_i] + [True]
+            else:
+                group = group + [t_ep]
+                rewards = rewards + [t_ep["episode_return"]]
+                valid_mask = valid_mask + [True]
+            n_tasks_luffy_injected += 1
 
         advs, is_active = compute_rloo_advantages(
             rewards,
@@ -111,13 +154,24 @@ def prepare_active_rl_turns(
             ep_turns = ep.get("turns") or []
             if not ep_turns:
                 continue
+            ep_is_offpolicy = bool(ep.get("is_offpolicy", False))
+            ep_images_dir = (
+                teacher_images_dir
+                if (ep_is_offpolicy and teacher_images_dir is not None)
+                else images_dir
+            )
             ep_turns = ep_turns[:max_turns_per_episode]
             valid_turn_tuples: list[tuple[int, dict[str, Any], list[int], list[float]]] = []
             for idx, t in enumerate(ep_turns):
                 out_ids = [int(x) for x in (t.get("output_token_ids") or [])]
-                vllm_lps = [float(x) for x in (t.get("output_logprobs") or [])]
-                if not out_ids or len(out_ids) != len(vllm_lps):
+                if not out_ids:
                     continue
+                if ep_is_offpolicy:
+                    vllm_lps = [0.0] * len(out_ids)
+                else:
+                    vllm_lps = [float(x) for x in (t.get("output_logprobs") or [])]
+                    if len(out_ids) != len(vllm_lps):
+                        continue
                 valid_turn_tuples.append((idx, t, out_ids, vllm_lps))
             if not valid_turn_tuples:
                 continue
@@ -128,18 +182,22 @@ def prepare_active_rl_turns(
             is_premature_done_ep = bool(ep.get("premature_done", False))
 
             for idx, t, out_ids, vllm_lps in valid_turn_tuples:
-                img_paths = [str(images_dir / f"{sha}.png") for sha in (t.get("image_sha256s") or [])]
+                img_paths = [str(ep_images_dir / f"{sha}.png") for sha in (t.get("image_sha256s") or [])]
                 tw = 1.0
-                if adv < 0.0 and is_premature_done_ep and idx == last_idx and t.get("is_done_call", False):
+                if (not ep_is_offpolicy) and adv < 0.0 and is_premature_done_ep and idx == last_idx and t.get("is_done_call", False):
                     tw = float(cfg.terminal_done_neg_weight)
 
+                if ep_is_offpolicy:
+                    n_luffy_turns += 1
+                    luffy_tokens += len(out_ids)
                 if adv > 0.0:
                     pos_tokens += len(out_ids)
                 else:
                     neg_tokens += len(out_ids)
 
+                ep_tag = "teacher" if ep_is_offpolicy else f"s{int(ep.get('sample_idx', 0)):02d}"
                 turns.append(PreparedRLTurn(
-                    episode_key=f"{task_id}#s{int(ep.get('sample_idx', 0)):02d}",
+                    episode_key=f"{task_id}#{ep_tag}",
                     task_id=task_id,
                     sample_idx=int(ep.get("sample_idx", 0)),
                     turn_idx=int(t.get("turn_idx", idx)),
@@ -147,10 +205,11 @@ def prepare_active_rl_turns(
                     turn_weight=tw,
                     prompt_text=str(t["prompt_text"]),
                     image_paths=img_paths,
-                    prompt_token_count_vllm=len(t.get("prompt_token_ids") or []),
+                    prompt_token_count_vllm=0 if ep_is_offpolicy else len(t.get("prompt_token_ids") or []),
                     output_token_ids=out_ids,
                     vllm_logprobs=vllm_lps,
                     episode_total_tokens=ep_total_tokens,
+                    is_offpolicy=ep_is_offpolicy,
                 ))
 
     stats = {
@@ -158,6 +217,9 @@ def prepare_active_rl_turns(
         "n_tasks_active": n_active_tasks,
         "n_tasks_dropped_zero_var": n_dropped_zero_var,
         "n_tasks_dropped_insufficient_valid": n_dropped_insufficient,
+        "n_tasks_luffy_injected": n_tasks_luffy_injected,
+        "n_luffy_offpolicy_turns": n_luffy_turns,
+        "luffy_offpolicy_tokens": luffy_tokens,
         "n_episodes_active": n_active_episodes,
         "n_episodes_masked_invalid": n_masked_invalid,
         "n_episodes_unmatched_skipped": n_unmatched_skipped,
@@ -452,6 +514,7 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
         beta_kl=args.beta_kl,
         min_valid_group=args.min_valid_group,
         terminal_done_neg_weight=args.terminal_done_neg_weight,
+        luffy_gamma=args.luffy_gamma,
     )
     cfg.validate()
 
@@ -460,7 +523,27 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
         for ln in Path(args.joined_jsonl).read_text(encoding="utf-8").splitlines()
         if ln.strip()
     ]
-    all_turns, data_stats = prepare_active_rl_turns(episodes, Path(args.images_dir), cfg)
+    teacher_bank_by_task: dict[str, dict[str, Any]] | None = None
+    teacher_images_dir: Path | None = None
+    if args.luffy_teacher_bank:
+        bank_path = Path(args.luffy_teacher_bank)
+        if bank_path.is_file():
+            teacher_bank_by_task = {}
+            for ln in bank_path.read_text(encoding="utf-8").splitlines():
+                if ln.strip():
+                    rec = json.loads(ln)
+                    tid = str(rec["task_id"])
+                    if tid not in teacher_bank_by_task:
+                        teacher_bank_by_task[tid] = rec
+            teacher_images_dir = Path(args.luffy_images_dir) if args.luffy_images_dir else (bank_path.parent / "images")
+    all_turns, data_stats = prepare_active_rl_turns(
+        episodes,
+        Path(args.images_dir),
+        cfg,
+        teacher_bank_by_task=teacher_bank_by_task,
+        teacher_images_dir=teacher_images_dir,
+        luffy_anneal_solves=args.luffy_anneal_solves,
+    )
     raw_minibatches = partition_task_minibatches(all_turns, args.tasks_per_step, seed=args.seed)
 
     # Pre-plan task-contiguous DDP-balanced minibatches identically on every rank.
@@ -549,7 +632,7 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
                 inputs_cpu, p_len, r_len = build_multimodal_turn_tensors(processor, turn, torch.device("cpu"))
                 mb_inputs_cpu.append((inputs_cpu, p_len, r_len))
                 inputs = {k: v.to(device, non_blocking=True) for k, v in inputs_cpu.items()}
-                if turn.prompt_token_count_vllm and p_len != turn.prompt_token_count_vllm:
+                if (not turn.is_offpolicy) and turn.prompt_token_count_vllm and p_len != turn.prompt_token_count_vllm:
                     prompt_len_mismatches += 1
 
                 if need_ref_forward:
@@ -559,7 +642,10 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
                 else:
                     lp_ref = None
 
-                if need_ref_forward and same_as_ref:
+                if turn.is_offpolicy:
+                    # Off-policy LUFFY traces use f(pi_theta) directly (no old_trainer_logp / vLLM TIS).
+                    lp_old = lp_ref if lp_ref is not None else torch.zeros((r_len,), dtype=torch.float32)
+                elif need_ref_forward and same_as_ref:
                     lp_old = lp_ref
                 else:
                     peft_model.set_adapter("policy")
@@ -571,8 +657,9 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
                 mb_ref_lps.append(lp_ref)
                 mb_old_lps.append(lp_old)
 
-                vllm_lp = torch.tensor(turn.vllm_logprobs, dtype=torch.float32)
-                engine_diffs.append(float((lp_old - vllm_lp).abs().mean().item()))
+                if not turn.is_offpolicy:
+                    vllm_lp = torch.tensor(turn.vllm_logprobs, dtype=torch.float32)
+                    engine_diffs.append(float((lp_old - vllm_lp).abs().mean().item()))
 
             mb["cached_inputs_cpu"] = mb_inputs_cpu
             mb["cached_ref_lps"] = mb_ref_lps
@@ -672,15 +759,24 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
                     inputs = {k: v.to(device, non_blocking=True) for k, v in inputs_cpu.items()}
                     out = train_module(**inputs, logits_to_keep=r_len + 1)
                     cur_lp = gather_response_logprobs(out.logits, inputs["input_ids"], p_len, r_len)
-                    res = compute_rloo_tis_turn_loss(
-                        cur_logp=cur_lp,
-                        old_trainer_logp=old_lp_cpu.to(device),
-                        vllm_logp=torch.tensor(turn.vllm_logprobs, dtype=torch.float32, device=device),
-                        ref_logp=ref_lp_cpu.to(device),
-                        advantage=turn.advantage,
-                        cfg=cfg,
-                        turn_weight=turn.turn_weight,
-                    )
+                    if turn.is_offpolicy:
+                        res = compute_luffy_offpolicy_turn_loss(
+                            cur_logp=cur_lp,
+                            ref_logp=ref_lp_cpu.to(device),
+                            advantage=turn.advantage,
+                            cfg=cfg,
+                            turn_weight=turn.turn_weight,
+                        )
+                    else:
+                        res = compute_rloo_tis_turn_loss(
+                            cur_logp=cur_lp,
+                            old_trainer_logp=old_lp_cpu.to(device),
+                            vllm_logp=torch.tensor(turn.vllm_logprobs, dtype=torch.float32, device=device),
+                            ref_logp=ref_lp_cpu.to(device),
+                            advantage=turn.advantage,
+                            cfg=cfg,
+                            turn_weight=turn.turn_weight,
+                        )
                     turn_denom = float(denom_by_ep[turn.episode_key])
                     scaled_loss = res.loss_sum / turn_denom
                     if not torch.isfinite(scaled_loss):
@@ -834,6 +930,10 @@ def main() -> None:
     parser.add_argument("--min-valid-group", type=int, default=2)
     parser.add_argument("--terminal-done-neg-weight", type=float, default=1.0)
     parser.add_argument("--max-engine-logp-drift", type=float, default=0.25)
+    parser.add_argument("--luffy-teacher-bank", default="", help="Optional verified off-policy teacher episodes JSONL for LUFFY dead0 rescue")
+    parser.add_argument("--luffy-images-dir", default="", help="Directory of content-addressed PNGs for LUFFY teacher episodes")
+    parser.add_argument("--luffy-gamma", type=float, default=0.1, help="LUFFY policy-shaping gamma in f(p)=p/(p+gamma)")
+    parser.add_argument("--luffy-anneal-solves", type=int, default=1, help="Inject LUFFY teacher only when on-policy solves < N (1=dead0 only)")
     args = parser.parse_args()
     run_rl_wave_update(args)
 

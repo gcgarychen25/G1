@@ -51,6 +51,14 @@ fi
 if [[ -n "$OUT_OPTIM" ]]; then
     EXTRA_OPTIM_ARGS+=(--output-optimizer "$OUT_OPTIM")
 fi
+if [[ -n "${LUFFY_TEACHER_BANK:-}" ]]; then
+    EXTRA_OPTIM_ARGS+=(--luffy-teacher-bank "$LUFFY_TEACHER_BANK")
+    EXTRA_OPTIM_ARGS+=(--luffy-gamma "${LUFFY_GAMMA:-0.1}")
+    EXTRA_OPTIM_ARGS+=(--luffy-anneal-solves "${LUFFY_ANNEAL_SOLVES:-1}")
+fi
+if [[ -n "${LUFFY_IMAGES_DIR:-}" ]]; then
+    EXTRA_OPTIM_ARGS+=(--luffy-images-dir "$LUFFY_IMAGES_DIR")
+fi
 
 podman-hpc run --rm --gpu --net=host --ipc=host \
     -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \

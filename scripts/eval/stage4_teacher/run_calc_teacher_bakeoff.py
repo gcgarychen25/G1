@@ -319,15 +319,38 @@ class TeacherBakeoffSession:
             time.sleep(4)
         if not ssh_ready:
             raise RuntimeError("GCP VM SSH never became ready after 19 attempts")
-        # Upload both highr.i1 YAML configs to ~/g1-stage3-rl/
-        for yname in ("desktop.use.highr.i1.yaml", "desktop.use.highr.i1.reasoning.yaml"):
-            data = (STAGE1_DIR / yname).read_bytes()
+        # Upload YAML configs + hardened stage4 rollout runner (with os._exit(0) hang fix) to ~/g1-stage3-rl/
+        yaml_uploads: list[tuple[Path, str]] = [
+            (STAGE1_DIR / "desktop.use.highr.i1.yaml", "desktop.use.highr.i1.yaml"),
+            (STAGE1_DIR / "desktop.use.highr.i1.reasoning.yaml", "desktop.use.highr.i1.reasoning.yaml"),
+        ]
+        flash_yaml_path = Path(self.args.flash_yaml).resolve()
+        if flash_yaml_path.name not in {name for _, name in yaml_uploads}:
+            yaml_uploads.append((flash_yaml_path, flash_yaml_path.name))
+        for local_p, remote_name in yaml_uploads:
+            data = local_p.read_bytes()
             subprocess.run(
-                GSSH + [f"--command=cat > \"$HOME/g1-stage3-rl/{yname}\""],
+                GSSH + [f"--command=cat > \"$HOME/g1-stage3-rl/{remote_name}\""],
                 input=data, check=True, timeout=60,
             )
-        # Create exact 46-task Calc parquet from existing osworld.eval115.libreoffice.parquet
-        prep_py = r"""
+        stage4_runner = REPO / "scripts" / "eval" / "stage4_multiapp" / "run_rollout_stage4.py"
+        if stage4_runner.is_file():
+            subprocess.run(
+                GSSH + ["--command=cat > \"$HOME/g1-stage3-rl/run_rollout_stage4.py\" && chmod +x \"$HOME/g1-stage3-rl/run_rollout_stage4.py\""],
+                input=stage4_runner.read_bytes(), check=True, timeout=60,
+            )
+        # Stage target parquet on GCP: either custom --prompt-parquet (for sharded Calc harvest)
+        # or default 46-task Calc eval slice from osworld.eval115.libreoffice.parquet.
+        if self.args.prompt_parquet:
+            local_pq = Path(self.args.prompt_parquet).resolve()
+            remote_pq_name = local_pq.name
+            subprocess.run(
+                GSSH + [f"--command=mkdir -p \"$HOME/g1-stage3-rl/splits\" && cat > \"$HOME/g1-stage3-rl/splits/{remote_pq_name}\""],
+                input=local_pq.read_bytes(), check=True, timeout=90,
+            )
+            log(f"GCP staging: uploaded custom prompt parquet {local_pq.name} -> splits/{remote_pq_name}")
+        else:
+            prep_py = r"""
 import pandas as pd
 from pathlib import Path
 src = Path.home() / "g1-stage3-rl/splits/osworld.eval115.libreoffice.parquet"
@@ -344,8 +367,8 @@ assert len(calc) == 46, f"Expected 46 Calc tasks, got {len(calc)} (cols={list(df
 calc.to_parquet(dst, index=False)
 print(f"STAGED_CALC46 rows={len(calc)} path={dst}")
 """
-        res = gcp_ssh(f'"$HOME/g1-public-five-20261126/cua/.venv/bin/python" - <<\'PY\'\n{prep_py}\nPY', timeout=90)
-        log("GCP staging: " + (res.stdout or b"").decode(errors="replace").strip().splitlines()[-1])
+            res = gcp_ssh(f'"$HOME/g1-public-five-20261126/cua/.venv/bin/python" - <<\'PY\'\n{prep_py}\nPY', timeout=90)
+            log("GCP staging: " + (res.stdout or b"").decode(errors="replace").strip().splitlines()[-1])
 
     def prune_gcp_docker(self) -> None:
         log("Pruning GCP Docker containers/volumes cleanly...")
@@ -362,6 +385,7 @@ print(f"STAGED_CALC46 rows={len(calc)} path={dst}")
         atomic_write(self.run_dir / "current-arm.log", f"{arm_id}\n")
         rport = self.args.relay_port
 
+        remote_pq = Path(self.args.prompt_parquet).name if self.args.prompt_parquet else "osworld.eval46.calc.parquet"
         self.prune_gcp_docker()
         remote_cmd = f"""
 set -euo pipefail
@@ -382,14 +406,14 @@ cd "$suite"
 sudo -n env \
     HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONUNBUFFERED=1 \
     G1_BOOT_PARALLELISM={boot_par} G1_CDP_MAX_ATTEMPTS=25 G1_CDP_RETRY_SLEEP_S=2.0 \
-    timeout --signal=TERM --kill-after=30 3600 \
-    "$suite/.venv/bin/python" "$stage/run_rollout_hardened.py" \
+    timeout --signal=TERM --kill-after=30 {int(self.args.rollout_timeout)} \
+    "$suite/.venv/bin/python" "$stage/run_rollout_stage4.py" \
     --model-id Qwen/Qwen3.5-4B --model-path "$proc" \
     --env-id lite.osworld --sglang-server-url http://127.0.0.1:30012 \
-    --prompt-data "$stage/splits/osworld.eval46.calc.parquet" \
+    --prompt-data "$stage/splits/{remote_pq}" \
     --group-size 1 --seed 42 --concurrency {concurrency} \
     --config-path "$stage/{yaml_name}" \
-    --sampling-kwargs '{{"temperature":0.0,"top_p":1.0,"max_new_tokens":2048}}' \
+    --sampling-kwargs '{{"temperature":0.0,"top_p":1.0,"max_new_tokens":{int(self.args.max_new_tokens)}}}' \
     --log-root "$out/rollout" --save-video false \
     --min-valid-frac 0.85 --max-attempts 3
 """
@@ -544,7 +568,7 @@ sudo -n env \
         else:
             self.stage_perlmutter_scripts()
             # Allocate ONE 4x A100-80GB interactive node immediately (allocated in ~5-15s!)
-            self.allocate_interactive_4x_80g(wall="02:00:00")
+            self.allocate_interactive_4x_80g(wall=self.args.wall)
 
         # ARM 1: Qwen3.8-27B (DP=4 x TP=1 across all 4x A100-80GB)
         if not self.args.skip_27b:
@@ -568,8 +592,8 @@ sudo -n env \
                 self.ensure_gcp_ready_and_stage_calc46()
             self.start_tunnel_and_relay(node)
             smoke_p = self.run_dir / "smoke-flash_next_fp8.json"
-            yaml_fn = "desktop.use.highr.i1.reasoning.yaml"
-            arm_fn = "flash_next_fp8_think"
+            yaml_fn = Path(self.args.flash_yaml).name
+            arm_fn = self.args.flash_arm_id
             if smoke_p.exists():
                 sd = json.loads(smoke_p.read_text())
                 if not sd.get("has_tool_call", True):
@@ -595,6 +619,18 @@ def main() -> None:
     parser.add_argument("--relay-port", type=int, default=18587)
     parser.add_argument("--skip-27b", action="store_true")
     parser.add_argument("--skip-flash-next", action="store_true")
+    parser.add_argument("--flash-yaml", default=str(STAGE1_DIR / "desktop.use.highr.i1.reasoning.yaml"),
+                        help="Path to local YAML config for Flash-Next-FP8 arm")
+    parser.add_argument("--flash-arm-id", default="flash_next_fp8_think",
+                        help="Arm name under run_dir/arms/ for Flash-Next-FP8")
+    parser.add_argument("--max-new-tokens", type=int, default=2048,
+                        help="max_new_tokens passed via --sampling-kwargs")
+    parser.add_argument("--prompt-parquet", default="",
+                        help="Optional local parquet uploaded to GCP splits/ (defaults to eval46 Calc slice)")
+    parser.add_argument("--rollout-timeout", type=int, default=3600,
+                        help="Timeout in seconds for GCP rollout command")
+    parser.add_argument("--wall", default="02:00:00",
+                        help="Perlmutter interactive Slurm walltime (e.g. 02:00:00 or 03:30:00)")
     parser.add_argument("--attach-job", default="", help="Attach to an already-running Perlmutter Slurm job ID")
     args = parser.parse_args()
 

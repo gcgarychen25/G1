@@ -41,7 +41,7 @@ class Relay(BaseHTTPRequestHandler):
         )
         begin = time.time()
         try:
-            response = urlopen(request, timeout=300)
+            response = urlopen(request, timeout=480)
         except HTTPError as error:
             response = error
         except OSError:

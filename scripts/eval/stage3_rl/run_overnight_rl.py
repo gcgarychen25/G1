@@ -406,6 +406,8 @@ class OvernightSession:
         concurrency: int,
         boot_par: int,
         max_attempts: int = 3,
+        seed: int = 42,
+        wave_timeout_s: int = 4800,
     ) -> dict[str, Any]:
         cmd = [
             "bash",
@@ -419,13 +421,24 @@ class OvernightSession:
             str(top_p),
             str(concurrency),
             str(boot_par),
+            str(seed),
         ]
         last_rc = -1
         for attempt in range(1, max_attempts + 1):
             self.ensure_gcp_fresh_for_wave()
             self.ensure_tunnel_healthy()
-            log(f"Launching GCP wave={wave_tag} adapter={adapter_spec} parquet={remote_parquet} G={group_size} T={temp} p={top_p} (attempt {attempt}/{max_attempts})")
-            res = run_cmd(cmd, check=False, timeout=5100, capture=True)
+            log(f"Launching GCP wave={wave_tag} adapter={adapter_spec} parquet={remote_parquet} G={group_size} T={temp} p={top_p} seed={seed} (attempt {attempt}/{max_attempts})")
+            env = os.environ.copy()
+            env["WAVE_TIMEOUT_S"] = str(int(wave_timeout_s))
+            res = subprocess.run(
+                cmd,
+                check=False,
+                timeout=int(wave_timeout_s) + 600,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                env=env,
+            )
             last_rc = res.returncode
             (self.run_dir / "waves" / wave_tag / f"driver-stdout-try{attempt}.log").write_text(res.stdout or "", encoding="utf-8")
             (self.run_dir / "waves" / wave_tag / "driver-stdout.log").write_text(res.stdout or "", encoding="utf-8")
@@ -497,8 +510,16 @@ class OvernightSession:
 
         # Run 4x A100 interactive learner burst (fallback to 2x A100 shared_interactive if busy)
         learner_log = f"{remote_wave_dir}/learner-burst.log"
+        luffy_env = ""
+        if self.args.luffy_teacher_bank:
+            luffy_env = (
+                f'LUFFY_TEACHER_BANK="{self.args.luffy_teacher_bank}" '
+                f'LUFFY_IMAGES_DIR="{self.args.luffy_images_dir}" '
+                f'LUFFY_GAMMA="{self.args.luffy_gamma}" '
+                f'LUFFY_ANNEAL_SOLVES="{self.args.luffy_anneal_solves}" '
+            )
         update_cmd = (
-            f'bash "{REMOTE_REPO}/scripts/nersc/run_stage3_rl_update.sh" '
+            f'{luffy_env}bash "{REMOTE_REPO}/scripts/nersc/run_stage3_rl_update.sh" '
             f'"{init_adapter}" "{remote_joined}" "$SCRATCH/{self.nersc_work}/rl-capture/images" '
             f'"{out_adapter_dir}" "{remote_update_summary}" '
             f'"{self.args.lr}" "{self.args.ppo_epochs}" "{self.args.beta_kl}" '
@@ -694,8 +715,13 @@ class OvernightSession:
                 break
 
             upd_summary = None
-            if part["active_nonzero_var"] < 2:
-                log(f"[{wave_tag}] Only {part['active_nonzero_var']} active groups (< 2); skipping optimizer step cleanly.")
+            eff_active = (
+                part["active_nonzero_var"] + part["dead_zero_solves"]
+                if self.args.luffy_teacher_bank
+                else part["active_nonzero_var"]
+            )
+            if eff_active < 2:
+                log(f"[{wave_tag}] Only {eff_active} effective active groups (< 2); skipping optimizer step cleanly.")
             else:
                 # Stop GCP VM during the 8-12m 4x A100 learner burst (0% idle GCP spend + fresh 2h maxRunDuration next wave!)
                 self.stop_gcp_vm_for_idle()
@@ -818,6 +844,10 @@ def main() -> None:
     parser.add_argument("--max-gcp-hours", type=float, default=10.0)
     parser.add_argument("--tunnel-port", type=int, default=18486)
     parser.add_argument("--relay-port", type=int, default=18487)
+    parser.add_argument("--luffy-teacher-bank", default="", help="Perlmutter path to verified LUFFY teacher episodes JSONL")
+    parser.add_argument("--luffy-images-dir", default="", help="Perlmutter path to LUFFY teacher content-addressed PNG dir")
+    parser.add_argument("--luffy-gamma", type=float, default=0.1)
+    parser.add_argument("--luffy-anneal-solves", type=int, default=1)
     args = parser.parse_args()
 
     sess = OvernightSession(args)

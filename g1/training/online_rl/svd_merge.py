@@ -223,29 +223,203 @@ def merge_adapter_dirs(
     return meta
 
 
+def merge_multi_lora_state_dicts_exact(
+    sd_base: dict[str, torch.Tensor],
+    specialist_sds: list[dict[str, torch.Tensor]],
+    alphas: list[float],
+    *,
+    rank: int,
+    lora_alpha: float,
+    drop_rate: float = 0.0,
+    trim_density: float = 1.0,
+    ties_sign_elect: bool = True,
+    mlp_only_delta: bool = False,
+    seed: int = 2026,
+) -> tuple[dict[str, torch.Tensor], dict[str, Any]]:
+    """Exact N-way task-vector merge in dense weight space with optional DARE + TIES sign election + SVD.
+
+    Computes ``dW_mix = dW_base + sum_k alpha_k * resolve(dW_k - dW_base)`` for each module and
+    re-factors into an exact rank-r BF16 safe8 LoRA (zero B*A cross-terms).
+    """
+    if not specialist_sds or len(specialist_sds) != len(alphas):
+        raise ValueError("specialist_sds and alphas must be non-empty and same length")
+    for idx, sd in enumerate(specialist_sds):
+        if sd.keys() != sd_base.keys():
+            raise ValueError(f"Adapter key mismatch between base and specialist[{idx}]!")
+    if not (0.0 <= drop_rate < 1.0):
+        raise ValueError(f"drop_rate must lie in [0, 1), got {drop_rate}")
+    if not (0.0 < trim_density <= 1.0):
+        raise ValueError(f"trim_density must lie in (0, 1], got {trim_density}")
+
+    prefixes = sorted({k[:-len(".lora_A.weight")] for k in sd_base if k.endswith(".lora_A.weight")})
+    scale = float(lora_alpha) / float(rank)
+    gen = torch.Generator().manual_seed(int(seed))
+
+    merged: dict[str, torch.Tensor] = {}
+    rel_errors: list[float] = []
+    sign_conflict_fracs: list[float] = []
+    n_kept_base = 0
+    n_merged = 0
+
+    for pref in prefixes:
+        ka = f"{pref}.lora_A.weight"
+        kb = f"{pref}.lora_B.weight"
+        a0, b0 = sd_base[ka], sd_base[kb]
+
+        if mlp_only_delta and not is_mlp_module(pref):
+            merged[ka] = a0.clone().contiguous()
+            merged[kb] = b0.clone().contiguous()
+            n_kept_base += 1
+            continue
+
+        dw0 = scale * (b0.float() @ a0.float())
+        weighted_deltas: list[torch.Tensor] = []
+        for sd_k, alpha_k in zip(specialist_sds, alphas):
+            dw_k = scale * (sd_k[kb].float() @ sd_k[ka].float())
+            diff = dw_k - dw0
+            if drop_rate > 0.0:
+                keep_prob = 1.0 - float(drop_rate)
+                mask = (torch.rand(diff.shape, generator=gen, dtype=torch.float32) < keep_prob).float()
+                diff = (diff * mask) / keep_prob
+            if trim_density < 1.0:
+                flat_abs = diff.abs().reshape(-1)
+                k_top = max(1, int(round(flat_abs.numel() * trim_density)))
+                thresh = torch.topk(flat_abs, k=k_top, largest=True).values[-1]
+                diff = torch.where(diff.abs() >= thresh, diff, torch.zeros_like(diff))
+            weighted_deltas.append(float(alpha_k) * diff)
+
+        stacked = torch.stack(weighted_deltas, dim=0)  # [K, out, in]
+        if ties_sign_elect and len(weighted_deltas) >= 2:
+            elected_sign = torch.sign(stacked.sum(dim=0))  # [out, in]
+            agree = (torch.sign(stacked) == elected_sign.unsqueeze(0)) & (elected_sign.unsqueeze(0) != 0)
+            nonzero = stacked != 0
+            n_nz = int(nonzero.sum().item())
+            if n_nz > 0:
+                sign_conflict_fracs.append(float((nonzero & ~agree).sum().item()) / float(n_nz))
+            resolved_delta = torch.where(agree, stacked, torch.zeros_like(stacked)).sum(dim=0)
+        else:
+            resolved_delta = stacked.sum(dim=0)
+
+        dw_mix = dw0 + resolved_delta
+        a_new, b_new, rel_err = factor_delta_svd(dw_mix, rank=rank, lora_alpha=lora_alpha)
+        merged[ka] = a_new.to(dtype=a0.dtype).contiguous()
+        merged[kb] = b_new.to(dtype=b0.dtype).contiguous()
+        rel_errors.append(rel_err)
+        n_merged += 1
+
+    for k in sd_base:
+        if k not in merged:
+            merged[k] = sd_base[k].clone().contiguous()
+
+    stats = {
+        "mode": "multi_ties_svd" if ties_sign_elect else "multi_linear_svd",
+        "num_specialists": len(specialist_sds),
+        "alphas": [float(a) for a in alphas],
+        "drop_rate": float(drop_rate),
+        "trim_density": float(trim_density),
+        "ties_sign_elect": bool(ties_sign_elect),
+        "mlp_only_delta": bool(mlp_only_delta),
+        "num_modules_total": len(prefixes),
+        "num_modules_merged": n_merged,
+        "num_modules_kept_ep2_exact": n_kept_base,
+        "mean_svd_rel_err": round(sum(rel_errors) / len(rel_errors), 6) if rel_errors else 0.0,
+        "max_svd_rel_err": round(max(rel_errors), 6) if rel_errors else 0.0,
+        "mean_sign_conflict_frac": round(sum(sign_conflict_fracs) / len(sign_conflict_fracs), 6) if sign_conflict_fracs else 0.0,
+    }
+    return merged, stats
+
+
+def merge_multi_adapter_dirs(
+    ep2_dir: Path,
+    specialist_dirs: list[Path],
+    alphas: list[float],
+    out_dir: Path,
+    *,
+    drop_rate: float = 0.0,
+    trim_density: float = 1.0,
+    ties_sign_elect: bool = True,
+    mlp_only_delta: bool = False,
+    seed: int = 2026,
+) -> dict[str, Any]:
+    from safetensors.torch import load_file, save_file
+
+    cfg = json.loads((ep2_dir / "adapter_config.json").read_text(encoding="utf-8"))
+    rank = int(cfg["r"])
+    lora_alpha = float(cfg["lora_alpha"])
+
+    sd0 = load_file(str(ep2_dir / "adapter_model.safetensors"), device="cpu")
+    spec_sds = [load_file(str(d / "adapter_model.safetensors"), device="cpu") for d in specialist_dirs]
+    merged, stats = merge_multi_lora_state_dicts_exact(
+        sd0,
+        spec_sds,
+        alphas,
+        rank=rank,
+        lora_alpha=lora_alpha,
+        drop_rate=drop_rate,
+        trim_density=trim_density,
+        ties_sign_elect=ties_sign_elect,
+        mlp_only_delta=mlp_only_delta,
+        seed=seed,
+    )
+
+    shutil.rmtree(out_dir, ignore_errors=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for item in ep2_dir.iterdir():
+        if item.is_file() and item.name != "adapter_model.safetensors":
+            shutil.copy2(item, out_dir / item.name)
+    save_file(merged, str(out_dir / "adapter_model.safetensors"))
+    meta = {
+        "ep2_adapter": str(ep2_dir),
+        "specialist_adapters": [str(d) for d in specialist_dirs],
+        "output_dir": str(out_dir),
+        **stats,
+    }
+    (out_dir / "g1-svd-merge-meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    return meta
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Exact CPU SVD-reprojected DARE-TIES / MLP-only LoRA merge")
+    parser = argparse.ArgumentParser(description="Exact CPU SVD-reprojected DARE-TIES / N-way Task-Vector LoRA merge")
     parser.add_argument("--ep2-adapter", type=Path, required=True)
     parser.add_argument("--rl-adapter", type=Path, required=True)
+    parser.add_argument("--extra-rl-adapter", type=Path, action="append", default=[])
     parser.add_argument("--out-dir", type=Path, required=True)
-    parser.add_argument("--mode", default="dare_ties", choices=["linear", "mlp_only", "dare_ties"])
+    parser.add_argument("--mode", default="dare_ties", choices=["linear", "mlp_only", "dare_ties", "multi_ties"])
     parser.add_argument("--alpha", type=float, default=0.75)
+    parser.add_argument("--extra-alpha", type=float, action="append", default=[])
     parser.add_argument("--drop-rate", type=float, default=0.20)
     parser.add_argument("--trim-density", type=float, default=1.0)
+    parser.add_argument("--no-ties-sign", action="store_true")
     parser.add_argument("--mlp-only-delta", action="store_true")
     parser.add_argument("--seed", type=int, default=2026)
     args = parser.parse_args()
-    meta = merge_adapter_dirs(
-        args.ep2_adapter,
-        args.rl_adapter,
-        args.out_dir,
-        mode=args.mode,
-        alpha=args.alpha,
-        drop_rate=args.drop_rate,
-        trim_density=args.trim_density,
-        mlp_only_delta=args.mlp_only_delta,
-        seed=args.seed,
-    )
+    if args.extra_rl_adapter or args.mode == "multi_ties":
+        spec_dirs = [args.rl_adapter, *args.extra_rl_adapter]
+        extra_alphas = list(args.extra_alpha) if args.extra_alpha else [args.alpha] * len(args.extra_rl_adapter)
+        alphas = [args.alpha, *extra_alphas]
+        meta = merge_multi_adapter_dirs(
+            args.ep2_adapter,
+            spec_dirs,
+            alphas,
+            args.out_dir,
+            drop_rate=args.drop_rate,
+            trim_density=args.trim_density,
+            ties_sign_elect=not args.no_ties_sign,
+            mlp_only_delta=args.mlp_only_delta,
+            seed=args.seed,
+        )
+    else:
+        meta = merge_adapter_dirs(
+            args.ep2_adapter,
+            args.rl_adapter,
+            args.out_dir,
+            mode=args.mode,
+            alpha=args.alpha,
+            drop_rate=args.drop_rate,
+            trim_density=args.trim_density,
+            mlp_only_delta=args.mlp_only_delta,
+            seed=args.seed,
+        )
     print(json.dumps(meta, indent=2))
 
 

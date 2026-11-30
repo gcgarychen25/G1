@@ -28,6 +28,7 @@ class RLObjectiveConfig:
     min_valid_group: int = 2      # Minimum valid OSWorld rollouts needed to keep a prompt group
     var_eps: float = 1e-6
     terminal_done_neg_weight: float = 1.0  # Optional >1.0 credit boost on r=0 premature Done. turn
+    luffy_gamma: float = 0.1      # LUFFY off-policy shaping f(p) = p / (p + gamma)
 
     def validate(self) -> None:
         if self.advantage_mode not in {"rloo", "dr_grpo", "grpo_std"}:
@@ -46,6 +47,8 @@ class RLObjectiveConfig:
             raise ValueError(f"beta_kl must be >= 0, got {self.beta_kl}")
         if self.min_valid_group < 2:
             raise ValueError(f"min_valid_group must be >= 2, got {self.min_valid_group}")
+        if self.luffy_gamma <= 0.0:
+            raise ValueError(f"luffy_gamma must be > 0, got {self.luffy_gamma}")
 
 
 @dataclass
@@ -204,4 +207,69 @@ def compute_rloo_tis_turn_loss(
         ppo_clipped_tokens=ppo_clipped,
         max_abs_engine_logp_diff=float(abs_diff.max().item()),
         mean_abs_engine_logp_diff=float(abs_diff.mean().item()),
+    )
+
+
+def compute_luffy_offpolicy_turn_loss(
+    cur_logp: torch.Tensor,
+    ref_logp: torch.Tensor,
+    advantage: float,
+    cfg: RLObjectiveConfig,
+    *,
+    turn_weight: float = 1.0,
+) -> TurnRLOutput:
+    """Compute exact differentiable LUFFY off-policy turn loss for a verified teacher trace.
+
+    Uses policy-shaping surrogate ``f(p) = p / (p + gamma)`` directly on ``p = exp(cur_logp)``
+    (no PPO clip, no vLLM TIS since teacher rollouts have no student behavior logprob):
+        L_tok = -(f(pi_theta(y_t | s_t)) * eff_adv) + beta_kl * k3_KL(ref || cur)
+    Its exact gradient w.r.t. log pi_theta is ``-eff_adv * gamma * p / (p + gamma)^2``,
+    boosting under-confident tokens around ``p ~= gamma`` while smoothly decaying as ``p -> 1``.
+    """
+    cfg.validate()
+    if cur_logp.ndim != 1:
+        raise ValueError(f"Expected 1D cur_logp [L], got {tuple(cur_logp.shape)}")
+    L = int(cur_logp.shape[0])
+    if L == 0:
+        zero = cur_logp.sum() * 0.0
+        return TurnRLOutput(
+            loss_sum=zero,
+            num_tokens=0,
+            pg_loss_sum=0.0,
+            kl_sum=0.0,
+            mean_tis_weight=1.0,
+            tis_clipped_tokens=0,
+            ppo_clipped_tokens=0,
+            max_abs_engine_logp_diff=0.0,
+            mean_abs_engine_logp_diff=0.0,
+        )
+
+    cur = cur_logp.float()
+    ref = ref_logp.detach().float()
+    if ref.shape != cur.shape:
+        raise ValueError(f"Logprob shape mismatch: cur={tuple(cur.shape)}, ref={tuple(ref.shape)}")
+
+    gamma = float(cfg.luffy_gamma)
+    eff_adv = float(advantage) * float(turn_weight)
+    p = torch.exp(torch.clamp(cur, min=-30.0, max=0.0))
+    shaped = p / (p + gamma)
+    pg_token_loss = -(shaped * eff_adv)
+
+    if cfg.beta_kl > 0.0:
+        log_ref_ratio = torch.clamp(ref - cur, min=-10.0, max=10.0)
+        kl_tok = torch.clamp(torch.exp(log_ref_ratio) - log_ref_ratio - 1.0, min=0.0)
+    else:
+        kl_tok = torch.zeros_like(cur)
+
+    total_token_loss = pg_token_loss + float(cfg.beta_kl) * kl_tok
+    return TurnRLOutput(
+        loss_sum=total_token_loss.sum(),
+        num_tokens=L,
+        pg_loss_sum=float(pg_token_loss.detach().sum().item()),
+        kl_sum=float(kl_tok.detach().sum().item()),
+        mean_tis_weight=1.0,
+        tis_clipped_tokens=0,
+        ppo_clipped_tokens=0,
+        max_abs_engine_logp_diff=0.0,
+        mean_abs_engine_logp_diff=0.0,
     )

@@ -17,6 +17,7 @@ from g1.training.online_rl.learner import (
 )
 from g1.training.online_rl.objective import (
     RLObjectiveConfig,
+    compute_luffy_offpolicy_turn_loss,
     compute_rloo_advantages,
     compute_rloo_tis_turn_loss,
 )
@@ -317,5 +318,157 @@ def test_prepare_libreoffice_waves_zero_overlap_and_balanced(tmp_path: Path):
         assert set(dc.keys()) == {"libreoffice_calc", "libreoffice_impress", "libreoffice_writer"}
         assert sum(dc.values()) == 16
         assert min(dc.values()) >= 4
+
+
+def test_luffy_offpolicy_policy_shaping_exact_gradient_and_1plus7_group():
+    # 1 off-policy verified win + 7 on-policy failures under Bessel grpo_std -> +2.4749 / -0.3536
+    adv, active = compute_rloo_advantages([1.0] + [0.0] * 7, [True] * 8, advantage_mode="grpo_std")
+    assert active is True
+    assert adv[0] == pytest.approx(2.4748737, abs=1e-4)
+    assert adv[1] == pytest.approx(-0.3535534, abs=1e-4)
+    assert sum(adv) == pytest.approx(0.0, abs=1e-6)
+
+    # Exact differentiable gradient of L = -(p / (p + gamma)) * A w.r.t. log p:
+    # dL / d(log p) = -A * gamma * p / (p + gamma)^2, peaking at p = gamma = 0.1
+    gamma = 0.1
+    cfg = RLObjectiveConfig(beta_kl=0.0, luffy_gamma=gamma)
+    probs = torch.tensor([0.01, 0.10, 0.50, 0.90], dtype=torch.float32)
+    cur = torch.log(probs).clone().detach().requires_grad_(True)
+    ref = cur.detach().clone()
+    out = compute_luffy_offpolicy_turn_loss(cur, ref, advantage=adv[0], cfg=cfg)
+    out.loss_sum.backward()
+    expected_grad = -adv[0] * (gamma * probs) / ((probs + gamma) ** 2)
+    assert torch.allclose(cur.grad, expected_grad, atol=1e-5)
+    # Positive advantage pushes logp UP (negative gradient), with peak magnitude at p == gamma
+    assert (cur.grad < 0).all()
+    assert cur.grad.abs().argmax().item() == 1
+
+    # Non-zero beta_kl adds strictly positive Schulman k3 KL when cur != ref
+    cfg_kl = RLObjectiveConfig(beta_kl=0.01, luffy_gamma=gamma)
+    cur2 = torch.log(probs).clone().detach().requires_grad_(True)
+    out_kl = compute_luffy_offpolicy_turn_loss(cur2, torch.full_like(probs, -1.0), advantage=adv[0], cfg=cfg_kl)
+    assert out_kl.kl_sum > 0.0
+
+
+def test_prepare_active_rl_turns_luffy_dead0_injection_and_auto_anneal(tmp_path: Path):
+    cfg = RLObjectiveConfig(advantage_mode="grpo_std", luffy_gamma=0.1)
+    # Task 1: dead0 (0/4 on-policy) -> LUFFY injects 1 verified teacher trace (replaces last fail -> 1+3=4)
+    # Task 2: already solved on-policy (1/4) -> luffy_anneal_solves=1 skips teacher injection!
+    def _ep(tid: str, sidx: int, ret: float):
+        return {
+            "task_id": tid,
+            "sample_idx": sidx,
+            "valid": True,
+            "all_turns_matched": True,
+            "episode_return": ret,
+            "turns": [
+                {
+                    "turn_idx": 0,
+                    "prompt_text": f"p_{tid}_{sidx}",
+                    "image_sha256s": ["a"],
+                    "prompt_token_ids": [1] * 50,
+                    "output_token_ids": [10, 11],
+                    "output_logprobs": [-0.2, -0.3],
+                }
+            ],
+        }
+
+    episodes = [
+        *[_ep("calc_dead0", i, 0.0) for i in range(4)],
+        _ep("calc_active", 0, 1.0),
+        *[_ep("calc_active", i, 0.0) for i in range(1, 4)],
+    ]
+    teacher_bank = {
+        "calc_dead0": {
+            "task_id": "calc_dead0",
+            "episode_return": 1.0,
+            "turns": [
+                {
+                    "turn_idx": 0,
+                    "prompt_text": "standard_unhinted_prompt",
+                    "image_sha256s": ["t_img"],
+                    "output_token_ids": [20, 21, 22],
+                }
+            ],
+        },
+        "calc_active": {
+            "task_id": "calc_active",
+            "episode_return": 1.0,
+            "turns": [
+                {
+                    "turn_idx": 0,
+                    "prompt_text": "should_not_be_injected",
+                    "image_sha256s": ["t_img2"],
+                    "output_token_ids": [30, 31],
+                }
+            ],
+        },
+    }
+    t_dir = tmp_path / "teacher_imgs"
+    turns, stats = prepare_active_rl_turns(
+        episodes,
+        tmp_path / "wave_imgs",
+        cfg,
+        teacher_bank_by_task=teacher_bank,
+        teacher_images_dir=t_dir,
+        luffy_anneal_solves=1,
+    )
+    assert stats["n_tasks_active"] == 2
+    assert stats["n_tasks_luffy_injected"] == 1
+    assert stats["n_luffy_offpolicy_turns"] == 1
+    assert stats["luffy_offpolicy_tokens"] == 3
+
+    dead0_turns = [t for t in turns if t.task_id == "calc_dead0"]
+    active_turns = [t for t in turns if t.task_id == "calc_active"]
+    assert len(dead0_turns) == 4  # 1 teacher + 3 student failures
+    off_turns = [t for t in dead0_turns if t.is_offpolicy]
+    assert len(off_turns) == 1
+    assert off_turns[0].advantage == pytest.approx(1.5, abs=1e-4)
+    assert off_turns[0].image_paths == [str(t_dir / "t_img.png")]
+    assert off_turns[0].prompt_token_count_vllm == 0
+    # Active task had 1 on-policy solve -> auto-annealed off (0 off-policy turns)
+    assert all(not t.is_offpolicy for t in active_turns)
+
+
+def test_multi_lora_exact_svd_merge_three_way_and_ties_sign():
+    from g1.training.online_rl.svd_merge import merge_multi_lora_state_dicts_exact
+
+    torch.manual_seed(11)
+    r, alpha_lora = 4, 8.0
+    scale = alpha_lora / r
+    sd_ep2 = {
+        "base.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(r, 16),
+        "base.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(16, r),
+        "base.layers.0.mlp.gate_proj.lora_A.weight": torch.randn(r, 16),
+        "base.layers.0.mlp.gate_proj.lora_B.weight": torch.randn(16, r),
+    }
+    # Two specialists with opposing small/large deltas on gate_proj
+    sd_lo = {k: v + 0.2 * torch.randn_like(v) for k, v in sd_ep2.items()}
+    sd_calc = {k: v + 0.2 * torch.randn_like(v) for k, v in sd_ep2.items()}
+
+    merged_ties, stats_ties = merge_multi_lora_state_dicts_exact(
+        sd_ep2, [sd_lo, sd_calc], [0.8, 0.8], rank=r, lora_alpha=alpha_lora, ties_sign_elect=True, mlp_only_delta=True
+    )
+    assert stats_ties["num_specialists"] == 2
+    assert stats_ties["num_modules_kept_ep2_exact"] == 1
+    assert stats_ties["num_modules_merged"] == 1
+    assert 0.0 <= stats_ties["mean_sign_conflict_frac"] <= 1.0
+    assert torch.equal(
+        merged_ties["base.layers.0.self_attn.q_proj.lora_A.weight"],
+        sd_ep2["base.layers.0.self_attn.q_proj.lora_A.weight"],
+    )
+
+    # Full linear 3-way task-vector merge without sign drop matches dense sum closely
+    merged_lin, stats_lin = merge_multi_lora_state_dicts_exact(
+        sd_ep2, [sd_lo, sd_calc], [0.5, 0.5], rank=r, lora_alpha=alpha_lora, ties_sign_elect=False
+    )
+    assert stats_lin["num_modules_merged"] == 2
+    dw0 = scale * (sd_ep2["base.layers.0.mlp.gate_proj.lora_B.weight"] @ sd_ep2["base.layers.0.mlp.gate_proj.lora_A.weight"])
+    dw1 = scale * (sd_lo["base.layers.0.mlp.gate_proj.lora_B.weight"] @ sd_lo["base.layers.0.mlp.gate_proj.lora_A.weight"])
+    dw2 = scale * (sd_calc["base.layers.0.mlp.gate_proj.lora_B.weight"] @ sd_calc["base.layers.0.mlp.gate_proj.lora_A.weight"])
+    dw_true = dw0 + 0.5 * (dw1 - dw0) + 0.5 * (dw2 - dw0)
+    dw_rec = scale * (merged_lin["base.layers.0.mlp.gate_proj.lora_B.weight"] @ merged_lin["base.layers.0.mlp.gate_proj.lora_A.weight"])
+    assert torch.linalg.norm(dw_true - dw_rec) / torch.linalg.norm(dw_true) <= stats_lin["max_svd_rel_err"] + 1e-5
+
 
 

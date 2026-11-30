@@ -1,0 +1,37 @@
+{
+  "slurm_job_id": "62313085",
+  "baselines": {
+    "ep2_calc": 17,
+    "rl_step_12_calc": 14,
+    "n_tasks": 46,
+    "n_both_fail": 26,
+    "n_regressions": 6
+  },
+  "arms": {
+    "flash_next_fp8_calc_prompt_4k": {
+      "solves": 28,
+      "n_tasks": 46,
+      "pass_at_1_pct": 60.87,
+      "mer_pct": 60.87,
+      "valid_rate_pct": 100.0,
+      "wall_seconds": 2775.0,
+      "behavioral_canaries": {
+        "premature_done_count": 11,
+        "premature_done_of_failures_pct": 61.11,
+        "max_steps_loop_count": 7,
+        "max_steps_of_failures_pct": 38.89,
+        "total_turns": 704,
+        "parse_error_turns": 1,
+        "parse_error_rate_pct": 0.142,
+        "mean_think_chars": 407.7,
+        "mean_turns_solved": 13.71,
+        "mean_turns_failed": 17.78
+      },
+      "vs_ep2_wins": 14,
+      "vs_ep2_losses": 3,
+      "vs_ep2_mcnemar_p": 0.0127,
+      "cracked_both_fail": "11/26",
+      "solved_step12_regressions": "4/6"
+    }
+  }
+}

@@ -20,6 +20,7 @@ temp="${6:?temp}"                       # e.g. 0.7 or 1.0
 top_p="${7:?top_p}"                     # e.g. 0.95 or 1.0
 concurrency="${8:-64}"
 boot_par="${9:-8}"
+seed="${10:-42}"
 
 adapter_name="${adapter_spec%%=*}"
 stage="$(cd "$(dirname "$0")" && pwd)"
@@ -94,12 +95,12 @@ sudo -n env \
     HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONUNBUFFERED=1 \
     G1_BOOT_PARALLELISM=$boot_par G1_CDP_MAX_ATTEMPTS=25 G1_CDP_RETRY_SLEEP_S=2.0 \
     G1_EXTRA_TASKS_JSONL="\$extra_jsonl" \
-    timeout --signal=TERM --kill-after=30 4800 \
+    timeout --signal=TERM --kill-after=30 ${WAVE_TIMEOUT_S:-4800} \
     "\$suite/.venv/bin/python" "\$runner" \
     --model-id Qwen/Qwen3.5-4B --model-path "\$proc" \
     --env-id lite.osworld --sglang-server-url http://127.0.0.1:30012 \
     --prompt-data "\$stage/$remote_parquet" \
-    --group-size $group_size $shared_seed_flag --seed 42 --concurrency $concurrency \
+    --group-size $group_size $shared_seed_flag --seed $seed --concurrency $concurrency \
     --config-path "\$stage/desktop.use.highr.i1.reasoning.yaml" \
     --sampling-kwargs '$sampling_json' \
     --log-root "\$out/rollout" --save-video false \
