@@ -161,15 +161,15 @@ if [[ ! -f "$WORK/skip-qwen38_27b" ]]; then
     GPU_MEM_MIB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | awk 'NR==1{m=$1} END{print m}')
     if (( GPU_MEM_MIB >= 70000 )); then
         TP_27B=1
-        GROUPS=("0" "1" "2" "3")
+        GPU_GROUPS=("0" "1" "2" "3")
     else
         TP_27B=2
-        GROUPS=("0,1" "2,3")
+        GPU_GROUPS=("0,1" "2,3")
     fi
-    echo "[$(date -u +%H:%M:%SZ)] === PHASE 1: Starting Qwen3.8-27B (mem=${GPU_MEM_MIB}MiB -> DP=${#GROUPS[@]} x TP=${TP_27B}, BF16) ==="
+    echo "[$(date -u +%H:%M:%SZ)] === PHASE 1: Starting Qwen3.8-27B (mem=${GPU_MEM_MIB}MiB -> DP=${#GPU_GROUPS[@]} x TP=${TP_27B}, BF16) ==="
     BACKENDS=()
-    for i in "${!GROUPS[@]}"; do
-        gset="${GROUPS[$i]}"
+    for i in "${!GPU_GROUPS[@]}"; do
+        gset="${GPU_GROUPS[$i]}"
         rport=$((BASE_PORT + i))
         BACKENDS+=("http://127.0.0.1:${rport}")
         rcache="/tmp/vllm-s4-27b-${USER}-rep${i}"
@@ -198,7 +198,7 @@ if [[ ! -f "$WORK/skip-qwen38_27b" ]]; then
             --max-num-seqs 16 \
             --limit-mm-image 1 \
             --enable-prefix-caching \
-            "${EXTRA_27B[@]}" \
+            ${EXTRA_27B[@]+"${EXTRA_27B[@]}"} \
             --token-file "$WORK/endpoint-token" \
             --capture-dir "$WORK/capture/qwen38_27b" \
             --capture-logprobs \

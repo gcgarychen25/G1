@@ -304,12 +304,20 @@ class TeacherBakeoffSession:
             ])
         self.gcp_started = True
         self.gcp_ever_started = True
-        # Wait for SSH
+        # Wait for SSH (cold VM start can take 20-45s before sshd accepts IAP connections)
+        time.sleep(8)
+        ssh_ready = False
         for attempt in range(1, 20):
-            r = gcp_ssh("echo GCP_SSH_OK", check=False, timeout=30, retries=1)
-            if r.returncode == 0:
-                break
+            try:
+                r = gcp_ssh("echo GCP_SSH_OK", check=False, timeout=45, retries=1)
+                if r.returncode == 0:
+                    ssh_ready = True
+                    break
+            except subprocess.TimeoutExpired:
+                log(f"  GCP SSH cold-boot wait attempt {attempt}/19 timed out; retrying...")
             time.sleep(4)
+        if not ssh_ready:
+            raise RuntimeError("GCP VM SSH never became ready after 19 attempts")
         # Upload both highr.i1 YAML configs to ~/g1-stage3-rl/
         for yname in ("desktop.use.highr.i1.yaml", "desktop.use.highr.i1.reasoning.yaml"):
             data = (STAGE1_DIR / yname).read_bytes()
@@ -518,9 +526,13 @@ sudo -n env \
         log("=== TEARDOWN COMPLETE ===")
 
     def run(self) -> None:
-        self.stage_perlmutter_scripts()
-        # Allocate ONE 4x A100-80GB interactive node immediately (allocated in ~5-15s!)
-        self.allocate_interactive_4x_80g(wall="02:00:00")
+        if self.args.attach_job:
+            self.slurm_job_id = str(self.args.attach_job)
+            log(f"Attaching to already-running Perlmutter Slurm job={self.slurm_job_id} (zero reboot)!")
+        else:
+            self.stage_perlmutter_scripts()
+            # Allocate ONE 4x A100-80GB interactive node immediately (allocated in ~5-15s!)
+            self.allocate_interactive_4x_80g(wall="02:00:00")
 
         # ARM 1: Qwen3.8-27B (DP=4 x TP=1 across all 4x A100-80GB)
         if not self.args.skip_27b:
@@ -571,6 +583,7 @@ def main() -> None:
     parser.add_argument("--relay-port", type=int, default=18587)
     parser.add_argument("--skip-27b", action="store_true")
     parser.add_argument("--skip-flash-next", action="store_true")
+    parser.add_argument("--attach-job", default="", help="Attach to an already-running Perlmutter Slurm job ID")
     args = parser.parse_args()
 
     sess = TeacherBakeoffSession(args)
