@@ -137,40 +137,33 @@ class TeacherBakeoffSession:
         if self.args.skip_flash_next:
             nersc_exec(f'touch "$SCRATCH/{self.nersc_work}/skip-flash_next_fp8"')
 
-    def allocate_slurm(self, *, constraint: str, qos_list: list[str], wall: str, tag: str) -> str:
-        last_err = ""
-        for qos in qos_list:
-            sbatch_script = f"""#!/bin/bash
-#SBATCH --job-name=g1-s4-{tag}
-#SBATCH --account=YOUR_NERSC_GPU_ACCOUNT
-#SBATCH --qos={qos}
-#SBATCH --constraint={constraint}
-#SBATCH --nodes=1
-#SBATCH --ntasks=1
-#SBATCH --cpus-per-task=128
-#SBATCH --gpus-per-node=4
-#SBATCH --time={wall}
-#SBATCH --output=$SCRATCH/{self.nersc_work}/slurm-%j.out
-#SBATCH --error=$SCRATCH/{self.nersc_work}/slurm-%j.out
-set -euo pipefail
-srun --ntasks=1 --gpus-per-task=4 bash "$SCRATCH/{self.nersc_work}/serve_node_teachers.sh" "$SCRATCH/{self.nersc_work}"
-"""
-            subprocess.run(
-                NSSH + [f'cat > "$SCRATCH/{self.nersc_work}/submit-{tag}.sbatch"'],
-                input=sbatch_script.encode("utf-8"), check=True, timeout=30,
-            )
-            res = run_cmd(NSSH + [f'sbatch --parsable "$SCRATCH/{self.nersc_work}/submit-{tag}.sbatch"'], check=False, timeout=60)
-            out = (res.stdout or b"").decode("utf-8", errors="replace").strip()
-            if res.returncode == 0:
-                jid = out.splitlines()[-1].split(";")[0].strip()
-                if jid.isdigit():
+    def allocate_interactive_4x_80g(self, *, wall: str = "02:00:00") -> str:
+        """Allocate 4x A100-80GB immediately via Perlmutter interactive QOS (must use salloc, not sbatch!)."""
+        salloc_log = f"$SCRATCH/{self.nersc_work}/salloc-tchr-{int(time.time())}.log"
+        jname = "g1-s4-tchr"
+        log(f"Allocating 4x A100-80GB via salloc -q interactive ({wall})...")
+        nersc_exec(
+            f'(setsid nohup salloc -A YOUR_NERSC_GPU_ACCOUNT -C "gpu&hbm80g" -q interactive '
+            f'--nodes=1 --ntasks=1 --gpus-per-node=4 --cpus-per-task=128 --time={wall} -J {jname} '
+            f'bash -lc "srun --ntasks=1 --gpus-per-task=4 bash \\$SCRATCH/{self.nersc_work}/serve_node_teachers.sh \\$SCRATCH/{self.nersc_work}" '
+            f'> {salloc_log} 2>&1 < /dev/null &) >/dev/null 2>&1',
+            timeout=60,
+        )
+        # Discover allocated job ID from squeue
+        deadline = time.monotonic() + 180
+        while time.monotonic() < deadline:
+            out = nersc_exec(f'squeue -u YOUR_NERSC_USER -n {jname} -h -o "%i %T %N"', check=False, timeout=45)
+            for ln in out.splitlines():
+                parts = ln.strip().split()
+                if len(parts) >= 2 and parts[0].isdigit():
+                    jid = parts[0]
                     self.slurm_job_id = jid
-                    (self.run_dir / f"slurm_job_id_{tag}.txt").write_text(jid + "\n", encoding="utf-8")
-                    log(f"Submitted 4x A100 ({constraint}) Slurm job={jid} (qos={qos}, time={wall}, tag={tag})")
+                    (self.run_dir / "slurm_job_id.txt").write_text(jid + "\n", encoding="utf-8")
+                    log(f"Allocated 4x A100-80GB interactive Slurm job={jid} state={parts[1]} node={parts[2] if len(parts) > 2 else '?'}")
                     return jid
-            last_err = out
-            log(f"sbatch qos={qos} constraint={constraint} rejected; trying next QOS...")
-        raise RuntimeError(f"Failed to submit Slurm job ({constraint}): {last_err}")
+            time.sleep(3)
+        tail = nersc_exec(f'tail -n 30 {salloc_log} 2>/dev/null || true', check=False)
+        raise RuntimeError(f"Interactive 4x A100-80GB salloc did not appear in squeue!\n{tail}")
 
     def stop_gcp_for_idle(self) -> None:
         if not self.gcp_started:
@@ -226,7 +219,7 @@ srun --ntasks=1 --gpus-per-task=4 bash "$SCRATCH/{self.nersc_work}/serve_node_te
                         pass
                 return node
             if "STATE:GONE" in tail:
-                err_tail = nersc_exec(f'tail -n 60 "$SCRATCH/{self.nersc_work}/slurm-{self.slurm_job_id}.out" 2>/dev/null || true', check=False)
+                err_tail = nersc_exec(f'tail -n 60 "$SCRATCH/{self.nersc_work}"/salloc-tchr-*.log "$SCRATCH/{self.nersc_work}/slurm-{self.slurm_job_id}.out" 2>/dev/null || true', check=False)
                 raise RuntimeError(f"Slurm job {self.slurm_job_id} exited before ready-{arm}!\n{err_tail}")
             if int(time.monotonic() - t0) % 30 < 6:
                 log(f"  still waiting for ready-{arm}: {tail}")
@@ -520,14 +513,11 @@ sudo -n env \
 
     def run(self) -> None:
         self.stage_perlmutter_scripts()
+        # Allocate ONE 4x A100-80GB interactive node immediately (allocated in ~5-15s!)
+        self.allocate_interactive_4x_80g(wall="02:00:00")
 
-        # ARM 1: Qwen3.8-27B on INSTANT interactive 4x A100-40GB (DP=2 x TP=2)
+        # ARM 1: Qwen3.8-27B (DP=4 x TP=1 across all 4x A100-80GB)
         if not self.args.skip_27b:
-            nersc_exec(
-                f'rm -f "$SCRATCH/{self.nersc_work}"/ready-* "$SCRATCH/{self.nersc_work}"/done-* "$SCRATCH/{self.nersc_work}"/skip-* && '
-                f'touch "$SCRATCH/{self.nersc_work}/skip-flash_next_fp8"'
-            )
-            self.allocate_slurm(constraint="gpu", qos_list=["interactive", "regular"], wall="01:00:00", tag="27b")
             node = self.wait_for_arm_ready("qwen38_27b", timeout_s=900)
             self.start_tunnel_and_relay(node)
             self.ensure_gcp_ready_and_stage_calc46()
@@ -536,23 +526,17 @@ sudo -n env \
                 concurrency=self.args.concurrency, boot_par=self.args.boot_par,
             )
             self.write_comparison()
+            log("Signaling Perlmutter to stop 27B DP=4 and start loading Flash-Next-FP8 TP=4...")
             nersc_exec(f'touch "$SCRATCH/{self.nersc_work}/done-qwen38_27b"')
-            self.stop_tunnel_and_relay()
-            self.pull_telemetry_and_cancel_current_job()
-            if not self.args.skip_flash_next:
-                # Stop GCP VM cleanly while Flash-Next-FP8 queues on regular 4x A100-80GB (0% idle GCP spend!)
-                self.stop_gcp_for_idle()
+            # Overlap Docker prune on GCP while Flash-Next-FP8 loads on Perlmutter (~5m)
+            self.prune_gcp_docker()
 
-        # ARM 2: Qwen3.8-Flash-Next-FP8 on regular 4x A100-80GB (TP=4 + EP=4, short 1h15m wall for fast backfill)
+        # ARM 2: Qwen3.8-Flash-Next-FP8 (TP=4 + EP=4 on the EXACT SAME 4x A100-80GB node!)
         if not self.args.skip_flash_next:
-            nersc_exec(
-                f'rm -f "$SCRATCH/{self.nersc_work}"/ready-* "$SCRATCH/{self.nersc_work}"/done-* "$SCRATCH/{self.nersc_work}"/skip-* && '
-                f'touch "$SCRATCH/{self.nersc_work}/skip-qwen38_27b"'
-            )
-            self.allocate_slurm(constraint="gpu&hbm80g", qos_list=["regular"], wall="01:15:00", tag="fn")
-            node = self.wait_for_arm_ready("flash_next_fp8", timeout_s=self.args.wait_timeout)
+            node = self.wait_for_arm_ready("flash_next_fp8", timeout_s=1200)
+            if not self.gcp_started:
+                self.ensure_gcp_ready_and_stage_calc46()
             self.start_tunnel_and_relay(node)
-            self.ensure_gcp_ready_and_stage_calc46()
             smoke_p = self.run_dir / "smoke-flash_next_fp8.json"
             yaml_fn = "desktop.use.highr.i1.reasoning.yaml"
             arm_fn = "flash_next_fp8_think"
@@ -565,8 +549,6 @@ sudo -n env \
                 concurrency=self.args.concurrency, boot_par=self.args.boot_par,
             )
             nersc_exec(f'touch "$SCRATCH/{self.nersc_work}/done-flash_next_fp8"')
-            self.stop_tunnel_and_relay()
-            self.pull_telemetry_and_cancel_current_job()
 
         self.write_comparison()
 
