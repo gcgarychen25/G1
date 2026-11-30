@@ -434,7 +434,11 @@ class OvernightSession:
                 summary = json.loads(summary_path.read_text(encoding="utf-8"))
                 summary["driver_rc"] = res.returncode
                 valid_pct = float(summary.get("valid_rate_pct", 0.0))
-                if res.returncode == 0 and summary.get("n_rollouts_valid", 0) > 0 and valid_pct >= 80.0:
+                if (res.returncode == 0 and summary.get("n_rollouts_valid", 0) > 0 and valid_pct >= 80.0) or (
+                    res.returncode == 124 and summary.get("n_rollouts_valid", 0) > 0 and valid_pct >= 99.9
+                ):
+                    if res.returncode == 124:
+                        log(f"Accepting completed {wave_tag} despite exit-hang rc=124 (valid_rate={valid_pct}%, n_valid={summary.get('n_rollouts_valid')})")
                     return summary
                 if attempt >= max_attempts and summary.get("n_rollouts_valid", 0) > 0:
                     return summary

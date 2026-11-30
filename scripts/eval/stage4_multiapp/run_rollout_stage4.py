@@ -141,3 +141,9 @@ if __name__ == "__main__":
         os.environ.get("G1_EXTRA_TASKS_JSONL", ""),
     )
     asyncio.run(run_infer(make_infer_parser().parse_args()))
+    # Flush stdio and force clean exit so orphaned background executor threads
+    # from Docker/httpx pools never hang the process until `timeout 4800` (rc=124).
+    import sys
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
