@@ -293,16 +293,27 @@ class TeacherBakeoffSession:
         ]).stdout.decode().strip().split()
         status, mtype = (st[0], st[1]) if len(st) >= 2 else ("UNKNOWN", "")
         if status == "TERMINATED" and mtype != "n2-standard-32":
+            self.gcp_ever_started = True
             run_cmd([
                 "gcloud", "compute", "instances", "set-machine-type", GCP_VM,
                 f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}", "--quiet",
                 "--machine-type=n2-standard-32",
             ])
         if status != "RUNNING":
-            run_cmd([
-                "gcloud", "compute", "instances", "start", GCP_VM,
-                f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}", "--quiet",
-            ])
+            self.gcp_ever_started = True
+            last_start = None
+            for s_try in range(1, 4):
+                r_st = run_cmd([
+                    "gcloud", "compute", "instances", "start", GCP_VM,
+                    f"--project={GCP_PROJECT}", f"--zone={GCP_ZONE}", "--quiet",
+                ], check=False, timeout=180)
+                last_start = r_st
+                if r_st.returncode == 0:
+                    break
+                log(f"Transient GCP instances start error (attempt {s_try}/3 rc={r_st.returncode}); retrying in {8 * s_try}s...")
+                time.sleep(8 * s_try)
+            else:
+                raise subprocess.CalledProcessError(last_start.returncode, ["gcloud", "compute", "instances", "start"], output=last_start.stdout)
         self.gcp_started = True
         self.gcp_ever_started = True
         # Wait for SSH (cold VM start can take 20-45s before sshd accepts IAP connections)
@@ -339,16 +350,17 @@ class TeacherBakeoffSession:
                 GSSH + ["--command=cat > \"$HOME/g1-stage3-rl/run_rollout_stage4.py\" && chmod +x \"$HOME/g1-stage3-rl/run_rollout_stage4.py\""],
                 input=stage4_runner.read_bytes(), check=True, timeout=60,
             )
-        # Stage target parquet on GCP: either custom --prompt-parquet (for sharded Calc harvest)
+        # Stage target parquet(s) on GCP: comma-separated --prompt-parquet (for sharded Calc harvest)
         # or default 46-task Calc eval slice from osworld.eval115.libreoffice.parquet.
         if self.args.prompt_parquet:
-            local_pq = Path(self.args.prompt_parquet).resolve()
-            remote_pq_name = local_pq.name
-            subprocess.run(
-                GSSH + [f"--command=mkdir -p \"$HOME/g1-stage3-rl/splits\" && cat > \"$HOME/g1-stage3-rl/splits/{remote_pq_name}\""],
-                input=local_pq.read_bytes(), check=True, timeout=90,
-            )
-            log(f"GCP staging: uploaded custom prompt parquet {local_pq.name} -> splits/{remote_pq_name}")
+            for raw_pq in [x.strip() for x in self.args.prompt_parquet.split(",") if x.strip()]:
+                local_pq = Path(raw_pq).resolve()
+                remote_pq_name = local_pq.name
+                subprocess.run(
+                    GSSH + [f"--command=mkdir -p \"$HOME/g1-stage3-rl/splits\" && cat > \"$HOME/g1-stage3-rl/splits/{remote_pq_name}\""],
+                    input=local_pq.read_bytes(), check=True, timeout=90,
+                )
+                log(f"GCP staging: uploaded custom prompt parquet {local_pq.name} -> splits/{remote_pq_name}")
         else:
             prep_py = r"""
 import pandas as pd
@@ -379,13 +391,26 @@ print(f"STAGED_CALC46 rows={len(calc)} path={dst}")
             check=False, timeout=90, retries=2,
         )
 
-    def run_arm(self, arm_id: str, served_name: str, yaml_name: str, concurrency: int = 32, boot_par: int = 8) -> dict[str, Any]:
+    def run_arm(
+        self,
+        arm_id: str,
+        served_name: str,
+        yaml_name: str,
+        concurrency: int = 32,
+        boot_par: int = 8,
+        remote_parquet_name: str | None = None,
+    ) -> dict[str, Any]:
         arm_dir = self.run_dir / "arms" / arm_id
         arm_dir.mkdir(parents=True, exist_ok=True)
         atomic_write(self.run_dir / "current-arm.log", f"{arm_id}\n")
         rport = self.args.relay_port
 
-        remote_pq = Path(self.args.prompt_parquet).name if self.args.prompt_parquet else "osworld.eval46.calc.parquet"
+        if remote_parquet_name:
+            remote_pq = remote_parquet_name
+        elif self.args.prompt_parquet:
+            remote_pq = Path(self.args.prompt_parquet.split(",")[0].strip()).name
+        else:
+            remote_pq = "osworld.eval46.calc.parquet"
         self.prune_gcp_docker()
         remote_cmd = f"""
 set -euo pipefail
@@ -598,10 +623,19 @@ sudo -n env \
                 sd = json.loads(smoke_p.read_text())
                 if not sd.get("has_tool_call", True):
                     log("WARNING: Flash-Next smoke missed <tool_call> with thinking=ON; continuing to measure full 46-task parse rate honestly.")
-            self.results[arm_fn] = self.run_arm(
-                arm_fn, "flash_next_fp8", yaml_fn,
-                concurrency=self.args.concurrency, boot_par=self.args.boot_par,
-            )
+            pq_list = [Path(x.strip()).name for x in self.args.prompt_parquet.split(",") if x.strip()] if self.args.prompt_parquet else ["osworld.eval46.calc.parquet"]
+            for p_idx, pq_name in enumerate(pq_list, start=1):
+                sub_arm = arm_fn if len(pq_list) == 1 else f"{arm_fn}_p{p_idx}"
+                if p_idx > 1:
+                    # Cycle GCP VM between chunks to reset hard 2h maxRunDuration & clear Docker state!
+                    self.stop_gcp_for_idle()
+                    self.ensure_gcp_ready_and_stage_calc46()
+                self.results[sub_arm] = self.run_arm(
+                    sub_arm, "flash_next_fp8", yaml_fn,
+                    concurrency=self.args.concurrency, boot_par=self.args.boot_par,
+                    remote_parquet_name=pq_name,
+                )
+                self.write_comparison()
             nersc_exec(f'touch "$SCRATCH/{self.nersc_work}/done-flash_next_fp8"')
 
         self.write_comparison()

@@ -1,0 +1,84 @@
+{
+  "date": "2026-11-30",
+  "source_teacher": "Qwen/Qwen3.8-Flash-Next-FP8 (calc_teacher prompt, max_new_tokens=3072)",
+  "harvest_runs": {
+    "shard01": {
+      "slurm_job_id": "62316711",
+      "n_tasks": 56,
+      "valid_pct": 100.0,
+      "raw_wins": 26,
+      "pass_at_1_pct": 46.43,
+      "parse_error_rate_pct": 0.416,
+      "capture_turns_matched": 961,
+      "capture_turns_total": 961,
+      "capture_match_pct": 100.0
+    },
+    "shards02_04_halfA": {
+      "slurm_job_id": "62322497",
+      "n_tasks": 84,
+      "valid_pct": 100.0,
+      "raw_wins": 41,
+      "pass_at_1_pct": 48.81,
+      "parse_error_rate_pct": 0.071,
+      "wall_seconds": 2340.8,
+      "capture_turns_matched": 1399,
+      "capture_turns_total": 1399,
+      "capture_match_pct": 100.0
+    },
+    "shards02_04_halfB": {
+      "slurm_job_id": "62322497",
+      "n_tasks": 84,
+      "valid_pct": 100.0,
+      "raw_wins": 36,
+      "pass_at_1_pct": 42.86,
+      "parse_error_rate_pct": 0.339,
+      "wall_seconds": 2140.1,
+      "capture_turns_matched": 1475,
+      "capture_turns_total": 1475,
+      "capture_match_pct": 100.0
+    }
+  },
+  "combined_harvest": {
+    "total_tasks": 224,
+    "valid_tasks": 224,
+    "raw_wins": 103,
+    "pass_at_1_pct": 45.98,
+    "capture_turns_matched": 3835,
+    "capture_turns_total": 3835,
+    "capture_match_pct": 100.0
+  },
+  "verified_teacher_bank": {
+    "perlmutter_jsonl": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage5-calc/teacher-bank-all224.jsonl",
+    "perlmutter_images_dir": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage5-calc/teacher-images",
+    "unique_linked_pngs": 3703,
+    "kept_unique_tasks": 86,
+    "eval328_overlap": 0,
+    "turns_prompt_stripped": 1247,
+    "mean_turns_per_episode": 14.5,
+    "p95_turn_tokens": 298,
+    "max_turn_tokens": 1218,
+    "images_verified": 1247,
+    "missing_images": 0,
+    "reject_counts": {
+      "reward_lt_1": 121,
+      "too_many_turns": 9,
+      "parse_error_turn": 8
+    },
+    "waves_1_12_coverage": {
+      "wave_01": "4/16",
+      "wave_02": "7/16",
+      "wave_03": "4/16",
+      "wave_04": "5/16",
+      "wave_05": "7/16",
+      "wave_06": "7/16",
+      "wave_07": "7/16",
+      "wave_08": "11/16",
+      "wave_09": "10/16",
+      "wave_10": "5/16",
+      "wave_11": "3/16",
+      "wave_12": "6/16",
+      "total_waves_1_12": "76/192 (39.6%)",
+      "extra_waves_13_14": "10/32 (31.3%)"
+    }
+  }
+}
