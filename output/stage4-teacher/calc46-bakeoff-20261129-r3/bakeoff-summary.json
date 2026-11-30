@@ -1,5 +1,5 @@
 {
-  "slurm_job_id": "62271487",
+  "slurm_job_id": "62272957",
   "baselines": {
     "ep2_calc": 17,
     "rl_step_12_calc": 14,
@@ -8,13 +8,38 @@
     "n_regressions": 6
   },
   "arms": {
+    "flash_next_fp8_think": {
+      "solves": 19,
+      "n_tasks": 46,
+      "pass_at_1_pct": 41.3,
+      "mer_pct": 41.3,
+      "valid_rate_pct": 100.0,
+      "wall_seconds": 1821.5,
+      "behavioral_canaries": {
+        "premature_done_count": 24,
+        "premature_done_of_failures_pct": 88.89,
+        "max_steps_loop_count": 3,
+        "max_steps_of_failures_pct": 11.11,
+        "total_turns": 591,
+        "parse_error_turns": 21,
+        "parse_error_rate_pct": 3.553,
+        "mean_think_chars": 431.3,
+        "mean_turns_solved": 12.21,
+        "mean_turns_failed": 13.3
+      },
+      "vs_ep2_wins": 11,
+      "vs_ep2_losses": 9,
+      "vs_ep2_mcnemar_p": 0.8238,
+      "cracked_both_fail": "9/26",
+      "solved_step12_regressions": "2/6"
+    },
     "qwen38_27b_nothink": {
       "solves": 18,
       "n_tasks": 46,
       "pass_at_1_pct": 39.13,
       "mer_pct": 39.13,
       "valid_rate_pct": 100.0,
-      "wall_seconds": 713.1,
+      "wall_seconds": null,
       "behavioral_canaries": {
         "premature_done_count": 23,
         "premature_done_of_failures_pct": 82.14,

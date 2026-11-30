@@ -1,0 +1,29 @@
+{
+  "arm": "flash_next_fp8",
+  "enable_thinking": true,
+  "gen_latency_s": 11.991,
+  "meta_info": {
+    "request_id": "req-594a5e12847b49508b732e91b87d129c",
+    "finish_reason": {
+      "type": "stop"
+    },
+    "prompt_tokens": 2141,
+    "completion_tokens": 110,
+    "served_name": "flash_next_fp8",
+    "latency_s": 11.795,
+    "has_logprobs": true
+  },
+  "has_tool_call": true,
+  "has_think_close": true,
+  "text_preview": "The user wants me to click on cell A1 in LibreOffice Calc. The screen appears blank/white, but the instruction is to click at coordinate [100, 100] which corresponds to cell A1. I should emit the left_click action at that coordinate.\n</think>\n\n<tool_call>\n<function=computer_use>\n<parameter=action>\nleft_click\n</parameter>\n<parameter=coordinate>\n[100, 100]\n</parameter>\n</function>\n</tool_call>",
+  "opd_prompt_logprobs_probe": {
+    "ok": true,
+    "served_name": "flash_next_fp8",
+    "prompt_tokens": 2250,
+    "scored_positions": 2249,
+    "requested_k": 20,
+    "returned_k_last_pos": 20,
+    "latency_s": 0.701,
+    "prefill_tok_per_s": 3209.7
+  }
+}
