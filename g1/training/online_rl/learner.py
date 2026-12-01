@@ -205,7 +205,7 @@ def prepare_active_rl_turns(
                     turn_weight=tw,
                     prompt_text=str(t["prompt_text"]),
                     image_paths=img_paths,
-                    prompt_token_count_vllm=0 if ep_is_offpolicy else len(t.get("prompt_token_ids") or []),
+                    prompt_token_count_vllm=len(t.get("prompt_token_ids") or []),
                     output_token_ids=out_ids,
                     vllm_logprobs=vllm_lps,
                     episode_total_tokens=ep_total_tokens,
