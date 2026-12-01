@@ -1,0 +1,186 @@
+{
+  "n_tasks": 16,
+  "n_rollouts_total": 128,
+  "n_rollouts_valid": 128,
+  "valid_rate_pct": 100.0,
+  "pass_at_1_pct": 13.28,
+  "mer_pct": 13.28,
+  "pass_at_g_pct": 56.25,
+  "headroom_pts": 42.97,
+  "rl_group_partition": {
+    "active_nonzero_var": 9,
+    "active_pct": 56.25,
+    "dead_zero_solves": 7,
+    "dead_zero_pct": 43.75,
+    "saturated_all_solved": 0,
+    "insufficient_valid": 0
+  },
+  "behavioral_canaries": {
+    "premature_done_count": 72,
+    "premature_done_of_failures_pct": 64.86,
+    "max_steps_loop_count": 39,
+    "max_steps_of_failures_pct": 35.14,
+    "total_turns": 2491,
+    "parse_error_turns": 0,
+    "parse_error_rate_pct": 0.0,
+    "mean_think_chars": 219.5,
+    "mean_turns_solved": 13.47,
+    "mean_turns_failed": 20.38
+  },
+  "per_domain": {
+    "libreoffice_calc": {
+      "tasks": 16,
+      "valid_rollouts": 128,
+      "solved_rollouts": 17,
+      "pass_at_g_tasks": 9,
+      "active_groups": 9,
+      "dead_zero_groups": 7
+    }
+  },
+  "per_task": [
+    {
+      "task_id": "synth_calc_f_calc_15__filter_by_origin_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_calc_f_calc_2__color_by_score_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_calc_f_calc_33__derived_thousand_units_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_calc_f_calc_35__derived_monthly_rate_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 2,
+      "mean_return": 0.25,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_36__numfmt_income_currency_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 2,
+      "mean_return": 0.25,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_3__filter_by_region_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 2,
+      "mean_return": 0.25,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_40__filter_by_category_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 2,
+      "mean_return": 0.25,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_42__groupby_region_avg_rating_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_calc_f_calc_43__derived_tempf_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_calc_f_calc_44__groupby_mode_totals_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_calc_f_calc_78__derived_pace_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 1,
+      "mean_return": 0.125,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_85__derived_ratio_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 1,
+      "mean_return": 0.125,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_88__derived_age_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 2,
+      "mean_return": 0.25,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_93__sheet_rename_and_copy_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 2,
+      "mean_return": 0.25,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_97__numfmt_millions_billions_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 3,
+      "mean_return": 0.375,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_98__total_and_mom_growth_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 8,
+      "valid": 8,
+      "solved": 0,
+      "mean_return": 0.0,
+      "status": "dead_0"
+    }
+  ]
+}
