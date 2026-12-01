@@ -513,7 +513,7 @@ class OvernightSession:
         luffy_env = ""
         if self.args.luffy_teacher_bank:
             luffy_env = (
-                f'LUFFY_TEACHER_BANK="{self.args.luffy_teacher_bank}" '
+                f'env LUFFY_TEACHER_BANK="{self.args.luffy_teacher_bank}" '
                 f'LUFFY_IMAGES_DIR="{self.args.luffy_images_dir}" '
                 f'LUFFY_GAMMA="{self.args.luffy_gamma}" '
                 f'LUFFY_ANNEAL_SOLVES="{self.args.luffy_anneal_solves}" '
