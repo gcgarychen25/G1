@@ -112,6 +112,14 @@ tar_gssh_retry "$(dirname "$archived_sel64")" '~/g1-stage3-rl' "$(basename "$arc
 if [[ -f "$pinned_desktop_data/libreoffice.synth814.parquet" && -f "$pinned_desktop_data/osworld.eval115.libreoffice.parquet" ]]; then
     tar_gssh_retry "$pinned_desktop_data" '~/g1-stage3-rl' libreoffice.synth814.parquet osworld.eval115.libreoffice.parquet
 fi
+if [[ -d "$repo_root/output/stage5-calc-luffy/splits/calc_waves" ]]; then
+    gssh_retry --command='mkdir -p ~/g1-stage3-rl/splits'
+    tar_gssh_retry "$repo_root/output/stage5-calc-luffy/splits" '~/g1-stage3-rl/splits' calc_waves
+fi
+if [[ -d "$repo_root/output/stage5-mopd/splits/mopd_waves" ]]; then
+    gssh_retry --command='mkdir -p ~/g1-stage3-rl/splits'
+    tar_gssh_retry "$repo_root/output/stage5-mopd/splits" '~/g1-stage3-rl/splits' mopd_waves
+fi
 
 echo "Generating & verifying zero-leakage Stage 3 splits (eval64 / rl_train164 / test100 + LibreOffice synth814 waves)..."
 gssh_retry --command='
@@ -127,7 +135,20 @@ if [[ -f ~/g1-stage3-rl/libreoffice.synth814.parquet && -f ~/g1-stage3-rl/osworl
         --eval115-parquet ~/g1-stage3-rl/osworld.eval115.libreoffice.parquet \
         --out-dir ~/g1-stage3-rl/splits \
         --verify-eval-splits ~/g1-stage3-rl/splits/stage3-splits.json
+    ~/g1-public-five-20261126/cua/.venv/bin/python - << "PY"
+import json, pandas as pd
+df = pd.read_parquet("osworld.eval115.libreoffice.parquet")
+def is_calc(m):
+    if isinstance(m, str): m = json.loads(m)
+    elif hasattr(m, "as_py"): m = m.as_py()
+    return "libreoffice_calc" in str(m.get("env_key", ""))
+calc = df[df["metadata"].apply(is_calc)].reset_index(drop=True)
+assert len(calc) == 46, f"Expected 46 Calc eval tasks, got {len(calc)}"
+calc.to_parquet("splits/osworld.eval46.calc.parquet", index=False)
+print("STAGED_EVAL46_CALC rows=46")
+PY
 fi
+sudo -n rm -rf ~/g1-stage3-rl/stage5-calc-harvest-* 2>/dev/null || true
 ~/g1-public-five-20261126/cua/.venv/bin/python -c "import run_rollout_hardened; print(\"HARDENED_IMPORT_OK\")"
 ' > "$prep_dir/stage3-splits-prep.log" 2>&1
 
