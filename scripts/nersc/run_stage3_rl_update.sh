@@ -55,9 +55,25 @@ if [[ -n "${LUFFY_TEACHER_BANK:-}" ]]; then
     EXTRA_OPTIM_ARGS+=(--luffy-teacher-bank "$LUFFY_TEACHER_BANK")
     EXTRA_OPTIM_ARGS+=(--luffy-gamma "${LUFFY_GAMMA:-0.1}")
     EXTRA_OPTIM_ARGS+=(--luffy-anneal-solves "${LUFFY_ANNEAL_SOLVES:-1}")
+    EXTRA_OPTIM_ARGS+=(--offpolicy-shaping-mode "${OFFPOLICY_SHAPING_MODE:-luffy}")
+    EXTRA_OPTIM_ARGS+=(--offpolicy-think-weight "${OFFPOLICY_THINK_WEIGHT:-1.0}")
+    EXTRA_OPTIM_ARGS+=(--offpolicy-stop-floor "${OFFPOLICY_STOP_FLOOR:-0.0}")
+    EXTRA_OPTIM_ARGS+=(--offpolicy-done-turn-weight "${OFFPOLICY_DONE_TURN_WEIGHT:-1.0}")
+    if [[ "${OFFPOLICY_MASK_TOOL_EOS:-0}" == "1" ]]; then
+        EXTRA_OPTIM_ARGS+=(--offpolicy-mask-tool-eos)
+    fi
+    if [[ "${OFFPOLICY_GRAD_BALANCE:-0}" == "1" ]]; then
+        EXTRA_OPTIM_ARGS+=(--offpolicy-grad-balance --max-offpolicy-grad-scale "${MAX_OFFPOLICY_GRAD_SCALE:-4.0}")
+    fi
+fi
+if [[ "${NEG_DELIMITER_GUARD:-0}" == "1" ]]; then
+    EXTRA_OPTIM_ARGS+=(--neg-delimiter-guard --neg-think-weight "${NEG_THINK_WEIGHT:-1.0}")
 fi
 if [[ -n "${LUFFY_IMAGES_DIR:-}" ]]; then
     EXTRA_OPTIM_ARGS+=(--luffy-images-dir "$LUFFY_IMAGES_DIR")
+fi
+if [[ -n "${MAX_TURNS_PER_EPISODE:-}" ]]; then
+    EXTRA_OPTIM_ARGS+=(--max-turns-per-episode "$MAX_TURNS_PER_EPISODE")
 fi
 
 podman-hpc run --rm --gpu --net=host --ipc=host \
@@ -67,6 +83,7 @@ podman-hpc run --rm --gpu --net=host --ipc=host \
     -e HF_HUB_OFFLINE=1 \
     -e TRANSFORMERS_OFFLINE=1 \
     -e TOKENIZERS_PARALLELISM=false \
+    -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
     -e OMP_NUM_THREADS=4 \
     -e SLURM_JOB_ID="${SLURM_JOB_ID:-0}" \
     "$IMAGE" \

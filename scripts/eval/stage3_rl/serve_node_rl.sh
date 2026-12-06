@@ -57,8 +57,10 @@ for i in "${!GPU_INDICES[@]}"; do
     BACKENDS+=("http://127.0.0.1:${rport}")
     rcache="/tmp/vllm-s3rl-${USER}-gpu${i}"
     mkdir -p "$rcache/vllm" "$rcache/inductor" "$rcache/triton" "$rcache/flashinfer" "$rcache/xdg"
+    (( i > 0 )) && sleep 6
     echo "[$(date -u +%H:%M:%SZ)] Starting Stage3 RL vLLM replica $i on GPU $gid port $rport (cache=$rcache)"
-    CUDA_VISIBLE_DEVICES="$gid" \
+    PYTHONUNBUFFERED=1 \
+        CUDA_VISIBLE_DEVICES="$gid" \
         HOME="$rcache" \
         XDG_CACHE_HOME="$rcache/xdg" \
         VLLM_CACHE_ROOT="$rcache/vllm" \
@@ -85,7 +87,7 @@ for i in "${!GPU_INDICES[@]}"; do
     PIDS+=($!)
 done
 
-deadline=$((SECONDS + 360))
+deadline=$((SECONDS + 780))
 for i in "${!BACKENDS[@]}"; do
     url="${BACKENDS[$i]}/health"
     until curl -fsS --max-time 3 "$url" >/dev/null 2>&1; do

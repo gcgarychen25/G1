@@ -29,6 +29,15 @@ class RLObjectiveConfig:
     var_eps: float = 1e-6
     terminal_done_neg_weight: float = 1.0  # Optional >1.0 credit boost on r=0 premature Done. turn
     luffy_gamma: float = 0.1      # LUFFY off-policy shaping f(p) = p / (p + gamma)
+    offpolicy_shaping_mode: str = "luffy"  # "luffy" | "one_minus_p" (non-vanishing (1-p) shaping)
+    think_end_token_id: int = 248069       # Qwen3.5 "</think>" special token
+    eos_token_id: int = 248046             # Qwen3.5 "<|im_end|>" EOS token
+    offpolicy_think_weight: float = 1.0    # <1.0 (e.g. 0.15) damps teacher <think> prose vs Action/<tool_call>
+    offpolicy_stop_floor: float = 0.0      # >0.0 (e.g. 0.25) floors positive weight ONLY on </think> (NEVER <|im_end|>)
+    offpolicy_mask_tool_eos: bool = False  # Zeroes <|im_end|> on single-tool teacher turns so ep2 compound tool calls stay intact
+    offpolicy_done_turn_weight: float = 1.0  # <1.0 (e.g. 0.20) damps teacher terminal Done. turns to prevent premature Done.
+    neg_delimiter_guard: bool = False      # Zeroes negative PG penalty on </think> (and non-Done <|im_end|>)
+    neg_think_weight: float = 1.0          # <1.0 (e.g. 0.25) focuses negative credit on wrong <tool_call> when </think> present
 
     def validate(self) -> None:
         if self.advantage_mode not in {"rloo", "dr_grpo", "grpo_std"}:
@@ -49,6 +58,16 @@ class RLObjectiveConfig:
             raise ValueError(f"min_valid_group must be >= 2, got {self.min_valid_group}")
         if self.luffy_gamma <= 0.0:
             raise ValueError(f"luffy_gamma must be > 0, got {self.luffy_gamma}")
+        if self.offpolicy_shaping_mode not in {"luffy", "one_minus_p"}:
+            raise ValueError(f"Unsupported offpolicy_shaping_mode={self.offpolicy_shaping_mode!r}")
+        if not (0.0 <= self.offpolicy_think_weight <= 1.0):
+            raise ValueError(f"offpolicy_think_weight must lie in [0, 1], got {self.offpolicy_think_weight}")
+        if not (0.0 <= self.offpolicy_stop_floor <= 1.0):
+            raise ValueError(f"offpolicy_stop_floor must lie in [0, 1], got {self.offpolicy_stop_floor}")
+        if not (0.0 <= self.offpolicy_done_turn_weight <= 1.0):
+            raise ValueError(f"offpolicy_done_turn_weight must lie in [0, 1], got {self.offpolicy_done_turn_weight}")
+        if not (0.0 <= self.neg_think_weight <= 1.0):
+            raise ValueError(f"neg_think_weight must lie in [0, 1], got {self.neg_think_weight}")
 
 
 @dataclass
@@ -117,6 +136,88 @@ def compute_rloo_advantages(
     return advs, True
 
 
+def compute_offpolicy_one_minus_p_weights(
+    p: torch.Tensor,
+    target_ids: Sequence[int] | torch.Tensor | None,
+    cfg: RLObjectiveConfig,
+    *,
+    is_done_call: bool = False,
+) -> torch.Tensor:
+    """Compute detached per-token `(1 - p)` weights with `<think>` damping, `</think>` floor, and compound-tool EOS guard."""
+    base_w = (1.0 - p).detach()
+    if target_ids is None or (
+        cfg.offpolicy_think_weight == 1.0
+        and cfg.offpolicy_stop_floor == 0.0
+        and not cfg.offpolicy_mask_tool_eos
+    ):
+        return base_w
+    ids = target_ids.detach().cpu().tolist() if isinstance(target_ids, torch.Tensor) else [int(x) for x in target_ids]
+    if len(ids) != int(p.shape[0]):
+        raise ValueError(f"target_ids length {len(ids)} != logp length {int(p.shape[0])}")
+    think_end_idx = ids.index(cfg.think_end_token_id) if cfg.think_end_token_id in ids else -1
+    region = [1.0] * len(ids)
+    floor = [0.0] * len(ids)
+    if think_end_idx > 0 and cfg.offpolicy_think_weight != 1.0:
+        tw = float(cfg.offpolicy_think_weight)
+        for i in range(think_end_idx):
+            region[i] = tw
+    if cfg.offpolicy_stop_floor > 0.0:
+        sf = float(cfg.offpolicy_stop_floor)
+        for i, tok in enumerate(ids):
+            # Floor ONLY </think> (248069) — NEVER floor <|im_end|> (248046), which would truncate
+            # ep2's compound multi-<tool_call> turns (mouse_move + left_click_drag, type + click OK)!
+            if tok == cfg.think_end_token_id:
+                floor[i] = sf
+    if cfg.offpolicy_mask_tool_eos and not is_done_call:
+        for i, tok in enumerate(ids):
+            if tok == cfg.eos_token_id:
+                region[i] = 0.0
+                floor[i] = 0.0
+    reg_t = torch.tensor(region, dtype=base_w.dtype, device=base_w.device)
+    flr_t = torch.tensor(floor, dtype=base_w.dtype, device=base_w.device)
+    return torch.maximum(reg_t * base_w, flr_t)
+
+
+def compute_negative_turn_token_mask(
+    L: int,
+    target_ids: Sequence[int] | torch.Tensor | None,
+    cfg: RLObjectiveConfig,
+    *,
+    is_done_call: bool = False,
+    device: torch.device | None = None,
+) -> torch.Tensor:
+    """Compute per-token mask for `advantage < 0` on-policy turns to prevent `</think>` suppression.
+
+    - If `</think>` (`248069`) is present (normal closed thought):
+        * `</think>` receives weight `0.0` (never penalize finishing `<think>`).
+        * `<|im_end|>` receives `0.0` on tool-call turns and `1.0` on premature `Done.` turns.
+        * `<think>` interior tokens receive `cfg.neg_think_weight` (e.g. `0.25`), focusing negative
+          credit on the wrong `<tool_call>` / premature `Done.` payload.
+    - If `</think>` is ABSENT (`2048`-token `no_end_think` runaway overflow):
+        * Every token receives `1.0` full negative penalty to actively suppress `<think>` runaways.
+    """
+    dev = device if device is not None else torch.device("cpu")
+    if (not cfg.neg_delimiter_guard) or target_ids is None:
+        return torch.ones((L,), dtype=torch.float32, device=dev)
+    ids = target_ids.detach().cpu().tolist() if isinstance(target_ids, torch.Tensor) else [int(x) for x in target_ids]
+    if len(ids) != L:
+        raise ValueError(f"target_ids length {len(ids)} != logp length {L}")
+    if cfg.think_end_token_id not in ids:
+        # Unclosed runaway <think> turn -> full 1.0 negative penalty on all tokens!
+        return torch.ones((L,), dtype=torch.float32, device=dev)
+    think_end_idx = ids.index(cfg.think_end_token_id)
+    mask = [1.0] * L
+    ntw = float(cfg.neg_think_weight)
+    for i in range(think_end_idx):
+        mask[i] = ntw
+    mask[think_end_idx] = 0.0
+    if not is_done_call:
+        for i, tok in enumerate(ids):
+            if tok == cfg.eos_token_id:
+                mask[i] = 0.0
+    return torch.tensor(mask, dtype=torch.float32, device=dev)
+
+
 def compute_rloo_tis_turn_loss(
     cur_logp: torch.Tensor,
     old_trainer_logp: torch.Tensor,
@@ -126,6 +227,8 @@ def compute_rloo_tis_turn_loss(
     cfg: RLObjectiveConfig,
     *,
     turn_weight: float = 1.0,
+    target_ids: Sequence[int] | torch.Tensor | None = None,
+    is_done_call: bool = False,
 ) -> TurnRLOutput:
     """Compute sum-of-token RLOO-N + TIS + Dual-Clip PPO + Schulman k3 KL loss for one turn.
 
@@ -177,8 +280,12 @@ def compute_rloo_tis_turn_loss(
     if eff_adv < 0.0:
         # Dual-Clip PPO (Ye et al., 2020): prevents unbounded penalty when ratio >> 1 and A < 0.
         surr = torch.maximum(surr, torch.full_like(surr, float(cfg.dual_clip_c) * eff_adv))
-
-    pg_token_loss = -(tis_w * surr)
+        neg_mask = compute_negative_turn_token_mask(
+            L, target_ids, cfg, is_done_call=is_done_call, device=cur.device
+        )
+        pg_token_loss = -(tis_w * surr) * neg_mask
+    else:
+        pg_token_loss = -(tis_w * surr)
     ppo_clipped = int(
         ((ratio > 1.0 + float(cfg.eps_high)) if eff_adv > 0.0 else (ratio < 1.0 - float(cfg.eps_low)))
         .sum()
@@ -217,6 +324,8 @@ def compute_luffy_offpolicy_turn_loss(
     cfg: RLObjectiveConfig,
     *,
     turn_weight: float = 1.0,
+    target_ids: Sequence[int] | torch.Tensor | None = None,
+    is_done_call: bool = False,
 ) -> TurnRLOutput:
     """Compute exact differentiable LUFFY off-policy turn loss for a verified teacher trace.
 
@@ -249,11 +358,18 @@ def compute_luffy_offpolicy_turn_loss(
     if ref.shape != cur.shape:
         raise ValueError(f"Logprob shape mismatch: cur={tuple(cur.shape)}, ref={tuple(ref.shape)}")
 
-    gamma = float(cfg.luffy_gamma)
     eff_adv = float(advantage) * float(turn_weight)
     p = torch.exp(torch.clamp(cur, min=-30.0, max=0.0))
-    shaped = p / (p + gamma)
-    pg_token_loss = -(shaped * eff_adv)
+    if cfg.offpolicy_shaping_mode == "one_minus_p":
+        # Delimiter-symmetric, action-focused (1 - p) policy shaping:
+        #   dL / d(log pi_theta) = -eff_adv * w_t
+        #   dL / d(logit_{y_t})  = -eff_adv * w_t * (1 - p_t)
+        w = compute_offpolicy_one_minus_p_weights(p, target_ids, cfg, is_done_call=is_done_call)
+        pg_token_loss = -(w * cur * eff_adv)
+    else:
+        gamma = float(cfg.luffy_gamma)
+        shaped = p / (p + gamma)
+        pg_token_loss = -(shaped * eff_adv)
 
     if cfg.beta_kl > 0.0:
         log_ref_ratio = torch.clamp(ref - cur, min=-10.0, max=10.0)

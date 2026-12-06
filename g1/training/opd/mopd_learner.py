@@ -64,7 +64,9 @@ def route_domain_to_teacher(task_id: str, domain: str = "") -> str:
     t = (task_id or "").strip().lower()
     if d == "multi_apps" or "multi_apps" in t or t.startswith("synth_apps"):
         return TEACHER_ANCHOR
-    if d == "libreoffice_calc" or (not d and ("libreoffice_calc" in t or t.startswith("synth_calc"))):
+    if d == "libreoffice_calc" or (
+        not d and ("libreoffice_calc" in t or t.startswith("synth_calc") or t.startswith("g1_calc_bridge"))
+    ):
         return TEACHER_CALC
     if d in {"libreoffice_impress", "libreoffice_writer"} or (
         not d and (
@@ -90,6 +92,8 @@ class PreparedMOPDTurn:
     prompt_token_count_vllm: int
     output_token_ids: list[int]
     episode_num_turns: int
+    episode_return: float = 0.0
+    is_done_call: bool = False
 
 
 def prepare_mopd_turns(
@@ -124,10 +128,12 @@ def prepare_mopd_turns(
             raise AssertionError(f"Calc task {tid} routed to {teacher} instead of {TEACHER_CALC}!")
 
         ep_key = f"{tid}#s{int(ep.get('sample_idx', 0)):02d}"
+        ep_ret = float(ep.get("episode_return") or 0.0)
         n_ep_turns = len(valid_ts)
         eps_by_teacher[teacher] += 1
         for idx, t, out_ids in valid_ts:
             img_paths = [str(images_dir / f"{sha}.png") for sha in (t.get("image_sha256s") or [])]
+            is_done = bool(t.get("is_done_call", False))
             turns.append(
                 PreparedMOPDTurn(
                     episode_key=ep_key,
@@ -140,6 +146,8 @@ def prepare_mopd_turns(
                     prompt_token_count_vllm=len(t.get("prompt_token_ids") or []),
                     output_token_ids=out_ids,
                     episode_num_turns=n_ep_turns,
+                    episode_return=ep_ret,
+                    is_done_call=is_done,
                 )
             )
             by_teacher[teacher] += 1
@@ -289,6 +297,43 @@ def _extract_response_logits(logits: torch.Tensor, prompt_len: int, response_len
     return logits[0, start : start + response_len, :]
 
 
+def effective_calc_poe_alpha(
+    base_alpha: float,
+    *,
+    verifier_gate: bool = False,
+    episode_return: float = 0.0,
+    is_done_call: bool = False,
+) -> float:
+    """Compute per-turn Calc specialist PoE weight in [0, 1].
+
+    When ``verifier_gate=True``, solved Calc rollouts (``episode_return >= 0.99``) and
+    terminal ``Done.`` turns (``is_done_call=True``) anchor 100% to ``ep2`` (``alpha=0.0``),
+    applying ``rl_step_3`` PoE strictly on non-Done action steps of failed Calc episodes.
+    """
+    alpha = float(base_alpha)
+    if not (0.0 <= alpha <= 1.0):
+        raise ValueError(f"calc_poe_alpha must lie in [0, 1], got {base_alpha}")
+    if verifier_gate and (float(episode_return) >= 0.99 or bool(is_done_call)):
+        return 0.0
+    return alpha
+
+
+def blend_calc_poe_logits(
+    calc_logits: torch.Tensor,
+    anchor_logits: torch.Tensor,
+    calc_poe_alpha: float = 0.55,
+) -> torch.Tensor:
+    """Logit-space Product-of-Experts blend ``(1 - alpha) * z_anchor + alpha * z_calc``.
+
+    Equivalent to geometric probability pooling ``p_PoE(y|s) propto p_ep2(y|s)^(1-a) * p_calc(y|s)^a``
+    without intermediate hidden-state weight-averaging interference across layers.
+    """
+    alpha = float(calc_poe_alpha)
+    if not (0.0 <= alpha <= 1.0):
+        raise ValueError(f"calc_poe_alpha must lie in [0, 1], got {calc_poe_alpha}")
+    return (1.0 - alpha) * anchor_logits.float() + alpha * calc_logits.float()
+
+
 def run_mopd_wave_update(args: argparse.Namespace) -> dict[str, Any]:
     """Execute one 4x A100 DDP same-base Multi-Teacher On-Policy Distillation wave."""
     from peft import LoraConfig, get_peft_model, set_peft_model_state_dict
@@ -378,25 +423,65 @@ def run_mopd_wave_update(args: argparse.Namespace) -> dict[str, Any]:
     frozen_before = frozen_digest(peft_model) if is_main else ""
     student_before = _adapter_state_digest(peft_model, "student") if is_main else ""
 
-    # Pass 0 (pre-DDP): precompute CPU multimodal inputs + compact Top-64 + Tail teacher targets!
+    # Pass 0 (pre-DDP): pre-decode unique PNGs in parallel across 8 threads + precompute compact Top-64 + Tail targets!
+    from concurrent.futures import ThreadPoolExecutor
+    from PIL import Image
+
+    unique_img_paths = sorted({p for mb in planned_mbs for t in mb["local_turns"] for p in t.image_paths})
+
+    def _decode_png(p: str) -> tuple[str, Any]:
+        with Image.open(p) as im:
+            return p, im.convert("RGB")
+
+    image_cache: dict[str, Any] = {}
+    if unique_img_paths:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for p_str, rgb_im in pool.map(_decode_png, unique_img_paths):
+                image_cache[p_str] = rgb_im
+
+    calc_poe_alpha = float(getattr(args, "calc_poe_alpha", 1.0))
+    calc_verifier_gate = bool(getattr(args, "calc_verifier_gate", False))
+    if not (0.0 <= calc_poe_alpha <= 1.0):
+        raise ValueError(f"calc_poe_alpha must lie in [0, 1], got {calc_poe_alpha}")
+
     peft_model.eval()
     with torch.no_grad():
         for mb in planned_mbs:
-            mb_inputs_cpu: list[tuple[dict[str, torch.Tensor], int, int]] = []
             mb_targets_cpu: list[TeacherTopKTargets] = []
             for turn in mb["local_turns"]:
-                inputs_cpu, p_len, r_len = build_multimodal_turn_tensors(
-                    processor, _as_rl_turn_for_inputs(turn), torch.device("cpu")
+                inputs, p_len, r_len = build_multimodal_turn_tensors(
+                    processor, _as_rl_turn_for_inputs(turn), device, image_cache=image_cache
                 )
-                mb_inputs_cpu.append((inputs_cpu, p_len, r_len))
-                inputs = {k: v.to(device, non_blocking=True) for k, v in inputs_cpu.items()}
-                peft_model.set_adapter(turn.teacher_adapter)
-                out_t = peft_model(**inputs, logits_to_keep=r_len + 1)
-                t_logits = _extract_response_logits(out_t.logits, p_len, r_len)
+                if turn.teacher_adapter == TEACHER_CALC:
+                    turn_alpha = effective_calc_poe_alpha(
+                        calc_poe_alpha,
+                        verifier_gate=calc_verifier_gate,
+                        episode_return=turn.episode_return,
+                        is_done_call=turn.is_done_call,
+                    )
+                    if turn_alpha <= 0.0:
+                        peft_model.set_adapter(TEACHER_ANCHOR)
+                        out_a = peft_model(**inputs, logits_to_keep=r_len + 1)
+                        t_logits = _extract_response_logits(out_a.logits, p_len, r_len)
+                    elif turn_alpha >= 1.0:
+                        peft_model.set_adapter(TEACHER_CALC)
+                        out_c = peft_model(**inputs, logits_to_keep=r_len + 1)
+                        t_logits = _extract_response_logits(out_c.logits, p_len, r_len)
+                    else:
+                        peft_model.set_adapter(TEACHER_CALC)
+                        out_c = peft_model(**inputs, logits_to_keep=r_len + 1)
+                        z_calc = _extract_response_logits(out_c.logits, p_len, r_len)
+                        peft_model.set_adapter(TEACHER_ANCHOR)
+                        out_a = peft_model(**inputs, logits_to_keep=r_len + 1)
+                        z_anc = _extract_response_logits(out_a.logits, p_len, r_len)
+                        t_logits = blend_calc_poe_logits(z_calc, z_anc, turn_alpha)
+                else:
+                    peft_model.set_adapter(turn.teacher_adapter)
+                    out_t = peft_model(**inputs, logits_to_keep=r_len + 1)
+                    t_logits = _extract_response_logits(out_t.logits, p_len, r_len)
                 target_ids = torch.tensor(turn.output_token_ids, dtype=torch.long, device=device)
                 tgt = pack_teacher_topk(t_logits, target_ids, k=args.topk, tau=args.tau).cpu()
                 mb_targets_cpu.append(tgt)
-            mb["cached_inputs_cpu"] = mb_inputs_cpu
             mb["cached_targets_cpu"] = mb_targets_cpu
 
     # Lock active adapter to "student" before DDP wrapping (zero teacher switching inside DDP!).
@@ -439,13 +524,15 @@ def run_mopd_wave_update(args: argparse.Namespace) -> dict[str, Any]:
         for t_name in (TEACHER_IW, TEACHER_CALC, TEACHER_ANCHOR):
             optimizer.zero_grad(set_to_none=True)
             cnt = 0
-            for turn, (inputs_cpu, p_len, r_len), tgt_cpu in zip(
-                probe_mb["local_turns"], probe_mb["cached_inputs_cpu"], probe_mb["cached_targets_cpu"]
+            for turn, tgt_cpu in zip(
+                probe_mb["local_turns"], probe_mb["cached_targets_cpu"]
             ):
                 if turn.teacher_adapter != t_name:
                     continue
+                inputs, p_len, r_len = build_multimodal_turn_tensors(
+                    processor, _as_rl_turn_for_inputs(turn), device, image_cache=image_cache
+                )
                 with (train_module.no_sync() if world_size > 1 else torch.enable_grad()):
-                    inputs = {k: v.to(device, non_blocking=True) for k, v in inputs_cpu.items()}
                     out = train_module(**inputs, logits_to_keep=r_len + 1)
                     s_logits = _extract_response_logits(out.logits, p_len, r_len)
                     loss_out = distill_loss.compute_turn_loss(s_logits, tgt_cpu)
@@ -480,9 +567,12 @@ def run_mopd_wave_update(args: argparse.Namespace) -> dict[str, Any]:
             mb_jsd_sum = 0.0
             mb_tok_sum = 0
 
-            for idx, (turn, (inputs_cpu, p_len, r_len), tgt_cpu) in enumerate(
-                zip(local_turns_mb, mb["cached_inputs_cpu"], mb["cached_targets_cpu"])
+            for idx, (turn, tgt_cpu) in enumerate(
+                zip(local_turns_mb, mb["cached_targets_cpu"])
             ):
+                inputs, p_len, r_len = build_multimodal_turn_tensors(
+                    processor, _as_rl_turn_for_inputs(turn), device, image_cache=image_cache
+                )
                 is_last = (idx == n_local - 1)
                 sync_ctx = (
                     train_module.no_sync()
@@ -490,7 +580,6 @@ def run_mopd_wave_update(args: argparse.Namespace) -> dict[str, Any]:
                     else torch.enable_grad()
                 )
                 with sync_ctx:
-                    inputs = {k: v.to(device, non_blocking=True) for k, v in inputs_cpu.items()}
                     out = train_module(**inputs, logits_to_keep=r_len + 1)
                     s_logits = _extract_response_logits(out.logits, p_len, r_len)
                     loss_out = distill_loss.compute_turn_loss(s_logits, tgt_cpu)
@@ -521,6 +610,8 @@ def run_mopd_wave_update(args: argparse.Namespace) -> dict[str, Any]:
                 "tokens": int(agg[2].item()),
                 "grad_norm": round(grad_norm, 5),
             })
+
+    image_cache.clear()
 
     # Reduce per-teacher JSD telemetry across ranks
     per_teacher_jsd: dict[str, float] = {}
@@ -557,6 +648,8 @@ def run_mopd_wave_update(args: argparse.Namespace) -> dict[str, Any]:
             "output_adapter_dir": str(out_dir),
             "optimizer_loaded": optimizer_loaded,
             "loss_name": args.loss_name,
+            "calc_poe_alpha": calc_poe_alpha,
+            "calc_verifier_gate": calc_verifier_gate,
             "topk": args.topk,
             "tau": args.tau,
             "lr": args.lr,
@@ -610,6 +703,8 @@ def main() -> None:
     p.add_argument("--episodes-per-step", type=int, default=8)
     p.add_argument("--max-grad-norm", type=float, default=1.0)
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--calc-poe-alpha", type=float, default=1.0, help="Logit PoE weight on teacher_calc vs teacher_anchor for Calc turns")
+    p.add_argument("--calc-verifier-gate", action="store_true", help="Anchor solved Calc episodes and Done turns 100% to ep2")
     p.add_argument("--log-grad-cosine", action="store_true")
     args = p.parse_args()
     run_mopd_wave_update(args)

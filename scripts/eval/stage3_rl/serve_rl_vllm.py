@@ -170,13 +170,14 @@ class DynamicAdapterRegistry:
 
 
 class RLTurnRecorder:
-    """Append-only JSONL turn recorder + content-addressed PNG store for exact TIS training."""
+    """Append-only JSONL turn recorder + lightweight S-LoRA telemetry + dedup PNG store."""
 
     def __init__(self, capture_dir: Path, replica_tag: str = "gpu0") -> None:
         self.capture_dir = capture_dir
         self.images_dir = capture_dir / "images"
         self.images_dir.mkdir(parents=True, exist_ok=True)
         self.turns_path = capture_dir / f"turns-{replica_tag}.jsonl"
+        self.telemetry_path = capture_dir / f"slora-telemetry-{replica_tag}.jsonl"
         self._lock = threading.Lock()
         self._seen_images: set[str] = set()
 
@@ -195,11 +196,15 @@ class RLTurnRecorder:
             self._seen_images.add(h)
         return shas
 
-    def record_turn(self, record: dict[str, Any]) -> None:
+    def record_turn(self, record: dict[str, Any], telemetry: dict[str, Any] | None = None) -> None:
         line = json.dumps(record, ensure_ascii=False) + "\n"
+        tline = (json.dumps(telemetry, ensure_ascii=False) + "\n") if telemetry is not None else ""
         with self._lock:
             with self.turns_path.open("a", encoding="utf-8") as f:
                 f.write(line)
+            if tline:
+                with self.telemetry_path.open("a", encoding="utf-8") as tf:
+                    tf.write(tline)
 
 
 def build_app(args: argparse.Namespace):
@@ -246,6 +251,7 @@ def build_app(args: argparse.Namespace):
 
     app = FastAPI()
     inflight = {"count": 0, "total_reqs": 0, "total_prompt_tok": 0, "total_gen_tok": 0, "recorded_turns": 0}
+    inflight_by_adapter: dict[str, int] = {}
 
     def check_auth(req: Request) -> None:
         if not token:
@@ -288,8 +294,12 @@ def build_app(args: argparse.Namespace):
     @app.get("/stats")
     async def stats():
         ad = resolve_or_400()
+        active_ad_map = {k: v for k, v in inflight_by_adapter.items() if v > 0}
         return {
             **inflight,
+            "inflight_by_adapter": active_ad_map,
+            "distinct_inflight_adapters": len(active_ad_map),
+            "registered_adapters": registry.list_names(),
             "active_adapter": ad.name,
             "active_adapter_int_id": ad.lora_int_id,
             "gpu": os.environ.get("CUDA_VISIBLE_DEVICES", "?"),
@@ -343,8 +353,15 @@ def build_app(args: argparse.Namespace):
             prompt_payload = prompt_text
 
         request_id = f"req-{uuid.uuid4().hex}"
+        arm_tag = str(body.get("arm") or "")
+        is_router_call = bool(body.get("is_router_call", False))
         t0 = time.monotonic()
+        t_first: float | None = None
         inflight["count"] += 1
+        inflight_by_adapter[ad.name] = inflight_by_adapter.get(ad.name, 0) + 1
+        peak_inflight_reqs = inflight["count"]
+        peak_distinct_adapters = sum(1 for v in inflight_by_adapter.values() if v > 0)
+        co_adapters_set: set[str] = {k for k, v in inflight_by_adapter.items() if v > 0}
         try:
             final_out = None
             async for out in engine.generate(
@@ -353,30 +370,77 @@ def build_app(args: argparse.Namespace):
                 request_id=request_id,
                 lora_request=ad.lora_request,
             ):
+                if t_first is None and out.outputs and len(out.outputs[0].token_ids) >= 1:
+                    t_first = time.monotonic()
+                if inflight["count"] > peak_inflight_reqs:
+                    peak_inflight_reqs = inflight["count"]
+                cur_k = sum(1 for v in inflight_by_adapter.values() if v > 0)
+                if cur_k > peak_distinct_adapters:
+                    peak_distinct_adapters = cur_k
+                for k_ad, v_cnt in inflight_by_adapter.items():
+                    if v_cnt > 0:
+                        co_adapters_set.add(k_ad)
                 final_out = out
         finally:
             inflight["count"] -= 1
+            inflight_by_adapter[ad.name] = max(0, inflight_by_adapter.get(ad.name, 1) - 1)
 
         if final_out is None or not final_out.outputs:
             raise HTTPException(status_code=500, detail="Empty generation output")
 
+        t_end = time.monotonic()
         comp = final_out.outputs[0]
         fr_raw = (comp.finish_reason or "stop").lower()
         fr_type = "length" if "length" in fr_raw else "stop"
         prompt_token_ids = list(final_out.prompt_token_ids or [])
         output_token_ids = list(comp.token_ids or [])
         output_logprobs = extract_token_logprobs(output_token_ids, comp.logprobs) if want_logprobs else []
-        latency_s = round(time.monotonic() - t0, 3)
+        latency_s = round(t_end - t0, 4)
+        ttft_ms = round(((t_first if t_first is not None else t_end) - t0) * 1000.0, 2)
+        n_out = len(output_token_ids)
+        if n_out >= 2 and t_first is not None and t_end > t_first:
+            tpot_ms = round(((t_end - t_first) * 1000.0) / (n_out - 1), 2)
+            decode_tok_per_s = round((n_out - 1) / (t_end - t_first), 2)
+        else:
+            tpot_ms = 0.0
+            decode_tok_per_s = 0.0
 
         inflight["total_reqs"] += 1
         inflight["total_prompt_tok"] += len(prompt_token_ids)
-        inflight["total_gen_tok"] += len(output_token_ids)
+        inflight["total_gen_tok"] += n_out
+
+        wtag = str(body.get("wave_tag") or current_wave_tag())
+        co_adapters_sorted = sorted(co_adapters_set)
+        telemetry_rec = {
+            "ts": round(time.time(), 3),
+            "wave_tag": wtag,
+            "arm": arm_tag,
+            "is_router_call": is_router_call,
+            "request_id": request_id,
+            "gpu": os.environ.get("CUDA_VISIBLE_DEVICES", "0"),
+            "adapter": ad.name,
+            "adapter_int_id": ad.lora_int_id,
+            "has_image": bool(raw_img_bytes),
+            "n_images": len(raw_img_bytes),
+            "prompt_tokens": len(prompt_token_ids),
+            "completion_tokens": n_out,
+            "ttft_ms": ttft_ms,
+            "tpot_ms": tpot_ms,
+            "decode_tok_per_s": decode_tok_per_s,
+            "latency_s": latency_s,
+            "peak_inflight_reqs": peak_inflight_reqs,
+            "peak_distinct_adapters": peak_distinct_adapters,
+            "co_executing_adapters": co_adapters_sorted,
+            "finish_reason": fr_type,
+        }
 
         if recorder is not None:
             image_shas = await asyncio.to_thread(recorder.store_images, raw_img_bytes) if raw_img_bytes else []
             turn_rec = {
-                "ts": time.time(),
-                "wave_tag": current_wave_tag(),
+                "ts": telemetry_rec["ts"],
+                "wave_tag": wtag,
+                "arm": arm_tag,
+                "is_router_call": is_router_call,
                 "request_id": request_id,
                 "adapter": ad.name,
                 "adapter_path": ad.path,
@@ -386,6 +450,12 @@ def build_app(args: argparse.Namespace):
                 "sampling_seed": int(seed) if seed is not None else None,
                 "finish_reason": fr_type,
                 "latency_s": latency_s,
+                "ttft_ms": ttft_ms,
+                "tpot_ms": tpot_ms,
+                "decode_tok_per_s": decode_tok_per_s,
+                "peak_inflight_reqs": peak_inflight_reqs,
+                "peak_distinct_adapters": peak_distinct_adapters,
+                "co_executing_adapters": co_adapters_sorted,
                 "prompt_sha256": sha256_text(prompt_text),
                 "response_sha256": sha256_text(comp.text),
                 "image_sha256s": image_shas,
@@ -395,17 +465,22 @@ def build_app(args: argparse.Namespace):
                 "output_token_ids": output_token_ids,
                 "output_logprobs": output_logprobs,
             }
-            await asyncio.to_thread(recorder.record_turn, turn_rec)
+            await asyncio.to_thread(recorder.record_turn, turn_rec, telemetry_rec)
             inflight["recorded_turns"] += 1
 
         meta_info: dict[str, Any] = {
             "request_id": request_id,
             "finish_reason": {"type": fr_type},
             "prompt_tokens": len(prompt_token_ids),
-            "completion_tokens": len(output_token_ids),
+            "completion_tokens": n_out,
             "adapter": ad.name,
             "adapter_int_id": ad.lora_int_id,
             "latency_s": latency_s,
+            "ttft_ms": ttft_ms,
+            "tpot_ms": tpot_ms,
+            "decode_tok_per_s": decode_tok_per_s,
+            "peak_inflight_reqs": peak_inflight_reqs,
+            "peak_distinct_adapters": peak_distinct_adapters,
             "has_logprobs": bool(output_logprobs),
         }
         if body.get("return_logprob"):

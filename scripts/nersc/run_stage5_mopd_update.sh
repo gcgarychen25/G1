@@ -39,6 +39,9 @@ fi
 if [[ -n "$OUT_OPTIM" ]]; then
     EXTRA_ARGS+=(--output-optimizer "$OUT_OPTIM")
 fi
+if [[ "${CALC_VERIFIER_GATE:-0}" == "1" ]]; then
+    EXTRA_ARGS+=(--calc-verifier-gate)
+fi
 
 podman-hpc run --rm --gpu --net=host --ipc=host \
     -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
@@ -48,6 +51,7 @@ podman-hpc run --rm --gpu --net=host --ipc=host \
     -e TRANSFORMERS_OFFLINE=1 \
     -e TOKENIZERS_PARALLELISM=false \
     -e OMP_NUM_THREADS=4 \
+    -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
     -e SLURM_JOB_ID="${SLURM_JOB_ID:-0}" \
     "$IMAGE" \
     "$TRAIN_PY" -m torch.distributed.run --standalone --nproc_per_node "$NGPU" \
@@ -71,6 +75,7 @@ podman-hpc run --rm --gpu --net=host --ipc=host \
         --episodes-per-step "$EPISODES_PER_STEP" \
         --max-grad-norm 1.0 \
         --seed "$SEED" \
+        --calc-poe-alpha "${CALC_POE_ALPHA:-0.55}" \
         --log-grad-cosine \
         "${EXTRA_ARGS[@]}"
 

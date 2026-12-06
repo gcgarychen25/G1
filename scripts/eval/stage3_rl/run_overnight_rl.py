@@ -38,7 +38,7 @@ EP2_ADAPTER = "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-gen/runs/stage1-gpt55-5k
 REMOTE_REPO = "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage0-20261127/G1"
 NERSC_PY = "/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/flash-next-smoke/env-034/bin/python"
 VM_NAME = "g1-harbor-cpu"
-GCP_PROJECT = "your-gcp-project-1"
+GCP_PROJECT = os.environ.get("G1_GCP_PROJECT", "your-gcp-project-1")
 GCP_ZONE = "us-central1-a"
 NSSH = [
     "ssh", "-o", "BatchMode=yes", "-o", "ForwardAgent=no", "-o", "ConnectTimeout=15",
@@ -224,8 +224,8 @@ class OvernightSession:
             timeout=60,
         )
 
-        # Wait up to 10 min for allocation + vLLM warmup + built-in smoke test to write ready-<job_id>
-        deadline = time.monotonic() + 600
+        # Wait up to 15 min for allocation + DP vLLM warmup + built-in smoke test to write ready-<job_id>
+        deadline = time.monotonic() + 900
         ready_line = ""
         found_jid = ""
         while time.monotonic() < deadline:
@@ -511,12 +511,25 @@ class OvernightSession:
         # Run 4x A100 interactive learner burst (fallback to 2x A100 shared_interactive if busy)
         learner_log = f"{remote_wave_dir}/learner-burst.log"
         luffy_env = ""
-        if self.args.luffy_teacher_bank:
+        if self.args.luffy_teacher_bank or self.args.neg_delimiter_guard:
+            grad_bal_flag = "1" if self.args.offpolicy_grad_balance else "0"
+            neg_guard_flag = "1" if self.args.neg_delimiter_guard else "0"
+            mask_eos_flag = "1" if self.args.offpolicy_mask_tool_eos else "0"
             luffy_env = (
                 f'env LUFFY_TEACHER_BANK="{self.args.luffy_teacher_bank}" '
                 f'LUFFY_IMAGES_DIR="{self.args.luffy_images_dir}" '
                 f'LUFFY_GAMMA="{self.args.luffy_gamma}" '
                 f'LUFFY_ANNEAL_SOLVES="{self.args.luffy_anneal_solves}" '
+                f'OFFPOLICY_SHAPING_MODE="{self.args.offpolicy_shaping_mode}" '
+                f'OFFPOLICY_THINK_WEIGHT="{self.args.offpolicy_think_weight}" '
+                f'OFFPOLICY_STOP_FLOOR="{self.args.offpolicy_stop_floor}" '
+                f'OFFPOLICY_MASK_TOOL_EOS="{mask_eos_flag}" '
+                f'OFFPOLICY_DONE_TURN_WEIGHT="{self.args.offpolicy_done_turn_weight}" '
+                f'OFFPOLICY_GRAD_BALANCE="{grad_bal_flag}" '
+                f'MAX_OFFPOLICY_GRAD_SCALE="{self.args.max_offpolicy_grad_scale}" '
+                f'NEG_DELIMITER_GUARD="{neg_guard_flag}" '
+                f'NEG_THINK_WEIGHT="{self.args.neg_think_weight}" '
+                f'MAX_TURNS_PER_EPISODE="{self.args.max_turns_per_episode}" '
             )
         update_cmd = (
             f'{luffy_env}bash "{REMOTE_REPO}/scripts/nersc/run_stage3_rl_update.sh" '
@@ -537,11 +550,11 @@ class OvernightSession:
             res = run_cmd(
                 NSSH + [
                     f'salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q interactive --nodes=1 --ntasks=1 --gpus-per-node=4 '
-                    f'--cpus-per-task=128 --time=00:40:00 -J g1-s3-rl-upd '
+                    f'--cpus-per-task=128 --time=00:50:00 -J g1-s3-rl-upd '
                     f'bash -lc \'srun --ntasks=1 {update_cmd}\' > "{learner_log}" 2>&1'
                 ],
                 check=False,
-                timeout=2200,
+                timeout=3100,
                 capture=True,
             )
             burst_rc = res.returncode
@@ -553,11 +566,11 @@ class OvernightSession:
             res2 = run_cmd(
                 NSSH + [
                     f'salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q shared_interactive --nodes=1 --ntasks=1 --gpus=2 '
-                    f'--cpus-per-task=64 --mem=110G --time=00:40:00 -J g1-s3-rl-upd2 '
+                    f'--cpus-per-task=64 --mem=110G --time=00:55:00 -J g1-s3-rl-upd2 '
                     f'bash -lc \'srun --ntasks=1 {update_cmd}\' > "{learner_log}.fb2" 2>&1'
                 ],
                 check=False,
-                timeout=2100,
+                timeout=3400,
                 capture=True,
             )
             if res2.returncode != 0:
@@ -848,6 +861,16 @@ def main() -> None:
     parser.add_argument("--luffy-images-dir", default="", help="Perlmutter path to LUFFY teacher content-addressed PNG dir")
     parser.add_argument("--luffy-gamma", type=float, default=0.1)
     parser.add_argument("--luffy-anneal-solves", type=int, default=1)
+    parser.add_argument("--offpolicy-shaping-mode", default="luffy", choices=["luffy", "one_minus_p"])
+    parser.add_argument("--offpolicy-think-weight", type=float, default=1.0)
+    parser.add_argument("--offpolicy-stop-floor", type=float, default=0.0)
+    parser.add_argument("--offpolicy-mask-tool-eos", action="store_true")
+    parser.add_argument("--offpolicy-done-turn-weight", type=float, default=1.0)
+    parser.add_argument("--offpolicy-grad-balance", action="store_true")
+    parser.add_argument("--max-offpolicy-grad-scale", type=float, default=4.0)
+    parser.add_argument("--neg-delimiter-guard", action="store_true")
+    parser.add_argument("--neg-think-weight", type=float, default=1.0)
+    parser.add_argument("--max-turns-per-episode", type=int, default=42)
     args = parser.parse_args()
 
     sess = OvernightSession(args)

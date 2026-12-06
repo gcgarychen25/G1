@@ -1,0 +1,92 @@
+{
+  "case1_rl_persistence_transfer": {
+    "task_id": "osworld_multi_apps_26660ad1",
+    "domain": "multi_apps",
+    "instruction": "I want to test the quality of the network environment my laptop is currently in. Please measure my network situation through speedtest.net, copy the results in speedtest.net/results, and save them to ~/Test/Speed/results.txt (if the dir does not exist, create it). Each metric occupies one line, with the metric name and its value separated by a single space.",
+    "slice_idx": 3,
+    "arm1_ep2": {
+      "n_turns": 16,
+      "episode_return": null,
+      "terminated": null,
+      "truncated": null,
+      "first_turn_response": "The Speedtest page is open and the large \u201cGO\u201d button is visible, so the next step is to start the network test from the visible interface. After it finishes, I will need to copy the results page and save the metrics into the requested file path.\n</think>\n\nAction: Click the GO button to start the speed test.\n<tool_call>\n<function=computer_use>\n<parameter=action>\nleft_click\n</parameter>\n<parameter=coordinate>\n[478, 440",
+      "final_turn_response": "The Activities search field is still open and the terminal is not visible, so the command is not being entered. I need to close the search field and return to the terminal before typing the command again.\n</think>\n\nAction: Close the Activities search field.\n<tool_call>\n<function=computer_use>\n<parameter=action>\nkey\n</parameter>\n<parameter=keys>\n[\"esc\"]\n</parameter>\n</function>\n</tool_call>"
+    },
+    "arm2_lo_s12": {
+      "n_turns": 10,
+      "episode_return": null,
+      "terminated": null,
+      "truncated": null,
+      "first_turn_response": "The Speedtest page is open and shows a large \u201cGO\u201d button, so the next step is to start the network test. After it finishes, I will need the displayed results and save them in the requested file format.\n</think>\n\nAction: Click the GO button to start the speed test.\n<tool_call>\n<function=computer_use>\n<parameter=action>\nleft_click\n</parameter>\n<parameter=coordinate>\n[478, 439]\n</parameter>\n</function>\n</tool_call>",
+      "final_turn_response": "</think>\n\nDone."
+    },
+    "arm3_slora": {
+      "n_turns": 17,
+      "episode_return": null,
+      "terminated": null,
+      "truncated": null,
+      "first_turn_response": "The Speedtest page is open and shows a large \u201cGO\u201d button, so the next step is to start the network test. After it finishes, I will need the displayed results and save them in the requested file format.\n</think>\n\nAction: Click the GO button to start the speed test.\n<tool_call>\n<function=computer_use>\n<parameter=action>\nleft_click\n</parameter>\n<parameter=coordinate>\n[478, 439]\n</parameter>\n</function>\n</tool_call>",
+      "final_turn_response": "</think>\n\nDone."
+    }
+  },
+  "case2_mopd_writer_specialist": {
+    "task_id": "osworld_libreoffice_writer_72b810ef",
+    "domain": "libreoffice_writer",
+    "instruction": "I am peer-reviewing my friend's course outline. I think the last paragraph is redundant so I want to add strike-through on words in the last paragraph. Can you do this for me?",
+    "slice_idx": 5,
+    "arm1_ep2": {
+      "n_turns": 11,
+      "episode_return": null,
+      "terminated": null,
+      "truncated": null,
+      "first_turn_response": "The document is open in LibreOffice Writer, and the last paragraph is visible near the bottom of the page. To strike through only the words in that paragraph, I first need to select that paragraph before applying the strike-through shortcut.\n</think>\n\nAction: Click inside the last paragraph and press Ctrl+Shift+Down to select it.\n<tool_call>\n<function=computer_use>\n<parameter=action>\nleft_click\n</parameter>\n<paramete",
+      "final_turn_response": "</think>\n\nDone."
+    },
+    "arm2_lo_s12": {
+      "n_turns": 8,
+      "episode_return": null,
+      "terminated": null,
+      "truncated": null,
+      "first_turn_response": "The document is open in LibreOffice Writer, and the last paragraph is visible near the bottom. To strike through only that paragraph, I first need to select the text of the last paragraph before applying the strike-through formatting.\n</think>\n\nAction: Click in the last paragraph and select its text.\n<tool_call>\n<function=computer_use>\n<parameter=action>\nleft_click\n</parameter>\n<parameter=coordinate>\n[482, 589]\n</par",
+      "final_turn_response": "</think>\n\nDone."
+    },
+    "arm3_slora": {
+      "n_turns": 5,
+      "episode_return": null,
+      "terminated": null,
+      "truncated": null,
+      "first_turn_response": "The document is open in LibreOffice Writer, and the last paragraph is visible near the bottom. To strike through only that paragraph, I first need to select the text of the last paragraph before applying the strike-through formatting.\n</think>\n\nAction: Drag across the visible last paragraph to select it.\n<tool_call>\n<function=computer_use>\n<parameter=action>\nmouse_move\n</parameter>\n<parameter=coordinate>\n[328, 559]\n<",
+      "final_turn_response": "</think>\n\nDone."
+    }
+  },
+  "case3_slora_calc_grounding_protection": {
+    "task_id": "osworld_libreoffice_calc_0cecd4f3",
+    "domain": "libreoffice_calc",
+    "instruction": "Rename \"Sheet 1\" to \"LARS Resources\". Then make a copy of it. Place the copy before \"Sheet 2\" and rename it by appending a suffix \"(Backup)\", concatenated by a white space. And Also rename \"Sheet2\" to \"LARS Resources (Offline)\".",
+    "slice_idx": 3,
+    "arm1_ep2": {
+      "n_turns": 16,
+      "episode_return": null,
+      "terminated": null,
+      "truncated": null,
+      "first_turn_response": "The workbook is open and the sheet tabs are visible at the bottom. The request is to rename the current \u201cSheet 1\u201d tab, copy it, put the copy before \u201cSheet 2\u201d, and rename \u201cSheet 2\u201d to \u201cLARS Resources (Offline)\u201d. I will start by renaming the visible \u201cSheet 1\u201d tab using its tab context menu.\n</think>\n\nAction: Right-click the \u201cSheet1\u201d tab.\n<tool_call>\n<function=computer_use>\n<parameter=action>\nright_click\n</parameter>\n<p",
+      "final_turn_response": "</think>\n\nDone."
+    },
+    "arm2_lo_s12": {
+      "n_turns": 30,
+      "episode_return": null,
+      "terminated": null,
+      "truncated": null,
+      "first_turn_response": "The workbook is open and shows tabs \u201cSheet1\u201d, \u201cSheet2\u201d, and \u201cSheet3\u201d. The first requested change is to rename \u201cSheet 1\u201d to \u201cLARS Resources\u201d, so I will start by selecting the Sheet1 tab and opening its rename control.\n</think>\n\nAction: Click the Sheet1 tab.\n<tool_call>\n<function=computer_use>\n<parameter=action>\nleft_click\n</parameter>\n<parameter=coordinate>\n[129, 969]\n</parameter>\n</function>\n</tool_call>",
+      "final_turn_response": "The Home folder shows the copy file, but not the original workbook. I will switch to list view to see filenames more clearly.\n</think>\n\nAction: Switch to list view.\n<tool_call>\n<function=computer_use>\n<parameter=action>\nleft_click\n</parameter>\n<parameter=coordinate>\n[404, 200]\n</parameter>\n</function>\n</tool_call>"
+    },
+    "arm3_slora": {
+      "n_turns": 19,
+      "episode_return": null,
+      "terminated": null,
+      "truncated": null,
+      "first_turn_response": "The workbook is open and the sheet tabs are visible at the bottom. The request has four clear sheet-level changes: rename Sheet1, copy it before Sheet2, rename the copy, and rename Sheet2. I will start with the visible Sheet1 tab so the rename action is tied to the correct sheet.\n</think>\n\nAction: Click the Sheet1 tab.\n<tool_call>\n<function=computer_use>\n<parameter=action>\nleft_click\n</parameter>\n<parameter=coordinat",
+      "final_turn_response": "</think>\n\nDone."
+    }
+  }
+}

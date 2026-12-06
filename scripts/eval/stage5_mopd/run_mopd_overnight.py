@@ -83,27 +83,46 @@ class MOPDOvernightSession(base_orch.OvernightSession):
             raise RuntimeError(f"Capture join too low ({cj.get('match_rate_pct')}%) on {wave_tag}!")
 
         learner_log = f"{remote_wave_dir}/mopd-burst.log"
+        vgate_flag = "1" if self.args.calc_verifier_gate else "0"
         update_cmd = (
+            f'env CALC_POE_ALPHA="{self.args.calc_poe_alpha}" CALC_VERIFIER_GATE="{vgate_flag}" '
             f'bash "{base_orch.REMOTE_REPO}/scripts/nersc/run_stage5_mopd_update.sh" '
             f'"{init_student}" "{self.args.teacher_iw}" "{self.args.teacher_calc}" "{self.args.teacher_anchor}" '
             f'"{remote_joined}" "$SCRATCH/{self.nersc_work}/rl-capture/images" '
             f'"{out_adapter_dir}" "{remote_update_summary}" '
             f'"{self.args.lr}" "{self.args.episodes_per_step}" "{init_optimizer}" "{out_optimizer}" "{wave_seed}"'
         )
-        base_orch.log(f"[{wave_tag}] Running 4x A100 interactive MOPD DDP burst -> {out_adapter_dir}...")
-        res = base_orch.run_cmd(
-            base_orch.NSSH + [
-                f'salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q interactive --nodes=1 --ntasks=1 --gpus-per-node=4 '
-                f'--cpus-per-task=128 --time=00:45:00 -J g1-s5-mopd '
-                f'bash -lc \'srun --ntasks=1 {update_cmd}\' > "{learner_log}" 2>&1'
-            ],
-            check=False,
-            timeout=2400,
-            capture=True,
-        )
-        if res.returncode != 0:
-            tail = base_orch.nersc_exec(f'tail -n 35 "{learner_log}" 2>/dev/null || true', check=False)
-            raise RuntimeError(f"MOPD burst failed on {wave_tag} (rc={res.returncode})!\n{tail}")
+        base_orch.log(f"[{wave_tag}] Running 4x A100 interactive MOPD DDP burst (calc_poe={self.args.calc_poe_alpha}) -> {out_adapter_dir}...")
+        burst_rc = 0
+        try:
+            res = base_orch.run_cmd(
+                base_orch.NSSH + [
+                    f'salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q interactive --nodes=1 --ntasks=1 --gpus-per-node=4 '
+                    f'--cpus-per-task=128 --time=00:45:00 -J g1-s5-mopd '
+                    f'bash -lc \'srun --ntasks=1 {update_cmd}\' > "{learner_log}" 2>&1'
+                ],
+                check=False,
+                timeout=2400,
+                capture=True,
+            )
+            burst_rc = res.returncode
+        except subprocess.TimeoutExpired:
+            burst_rc = 124
+        if burst_rc != 0:
+            base_orch.log(f"[{wave_tag}] 4x interactive burst rc={burst_rc}; falling back to 2x A100 shared_interactive...")
+            res2 = base_orch.run_cmd(
+                base_orch.NSSH + [
+                    f'salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q shared_interactive --nodes=1 --ntasks=1 --gpus=2 '
+                    f'--cpus-per-task=64 --mem=110G --time=00:55:00 -J g1-s5-mopd2 '
+                    f'bash -lc \'srun --ntasks=1 {update_cmd}\' > "{learner_log}.fb2" 2>&1'
+                ],
+                check=False,
+                timeout=3000,
+                capture=True,
+            )
+            if res2.returncode != 0:
+                tail = base_orch.nersc_exec(f'tail -n 35 "{learner_log}" "{learner_log}.fb2" 2>/dev/null || true', check=False)
+                raise RuntimeError(f"MOPD burst failed on {wave_tag} (rc={res2.returncode})!\n{tail}")
 
         upd_txt = base_orch.nersc_exec(f'cat "{remote_update_summary}"', timeout=60)
         upd = json.loads(upd_txt[upd_txt.index("{"):])
@@ -122,6 +141,36 @@ class MOPDOvernightSession(base_orch.OvernightSession):
         start_step = int(self.args.start_step)
         current_adapter_name = f"mopd_step_{start_step}"
         baseline_think_chars = float(self.args.baseline_think_chars)
+
+        if self.args.run_init_eval and self.args.eval_parquet and start_step > 0:
+            self.ensure_serving_ready(min_minutes_needed=60.0)
+            eval_tag = f"{self.args.eval_tag_prefix}_{current_adapter_name}"
+            eval_sum = self.run_gcp_wave(
+                wave_tag=eval_tag,
+                adapter_spec=f"{current_adapter_name}={current_adapter_path}",
+                remote_parquet=self.args.eval_parquet,
+                group_size=1,
+                temp=0.0,
+                top_p=1.0,
+                concurrency=self.args.concurrency,
+                boot_par=self.args.boot_par,
+            )
+            solves = round(eval_sum["pass_at_1_pct"] * eval_sum["n_rollouts_valid"] / 100.0)
+            base_orch.log(f"[{eval_tag}] INIT EVAL ({self.args.eval_parquet}): {solves}/{eval_sum['n_rollouts_valid']} ({eval_sum['pass_at_1_pct']}%)")
+            self.eval_history.append({
+                "eval_tag": eval_tag,
+                "adapter": current_adapter_name,
+                "adapter_path": current_adapter_path,
+                "solves": solves,
+                "valid": eval_sum["n_rollouts_valid"],
+                "solve_pct": eval_sum["pass_at_1_pct"],
+            })
+            if self.args.num_waves > 0 and self.args.min_mid_eval_pct > 0 and eval_sum["pass_at_1_pct"] < self.args.min_mid_eval_pct:
+                self.halt_reason = f"{eval_tag}: solve_pct={eval_sum['pass_at_1_pct']}% < min_mid_eval_pct={self.args.min_mid_eval_pct}%"
+                base_orch.log(f"MOPD EVAL GUARDRAIL HALT: {self.halt_reason}")
+                return
+            if self.args.num_waves > 0:
+                self.stop_gcp_vm_for_idle()
 
         for offset in range(1, self.args.num_waves + 1):
             wave_num = self.args.start_wave + offset - 1
@@ -220,6 +269,10 @@ class MOPDOvernightSession(base_orch.OvernightSession):
                     "valid": eval_sum["n_rollouts_valid"],
                     "solve_pct": eval_sum["pass_at_1_pct"],
                 })
+                if not is_final and self.args.min_mid_eval_pct > 0 and eval_sum["pass_at_1_pct"] < self.args.min_mid_eval_pct:
+                    self.halt_reason = f"{eval_tag}: solve_pct={eval_sum['pass_at_1_pct']}% < min_mid_eval_pct={self.args.min_mid_eval_pct}%"
+                    base_orch.log(f"MOPD EVAL GUARDRAIL HALT: {self.halt_reason}")
+                    break
                 if not is_final:
                     self.stop_gcp_vm_for_idle()
 
@@ -241,13 +294,17 @@ def main() -> None:
     p.add_argument("--eval-parquet", default="splits/osworld.eval115.libreoffice.parquet")
     p.add_argument("--eval-tag-prefix", default="eval115_mopd")
     p.add_argument("--eval-every", type=int, default=4)
+    p.add_argument("--run-init-eval", action="store_true", help="Evaluate init_student on eval_parquet before starting waves")
+    p.add_argument("--min-mid-eval-pct", type=float, default=38.0, help="Early-stop guardrail on mid-run eval115 (ep2=40.0%)")
+    p.add_argument("--calc-poe-alpha", type=float, default=0.30, help="Logit PoE weight on teacher_calc vs teacher_anchor for Calc turns")
+    p.add_argument("--calc-verifier-gate", action="store_true", help="Anchor solved Calc episodes and Done turns 100% to ep2")
     p.add_argument("--temp", type=float, default=0.7, help="On-policy student rollout temperature (G=1)")
     p.add_argument("--top-p", type=float, default=0.95)
-    p.add_argument("--lr", type=float, default=2e-5)
+    p.add_argument("--lr", type=float, default=1.5e-5)
     p.add_argument("--episodes-per-step", type=int, default=8)
-    p.add_argument("--concurrency", type=int, default=24)
-    p.add_argument("--boot-par", type=int, default=3)
-    p.add_argument("--serve-gpus", type=int, default=1)
+    p.add_argument("--concurrency", type=int, default=56)
+    p.add_argument("--boot-par", type=int, default=6)
+    p.add_argument("--serve-gpus", type=int, default=2)
     p.add_argument("--gcp-machine", default="n2-standard-32")
     p.add_argument("--baseline-think-chars", type=float, default=170.0)
     p.add_argument("--max-gcp-hours", type=float, default=6.0)

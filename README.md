@@ -2,11 +2,25 @@
 
 **G1** is an end-to-end multimodal post-training system for desktop GUI computer-use agents built on **`Qwen/Qwen3.5-4B`** (hybrid 3:1 Gated DeltaNet + Full Attention VLM) and evaluated on **`Lite.OSWorld`** using **unmerged multi-adapter S-LoRA serving (`vLLM 0.34.0 --enable-lora`)**.
 
-> **Single Source of Truth:** See [docs/G1_MASTER_PLAN.md](docs/G1_MASTER_PLAN.md) for the active 4-stage roadmap, locked invariants, systems ledger, and budget tracker. Historical specs and early pilots are preserved in [docs/archive/](docs/archive/README.md).
+> **Single Source of Truth:** See [docs/G1_MASTER_PLAN.md](docs/G1_MASTER_PLAN.md) for the complete Stage 0–6 research arc, locked invariants, systems ledger, and final results, and [output/stage6-eval328/concurrent-3arm-20261205/README.md](output/stage6-eval328/concurrent-3arm-20261205/README.md) for the flagship `3,000`-rollout `eval328` capability & S-LoRA systems report. Historical specs and early pilots are preserved in [docs/archive/](docs/archive/README.md).
 
 ---
 
-## Headline Result — Stage 1 Generalist S-LoRA (`eval64`, `highr.i1`)
+## Flagship Result — Stage 6 Concurrent Multi-Tenant S-LoRA on Official `eval328` (`3 × 3 × 328 = 2,952` Rollouts)
+
+Co-serving **4 lightweight `safe8 r=64` LoRA adapters (`364 MiB` each)** over **1 shared frozen `Qwen/Qwen3.5-4B` base (`10.02 GiB` weights total vs. `34.40 GiB` for `4× 4B` = `3.43×` VRAM compression)** across `55,213` live `1920×1080` multimodal turns (`highr.i1 + <think>`, `T=0.0`, seeds `42, 43, 44`):
+
+| System (`1` Frozen `Qwen3.5-4B` Base) | `eval328` `pass@1` (`n=3`) | `eval328` `MER` (`n=3`) | Peak Pass `pass@1` / `MER` | Key Systems / Capability Role |
+| :--- | :---: | :---: | :---: | :--- |
+| *Ref: `Qwen3.5-4B` Base + `<think>` (CUA-Lite)* | *`27.1%`* | *`28.50 ± 1.22%`* | — | Frozen base reference |
+| *Ref: CUA-Lite `Qwen3.5-4B` Full-FT (`8.6 GiB`)* | *`44.8%`* | *`46.65 ± 0.11%`* | — | `100%` parameter full-FT ceiling |
+| **Arm 1: Generalist LoRA SFT (`ep2`, `364 MiB`)** | `41.16 ± 1.33%` | `42.74 ± 1.35%` | `42.68%` / `44.24%` | `2.05%` trainable-param SFT baseline |
+| **Arm 2: Single RL LoRA (`lo_rl_step_12`, `364 MiB`)** | **`41.77 ± 1.06%`** | **`43.44 ± 0.99%`** | `42.99%` / `44.58%` | Unrouted champion (`31/64 = 48.44%` on `eval64`; wins `3/3` seeds vs SFT) |
+| **Arm 3: Live 3-Expert S-LoRA (`ep2 + lo_s12 + mopd_s8`)** | **`42.89 ± 1.99%`** | **`44.28 ± 1.64%`** | **`44.82%` / `46.09%`** | **`98.58%`** live Turn-0 dispatch (`1.12%` `p50` overhead, **`-30.9%`** Turn-0 `TTFT` via shared-ViT reuse, fits on `1× 40GB` A100) |
+
+---
+
+## Stage 1 Generalist S-LoRA (`eval64`, `highr.i1`)
 
 Trained on `5,000` verifier-successful `GPT-5.5 + <think>` trajectories × 2 epochs (`314` optimizer steps, **`26.91` A100-hrs**) updating only **`2.05%` of parameters** (`95.16M / 4.63B`, `safe8` `r=64`, vision tower frozen) and served **unmerged** via `DP=4` **`vLLM 0.34.0 --enable-lora`** (`320` official Lite.OSWorld rollouts, `4,672 / 4,672` HTTP-200, `0` infra/CDP errors):
 
@@ -30,13 +44,14 @@ Trained on `5,000` verifier-successful `GPT-5.5 + <think>` trajectories × 2 epo
 ```mermaid
 flowchart LR
     s0["Stage 0 (DONE)<br/>vLLM S-LoRA Parity<br/>DDP + Kernel Tuning"]
-    s1["Stage 1 (DONE — 43.8%)<br/>Generalist LoRA SFT<br/>5K GPT-5.5 + &lt;think&gt;"]
-    s2["Stage 2 (DONE — Scout Gate)<br/>router_lora 93.6% + multiapp scout<br/>Positive-SFT Saturation Proved"]
-    s3["Stage 3 (NEXT — from ep2)<br/>Online Multimodal LoRA RLOO-N + TIS<br/>Cognitive Hint Annealing (H -> 0)"]
-    s4["Stage 4 (PLANNED)<br/>Untouched test100 OOD + eval328<br/>& Release"]
+    s1["Stage 1 (DONE — 43.8% eval64)<br/>Generalist LoRA SFT (ep2)<br/>5K GPT-5.5 + &lt;think&gt;"]
+    s2["Stage 2 (DONE)<br/>Offline SFT Saturation Proved<br/>Step-0 Multimodal Router"]
+    s3["Stages 3–4 (DONE — 48.4% eval64)<br/>Online LoRA GRPO + TIS<br/>Zero-Shot Persistence Transfer"]
+    s5["Stage 5 (DONE — 59.1% Writer)<br/>(1-p) Calc Hybrid GRPO +<br/>Verifier-Gated 3-Teacher MOPD"]
+    s6["Stage 6 (DONE — 3x3 eval328)<br/>Live 3-Expert S-LoRA (42.89% / 44.82% pk)<br/>3.43x VRAM Savings + -30.9% Turn-0 TTFT"]
 
     s0 --> s1 --> s2
-    s1 --> s3 --> s4
+    s1 --> s3 --> s5 --> s6
 ```
 
 ### Key Stage 2 Empirical Finding (The NLL-vs-Rollout Paradox)

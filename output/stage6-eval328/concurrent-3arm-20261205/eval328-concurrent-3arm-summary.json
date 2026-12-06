@@ -1,0 +1,1539 @@
+{
+  "schema_version": 1,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "cua_lite_reference": {
+    "base_4b_think_pass1": 27.1,
+    "base_4b_think_mer": "28.50 \u00b1 1.22",
+    "gpt55_full_ft_4b_pass1": 44.8,
+    "gpt55_full_ft_4b_mer": "46.65 \u00b1 0.11"
+  },
+  "capability_summary": {
+    "arm_aggregates": {
+      "arm1_ep2": {
+        "completed_passes": 3,
+        "pass_at_1": {
+          "mean": 41.16,
+          "std": 1.33,
+          "n": 3
+        },
+        "mer": {
+          "mean": 42.74,
+          "std": 1.35,
+          "n": 3
+        },
+        "pass_at_k_union_solved": 177,
+        "pass_at_k_union_pct": 53.96,
+        "per_pass_pass_at_1": [
+          42.68,
+          40.24,
+          40.55
+        ],
+        "per_pass_mer": [
+          44.24,
+          41.64,
+          42.34
+        ],
+        "per_domain": {
+          "chrome": {
+            "n_tasks": 41,
+            "pass_at_1": {
+              "mean": 43.09,
+              "std": 1.41,
+              "n": 3
+            },
+            "mer": {
+              "mean": 45.43,
+              "std": 1.41,
+              "n": 3
+            }
+          },
+          "gimp": {
+            "n_tasks": 16,
+            "pass_at_1": {
+              "mean": 58.33,
+              "std": 9.55,
+              "n": 3
+            },
+            "mer": {
+              "mean": 58.33,
+              "std": 9.55,
+              "n": 3
+            }
+          },
+          "libreoffice_calc": {
+            "n_tasks": 46,
+            "pass_at_1": {
+              "mean": 32.61,
+              "std": 2.18,
+              "n": 3
+            },
+            "mer": {
+              "mean": 32.61,
+              "std": 2.18,
+              "n": 3
+            }
+          },
+          "libreoffice_impress": {
+            "n_tasks": 47,
+            "pass_at_1": {
+              "mean": 50.36,
+              "std": 2.45,
+              "n": 3
+            },
+            "mer": {
+              "mean": 52.87,
+              "std": 2.64,
+              "n": 3
+            }
+          },
+          "libreoffice_writer": {
+            "n_tasks": 22,
+            "pass_at_1": {
+              "mean": 40.91,
+              "std": 9.09,
+              "n": 3
+            },
+            "mer": {
+              "mean": 42.42,
+              "std": 11.43,
+              "n": 3
+            }
+          },
+          "multi_apps": {
+            "n_tasks": 90,
+            "pass_at_1": {
+              "mean": 22.96,
+              "std": 1.28,
+              "n": 3
+            },
+            "mer": {
+              "mean": 23.91,
+              "std": 0.74,
+              "n": 3
+            }
+          },
+          "os": {
+            "n_tasks": 19,
+            "pass_at_1": {
+              "mean": 66.66,
+              "std": 8.04,
+              "n": 3
+            },
+            "mer": {
+              "mean": 66.66,
+              "std": 8.04,
+              "n": 3
+            }
+          },
+          "thunderbird": {
+            "n_tasks": 14,
+            "pass_at_1": {
+              "mean": 61.91,
+              "std": 10.91,
+              "n": 3
+            },
+            "mer": {
+              "mean": 61.91,
+              "std": 10.91,
+              "n": 3
+            }
+          },
+          "vlc": {
+            "n_tasks": 15,
+            "pass_at_1": {
+              "mean": 55.56,
+              "std": 10.18,
+              "n": 3
+            },
+            "mer": {
+              "mean": 67.96,
+              "std": 10.33,
+              "n": 3
+            }
+          },
+          "vs_code": {
+            "n_tasks": 18,
+            "pass_at_1": {
+              "mean": 55.56,
+              "std": 5.56,
+              "n": 3
+            },
+            "mer": {
+              "mean": 55.56,
+              "std": 5.56,
+              "n": 3
+            }
+          }
+        }
+      },
+      "arm2_lo_s12": {
+        "completed_passes": 3,
+        "pass_at_1": {
+          "mean": 41.77,
+          "std": 1.06,
+          "n": 3
+        },
+        "mer": {
+          "mean": 43.44,
+          "std": 0.99,
+          "n": 3
+        },
+        "pass_at_k_union_solved": 172,
+        "pass_at_k_union_pct": 52.44,
+        "per_pass_pass_at_1": [
+          42.99,
+          41.16,
+          41.16
+        ],
+        "per_pass_mer": [
+          44.58,
+          42.9,
+          42.84
+        ],
+        "per_domain": {
+          "chrome": {
+            "n_tasks": 41,
+            "pass_at_1": {
+              "mean": 43.09,
+              "std": 11.53,
+              "n": 3
+            },
+            "mer": {
+              "mean": 45.43,
+              "std": 11.53,
+              "n": 3
+            }
+          },
+          "gimp": {
+            "n_tasks": 16,
+            "pass_at_1": {
+              "mean": 56.25,
+              "std": 6.25,
+              "n": 3
+            },
+            "mer": {
+              "mean": 56.25,
+              "std": 6.25,
+              "n": 3
+            }
+          },
+          "libreoffice_calc": {
+            "n_tasks": 46,
+            "pass_at_1": {
+              "mean": 30.43,
+              "std": 2.18,
+              "n": 3
+            },
+            "mer": {
+              "mean": 30.43,
+              "std": 2.18,
+              "n": 3
+            }
+          },
+          "libreoffice_impress": {
+            "n_tasks": 47,
+            "pass_at_1": {
+              "mean": 51.77,
+              "std": 1.23,
+              "n": 3
+            },
+            "mer": {
+              "mean": 53.95,
+              "std": 1.08,
+              "n": 3
+            }
+          },
+          "libreoffice_writer": {
+            "n_tasks": 22,
+            "pass_at_1": {
+              "mean": 48.48,
+              "std": 9.46,
+              "n": 3
+            },
+            "mer": {
+              "mean": 53.02,
+              "std": 9.47,
+              "n": 3
+            }
+          },
+          "multi_apps": {
+            "n_tasks": 90,
+            "pass_at_1": {
+              "mean": 22.22,
+              "std": 1.92,
+              "n": 3
+            },
+            "mer": {
+              "mean": 22.96,
+              "std": 1.7,
+              "n": 3
+            }
+          },
+          "os": {
+            "n_tasks": 19,
+            "pass_at_1": {
+              "mean": 75.44,
+              "std": 10.96,
+              "n": 3
+            },
+            "mer": {
+              "mean": 75.44,
+              "std": 10.96,
+              "n": 3
+            }
+          },
+          "thunderbird": {
+            "n_tasks": 14,
+            "pass_at_1": {
+              "mean": 61.9,
+              "std": 8.25,
+              "n": 3
+            },
+            "mer": {
+              "mean": 61.9,
+              "std": 8.25,
+              "n": 3
+            }
+          },
+          "vlc": {
+            "n_tasks": 15,
+            "pass_at_1": {
+              "mean": 46.67,
+              "std": 6.67,
+              "n": 3
+            },
+            "mer": {
+              "mean": 58.91,
+              "std": 6.13,
+              "n": 3
+            }
+          },
+          "vs_code": {
+            "n_tasks": 18,
+            "pass_at_1": {
+              "mean": 62.96,
+              "std": 11.56,
+              "n": 3
+            },
+            "mer": {
+              "mean": 62.96,
+              "std": 11.56,
+              "n": 3
+            }
+          }
+        }
+      },
+      "arm3_slora": {
+        "completed_passes": 3,
+        "pass_at_1": {
+          "mean": 42.89,
+          "std": 1.99,
+          "n": 3
+        },
+        "mer": {
+          "mean": 44.28,
+          "std": 1.64,
+          "n": 3
+        },
+        "pass_at_k_union_solved": 176,
+        "pass_at_k_union_pct": 53.66,
+        "per_pass_pass_at_1": [
+          40.85,
+          44.82,
+          42.99
+        ],
+        "per_pass_mer": [
+          42.9,
+          46.09,
+          43.86
+        ],
+        "per_domain": {
+          "chrome": {
+            "n_tasks": 41,
+            "pass_at_1": {
+              "mean": 40.65,
+              "std": 5.08,
+              "n": 3
+            },
+            "mer": {
+              "mean": 42.99,
+              "std": 5.08,
+              "n": 3
+            }
+          },
+          "gimp": {
+            "n_tasks": 16,
+            "pass_at_1": {
+              "mean": 58.33,
+              "std": 3.61,
+              "n": 3
+            },
+            "mer": {
+              "mean": 58.33,
+              "std": 3.61,
+              "n": 3
+            }
+          },
+          "libreoffice_calc": {
+            "n_tasks": 46,
+            "pass_at_1": {
+              "mean": 34.78,
+              "std": 2.18,
+              "n": 3
+            },
+            "mer": {
+              "mean": 34.78,
+              "std": 2.18,
+              "n": 3
+            }
+          },
+          "libreoffice_impress": {
+            "n_tasks": 47,
+            "pass_at_1": {
+              "mean": 47.52,
+              "std": 6.5,
+              "n": 3
+            },
+            "mer": {
+              "mean": 49.63,
+              "std": 6.19,
+              "n": 3
+            }
+          },
+          "libreoffice_writer": {
+            "n_tasks": 22,
+            "pass_at_1": {
+              "mean": 57.58,
+              "std": 2.62,
+              "n": 3
+            },
+            "mer": {
+              "mean": 60.6,
+              "std": 2.62,
+              "n": 3
+            }
+          },
+          "multi_apps": {
+            "n_tasks": 90,
+            "pass_at_1": {
+              "mean": 23.33,
+              "std": 1.11,
+              "n": 3
+            },
+            "mer": {
+              "mean": 24.7,
+              "std": 2.62,
+              "n": 3
+            }
+          },
+          "os": {
+            "n_tasks": 19,
+            "pass_at_1": {
+              "mean": 71.93,
+              "std": 8.04,
+              "n": 3
+            },
+            "mer": {
+              "mean": 71.93,
+              "std": 8.04,
+              "n": 3
+            }
+          },
+          "thunderbird": {
+            "n_tasks": 14,
+            "pass_at_1": {
+              "mean": 64.29,
+              "std": 7.15,
+              "n": 3
+            },
+            "mer": {
+              "mean": 64.29,
+              "std": 7.15,
+              "n": 3
+            }
+          },
+          "vlc": {
+            "n_tasks": 15,
+            "pass_at_1": {
+              "mean": 48.89,
+              "std": 3.85,
+              "n": 3
+            },
+            "mer": {
+              "mean": 53.82,
+              "std": 7.82,
+              "n": 3
+            }
+          },
+          "vs_code": {
+            "n_tasks": 18,
+            "pass_at_1": {
+              "mean": 70.37,
+              "std": 3.2,
+              "n": 3
+            },
+            "mer": {
+              "mean": 70.37,
+              "std": 3.2,
+              "n": 3
+            }
+          }
+        }
+      }
+    },
+    "paired_deltas": {
+      "n_paired_passes": 3,
+      "arm2_lo_s12_minus_arm1_ep2_pp": {
+        "mean": 0.61,
+        "std": 0.31,
+        "n": 3
+      },
+      "arm3_slora_minus_arm2_lo_s12_pp": {
+        "mean": 1.12,
+        "std": 2.97,
+        "n": 3
+      },
+      "arm3_slora_minus_arm1_ep2_pp": {
+        "mean": 1.73,
+        "std": 3.26,
+        "n": 3
+      }
+    },
+    "per_pass_detail": {
+      "pass1_seed42": {
+        "arm1_ep2": {
+          "tasks_total_seen": 328,
+          "tasks_valid": 328,
+          "tasks_solved": 140,
+          "pass_at_1_pct": 42.68,
+          "mer_pct": 44.24,
+          "approx_parse_err_rollout_pct": 0.0,
+          "premature_done_pct_of_failed": 0.0,
+          "per_domain": {
+            "chrome": {
+              "valid": 41,
+              "solved": 18,
+              "pass_at_1_pct": 43.9,
+              "mer_pct": 46.24
+            },
+            "gimp": {
+              "valid": 16,
+              "solved": 8,
+              "pass_at_1_pct": 50.0,
+              "mer_pct": 50.0
+            },
+            "libreoffice_calc": {
+              "valid": 46,
+              "solved": 14,
+              "pass_at_1_pct": 30.43,
+              "mer_pct": 30.43
+            },
+            "libreoffice_impress": {
+              "valid": 47,
+              "solved": 25,
+              "pass_at_1_pct": 53.19,
+              "mer_pct": 55.9
+            },
+            "libreoffice_writer": {
+              "valid": 22,
+              "solved": 11,
+              "pass_at_1_pct": 50.0,
+              "mer_pct": 54.53
+            },
+            "multi_apps": {
+              "valid": 90,
+              "solved": 22,
+              "pass_at_1_pct": 24.44,
+              "mer_pct": 24.44
+            },
+            "os": {
+              "valid": 19,
+              "solved": 13,
+              "pass_at_1_pct": 68.42,
+              "mer_pct": 68.42
+            },
+            "thunderbird": {
+              "valid": 14,
+              "solved": 10,
+              "pass_at_1_pct": 71.43,
+              "mer_pct": 71.43
+            },
+            "vlc": {
+              "valid": 15,
+              "solved": 10,
+              "pass_at_1_pct": 66.67,
+              "mer_pct": 79.21
+            },
+            "vs_code": {
+              "valid": 18,
+              "solved": 9,
+              "pass_at_1_pct": 50.0,
+              "mer_pct": 50.0
+            }
+          },
+          "slices_done": 6,
+          "slices_expected": 6
+        },
+        "arm2_lo_s12": {
+          "tasks_total_seen": 328,
+          "tasks_valid": 328,
+          "tasks_solved": 141,
+          "pass_at_1_pct": 42.99,
+          "mer_pct": 44.58,
+          "approx_parse_err_rollout_pct": 0.0,
+          "premature_done_pct_of_failed": 0.0,
+          "per_domain": {
+            "chrome": {
+              "valid": 41,
+              "solved": 23,
+              "pass_at_1_pct": 56.1,
+              "mer_pct": 58.44
+            },
+            "gimp": {
+              "valid": 16,
+              "solved": 10,
+              "pass_at_1_pct": 62.5,
+              "mer_pct": 62.5
+            },
+            "libreoffice_calc": {
+              "valid": 46,
+              "solved": 14,
+              "pass_at_1_pct": 30.43,
+              "mer_pct": 30.43
+            },
+            "libreoffice_impress": {
+              "valid": 47,
+              "solved": 24,
+              "pass_at_1_pct": 51.06,
+              "mer_pct": 53.77
+            },
+            "libreoffice_writer": {
+              "valid": 22,
+              "solved": 10,
+              "pass_at_1_pct": 45.45,
+              "mer_pct": 49.99
+            },
+            "multi_apps": {
+              "valid": 90,
+              "solved": 21,
+              "pass_at_1_pct": 23.33,
+              "mer_pct": 24.44
+            },
+            "os": {
+              "valid": 19,
+              "solved": 12,
+              "pass_at_1_pct": 63.16,
+              "mer_pct": 63.16
+            },
+            "thunderbird": {
+              "valid": 14,
+              "solved": 10,
+              "pass_at_1_pct": 71.43,
+              "mer_pct": 71.43
+            },
+            "vlc": {
+              "valid": 15,
+              "solved": 8,
+              "pass_at_1_pct": 53.33,
+              "mer_pct": 59.91
+            },
+            "vs_code": {
+              "valid": 18,
+              "solved": 9,
+              "pass_at_1_pct": 50.0,
+              "mer_pct": 50.0
+            }
+          },
+          "slices_done": 6,
+          "slices_expected": 6
+        },
+        "arm3_slora": {
+          "tasks_total_seen": 328,
+          "tasks_valid": 328,
+          "tasks_solved": 134,
+          "pass_at_1_pct": 40.85,
+          "mer_pct": 42.9,
+          "approx_parse_err_rollout_pct": 0.0,
+          "premature_done_pct_of_failed": 0.0,
+          "per_domain": {
+            "chrome": {
+              "valid": 41,
+              "solved": 15,
+              "pass_at_1_pct": 36.59,
+              "mer_pct": 38.93
+            },
+            "gimp": {
+              "valid": 16,
+              "solved": 10,
+              "pass_at_1_pct": 62.5,
+              "mer_pct": 62.5
+            },
+            "libreoffice_calc": {
+              "valid": 46,
+              "solved": 16,
+              "pass_at_1_pct": 34.78,
+              "mer_pct": 34.78
+            },
+            "libreoffice_impress": {
+              "valid": 47,
+              "solved": 19,
+              "pass_at_1_pct": 40.43,
+              "mer_pct": 42.91
+            },
+            "libreoffice_writer": {
+              "valid": 22,
+              "solved": 13,
+              "pass_at_1_pct": 59.09,
+              "mer_pct": 63.63
+            },
+            "multi_apps": {
+              "valid": 90,
+              "solved": 22,
+              "pass_at_1_pct": 24.44,
+              "mer_pct": 27.44
+            },
+            "os": {
+              "valid": 19,
+              "solved": 12,
+              "pass_at_1_pct": 63.16,
+              "mer_pct": 63.16
+            },
+            "thunderbird": {
+              "valid": 14,
+              "solved": 8,
+              "pass_at_1_pct": 57.14,
+              "mer_pct": 57.14
+            },
+            "vlc": {
+              "valid": 15,
+              "solved": 7,
+              "pass_at_1_pct": 46.67,
+              "mer_pct": 52.63
+            },
+            "vs_code": {
+              "valid": 18,
+              "solved": 12,
+              "pass_at_1_pct": 66.67,
+              "mer_pct": 66.67
+            }
+          },
+          "slices_done": 6,
+          "slices_expected": 6
+        },
+        "all_3_arms_complete": true
+      },
+      "pass2_seed43": {
+        "arm1_ep2": {
+          "tasks_total_seen": 328,
+          "tasks_valid": 328,
+          "tasks_solved": 132,
+          "pass_at_1_pct": 40.24,
+          "mer_pct": 41.64,
+          "approx_parse_err_rollout_pct": 0.0,
+          "premature_done_pct_of_failed": 0.0,
+          "per_domain": {
+            "chrome": {
+              "valid": 41,
+              "solved": 18,
+              "pass_at_1_pct": 43.9,
+              "mer_pct": 46.24
+            },
+            "gimp": {
+              "valid": 16,
+              "solved": 11,
+              "pass_at_1_pct": 68.75,
+              "mer_pct": 68.75
+            },
+            "libreoffice_calc": {
+              "valid": 46,
+              "solved": 15,
+              "pass_at_1_pct": 32.61,
+              "mer_pct": 32.61
+            },
+            "libreoffice_impress": {
+              "valid": 47,
+              "solved": 23,
+              "pass_at_1_pct": 48.94,
+              "mer_pct": 51.08
+            },
+            "libreoffice_writer": {
+              "valid": 22,
+              "solved": 9,
+              "pass_at_1_pct": 40.91,
+              "mer_pct": 40.91
+            },
+            "multi_apps": {
+              "valid": 90,
+              "solved": 20,
+              "pass_at_1_pct": 22.22,
+              "mer_pct": 23.07
+            },
+            "os": {
+              "valid": 19,
+              "solved": 11,
+              "pass_at_1_pct": 57.89,
+              "mer_pct": 57.89
+            },
+            "thunderbird": {
+              "valid": 14,
+              "solved": 7,
+              "pass_at_1_pct": 50.0,
+              "mer_pct": 50.0
+            },
+            "vlc": {
+              "valid": 15,
+              "solved": 8,
+              "pass_at_1_pct": 53.33,
+              "mer_pct": 65.74
+            },
+            "vs_code": {
+              "valid": 18,
+              "solved": 10,
+              "pass_at_1_pct": 55.56,
+              "mer_pct": 55.56
+            }
+          },
+          "slices_done": 6,
+          "slices_expected": 6
+        },
+        "arm2_lo_s12": {
+          "tasks_total_seen": 328,
+          "tasks_valid": 328,
+          "tasks_solved": 135,
+          "pass_at_1_pct": 41.16,
+          "mer_pct": 42.9,
+          "approx_parse_err_rollout_pct": 0.0,
+          "premature_done_pct_of_failed": 0.0,
+          "per_domain": {
+            "chrome": {
+              "valid": 41,
+              "solved": 16,
+              "pass_at_1_pct": 39.02,
+              "mer_pct": 41.36
+            },
+            "gimp": {
+              "valid": 16,
+              "solved": 8,
+              "pass_at_1_pct": 50.0,
+              "mer_pct": 50.0
+            },
+            "libreoffice_calc": {
+              "valid": 46,
+              "solved": 13,
+              "pass_at_1_pct": 28.26,
+              "mer_pct": 28.26
+            },
+            "libreoffice_impress": {
+              "valid": 47,
+              "solved": 25,
+              "pass_at_1_pct": 53.19,
+              "mer_pct": 55.11
+            },
+            "libreoffice_writer": {
+              "valid": 22,
+              "solved": 13,
+              "pass_at_1_pct": 59.09,
+              "mer_pct": 63.63
+            },
+            "multi_apps": {
+              "valid": 90,
+              "solved": 18,
+              "pass_at_1_pct": 20.0,
+              "mer_pct": 21.11
+            },
+            "os": {
+              "valid": 19,
+              "solved": 16,
+              "pass_at_1_pct": 84.21,
+              "mer_pct": 84.21
+            },
+            "thunderbird": {
+              "valid": 14,
+              "solved": 8,
+              "pass_at_1_pct": 57.14,
+              "mer_pct": 57.14
+            },
+            "vlc": {
+              "valid": 15,
+              "solved": 6,
+              "pass_at_1_pct": 40.0,
+              "mer_pct": 52.34
+            },
+            "vs_code": {
+              "valid": 18,
+              "solved": 12,
+              "pass_at_1_pct": 66.67,
+              "mer_pct": 66.67
+            }
+          },
+          "slices_done": 6,
+          "slices_expected": 6
+        },
+        "arm3_slora": {
+          "tasks_total_seen": 328,
+          "tasks_valid": 328,
+          "tasks_solved": 147,
+          "pass_at_1_pct": 44.82,
+          "mer_pct": 46.09,
+          "approx_parse_err_rollout_pct": 0.0,
+          "premature_done_pct_of_failed": 0.0,
+          "per_domain": {
+            "chrome": {
+              "valid": 41,
+              "solved": 19,
+              "pass_at_1_pct": 46.34,
+              "mer_pct": 48.68
+            },
+            "gimp": {
+              "valid": 16,
+              "solved": 9,
+              "pass_at_1_pct": 56.25,
+              "mer_pct": 56.25
+            },
+            "libreoffice_calc": {
+              "valid": 46,
+              "solved": 15,
+              "pass_at_1_pct": 32.61,
+              "mer_pct": 32.61
+            },
+            "libreoffice_impress": {
+              "valid": 47,
+              "solved": 25,
+              "pass_at_1_pct": 53.19,
+              "mer_pct": 55.11
+            },
+            "libreoffice_writer": {
+              "valid": 22,
+              "solved": 13,
+              "pass_at_1_pct": 59.09,
+              "mer_pct": 59.09
+            },
+            "multi_apps": {
+              "valid": 90,
+              "solved": 21,
+              "pass_at_1_pct": 23.33,
+              "mer_pct": 24.44
+            },
+            "os": {
+              "valid": 19,
+              "solved": 14,
+              "pass_at_1_pct": 73.68,
+              "mer_pct": 73.68
+            },
+            "thunderbird": {
+              "valid": 14,
+              "solved": 10,
+              "pass_at_1_pct": 71.43,
+              "mer_pct": 71.43
+            },
+            "vlc": {
+              "valid": 15,
+              "solved": 8,
+              "pass_at_1_pct": 53.33,
+              "mer_pct": 62.17
+            },
+            "vs_code": {
+              "valid": 18,
+              "solved": 13,
+              "pass_at_1_pct": 72.22,
+              "mer_pct": 72.22
+            }
+          },
+          "slices_done": 6,
+          "slices_expected": 6
+        },
+        "all_3_arms_complete": true
+      },
+      "pass3_seed44": {
+        "arm1_ep2": {
+          "tasks_total_seen": 328,
+          "tasks_valid": 328,
+          "tasks_solved": 133,
+          "pass_at_1_pct": 40.55,
+          "mer_pct": 42.34,
+          "approx_parse_err_rollout_pct": 0.0,
+          "premature_done_pct_of_failed": 0.0,
+          "per_domain": {
+            "chrome": {
+              "valid": 41,
+              "solved": 17,
+              "pass_at_1_pct": 41.46,
+              "mer_pct": 43.8
+            },
+            "gimp": {
+              "valid": 16,
+              "solved": 9,
+              "pass_at_1_pct": 56.25,
+              "mer_pct": 56.25
+            },
+            "libreoffice_calc": {
+              "valid": 46,
+              "solved": 16,
+              "pass_at_1_pct": 34.78,
+              "mer_pct": 34.78
+            },
+            "libreoffice_impress": {
+              "valid": 47,
+              "solved": 23,
+              "pass_at_1_pct": 48.94,
+              "mer_pct": 51.64
+            },
+            "libreoffice_writer": {
+              "valid": 22,
+              "solved": 7,
+              "pass_at_1_pct": 31.82,
+              "mer_pct": 31.82
+            },
+            "multi_apps": {
+              "valid": 90,
+              "solved": 20,
+              "pass_at_1_pct": 22.22,
+              "mer_pct": 24.22
+            },
+            "os": {
+              "valid": 19,
+              "solved": 14,
+              "pass_at_1_pct": 73.68,
+              "mer_pct": 73.68
+            },
+            "thunderbird": {
+              "valid": 14,
+              "solved": 9,
+              "pass_at_1_pct": 64.29,
+              "mer_pct": 64.29
+            },
+            "vlc": {
+              "valid": 15,
+              "solved": 7,
+              "pass_at_1_pct": 46.67,
+              "mer_pct": 58.92
+            },
+            "vs_code": {
+              "valid": 18,
+              "solved": 11,
+              "pass_at_1_pct": 61.11,
+              "mer_pct": 61.11
+            }
+          },
+          "slices_done": 6,
+          "slices_expected": 6
+        },
+        "arm2_lo_s12": {
+          "tasks_total_seen": 328,
+          "tasks_valid": 328,
+          "tasks_solved": 135,
+          "pass_at_1_pct": 41.16,
+          "mer_pct": 42.84,
+          "approx_parse_err_rollout_pct": 0.0,
+          "premature_done_pct_of_failed": 0.0,
+          "per_domain": {
+            "chrome": {
+              "valid": 41,
+              "solved": 14,
+              "pass_at_1_pct": 34.15,
+              "mer_pct": 36.49
+            },
+            "gimp": {
+              "valid": 16,
+              "solved": 9,
+              "pass_at_1_pct": 56.25,
+              "mer_pct": 56.25
+            },
+            "libreoffice_calc": {
+              "valid": 46,
+              "solved": 15,
+              "pass_at_1_pct": 32.61,
+              "mer_pct": 32.61
+            },
+            "libreoffice_impress": {
+              "valid": 47,
+              "solved": 24,
+              "pass_at_1_pct": 51.06,
+              "mer_pct": 52.98
+            },
+            "libreoffice_writer": {
+              "valid": 22,
+              "solved": 9,
+              "pass_at_1_pct": 40.91,
+              "mer_pct": 45.44
+            },
+            "multi_apps": {
+              "valid": 90,
+              "solved": 21,
+              "pass_at_1_pct": 23.33,
+              "mer_pct": 23.33
+            },
+            "os": {
+              "valid": 19,
+              "solved": 15,
+              "pass_at_1_pct": 78.95,
+              "mer_pct": 78.95
+            },
+            "thunderbird": {
+              "valid": 14,
+              "solved": 8,
+              "pass_at_1_pct": 57.14,
+              "mer_pct": 57.14
+            },
+            "vlc": {
+              "valid": 15,
+              "solved": 7,
+              "pass_at_1_pct": 46.67,
+              "mer_pct": 64.47
+            },
+            "vs_code": {
+              "valid": 18,
+              "solved": 13,
+              "pass_at_1_pct": 72.22,
+              "mer_pct": 72.22
+            }
+          },
+          "slices_done": 6,
+          "slices_expected": 6
+        },
+        "arm3_slora": {
+          "tasks_total_seen": 328,
+          "tasks_valid": 328,
+          "tasks_solved": 141,
+          "pass_at_1_pct": 42.99,
+          "mer_pct": 43.86,
+          "approx_parse_err_rollout_pct": 0.0,
+          "premature_done_pct_of_failed": 0.0,
+          "per_domain": {
+            "chrome": {
+              "valid": 41,
+              "solved": 16,
+              "pass_at_1_pct": 39.02,
+              "mer_pct": 41.36
+            },
+            "gimp": {
+              "valid": 16,
+              "solved": 9,
+              "pass_at_1_pct": 56.25,
+              "mer_pct": 56.25
+            },
+            "libreoffice_calc": {
+              "valid": 46,
+              "solved": 17,
+              "pass_at_1_pct": 36.96,
+              "mer_pct": 36.96
+            },
+            "libreoffice_impress": {
+              "valid": 47,
+              "solved": 23,
+              "pass_at_1_pct": 48.94,
+              "mer_pct": 50.86
+            },
+            "libreoffice_writer": {
+              "valid": 22,
+              "solved": 12,
+              "pass_at_1_pct": 54.55,
+              "mer_pct": 59.08
+            },
+            "multi_apps": {
+              "valid": 90,
+              "solved": 20,
+              "pass_at_1_pct": 22.22,
+              "mer_pct": 22.22
+            },
+            "os": {
+              "valid": 19,
+              "solved": 15,
+              "pass_at_1_pct": 78.95,
+              "mer_pct": 78.95
+            },
+            "thunderbird": {
+              "valid": 14,
+              "solved": 9,
+              "pass_at_1_pct": 64.29,
+              "mer_pct": 64.29
+            },
+            "vlc": {
+              "valid": 15,
+              "solved": 7,
+              "pass_at_1_pct": 46.67,
+              "mer_pct": 46.67
+            },
+            "vs_code": {
+              "valid": 18,
+              "solved": 13,
+              "pass_at_1_pct": 72.22,
+              "mer_pct": 72.22
+            }
+          },
+          "slices_done": 6,
+          "slices_expected": 6
+        },
+        "all_3_arms_complete": true
+      }
+    }
+  },
+  "slora_systems_summary": {
+    "latency_and_throughput": {
+      "baseline_1lora_homogeneous": {
+        "ttft_ms": {
+          "n": 956,
+          "mean": 546.1,
+          "p50": 493.12,
+          "p95": 890.52,
+          "p99": 1149.17
+        },
+        "tpot_ms": {
+          "n": 956,
+          "mean": 19.22,
+          "p50": 16.62,
+          "p95": 33.0,
+          "p99": 46.09
+        },
+        "decode_tok_per_s": {
+          "n": 956,
+          "mean": 59.6,
+          "p50": 60.17,
+          "p95": 84.81,
+          "p99": 86.92
+        }
+      },
+      "concurrent_4lora_slora": {
+        "ttft_ms": {
+          "n": 54257,
+          "mean": 728.29,
+          "p50": 617.5,
+          "p95": 1546.15,
+          "p99": 2510.38
+        },
+        "tpot_ms": {
+          "n": 54257,
+          "mean": 34.36,
+          "p50": 29.01,
+          "p95": 70.2,
+          "p99": 135.08
+        },
+        "decode_tok_per_s": {
+          "n": 54257,
+          "mean": 37.97,
+          "p50": 34.47,
+          "p95": 74.33,
+          "p99": 77.8
+        },
+        "tpot_overhead_vs_1lora_pct": 78.73
+      },
+      "by_concurrent_distinct_adapters_k": {
+        "1": {
+          "turns": 3708,
+          "share_pct": 6.83,
+          "ttft_ms": {
+            "n": 3708,
+            "mean": 421.24,
+            "p50": 405.55,
+            "p95": 608.91,
+            "p99": 735.73
+          },
+          "tpot_ms": {
+            "n": 3708,
+            "mean": 14.83,
+            "p50": 13.39,
+            "p95": 20.52,
+            "p99": 29.2
+          }
+        },
+        "2": {
+          "turns": 33971,
+          "share_pct": 62.61,
+          "ttft_ms": {
+            "n": 33971,
+            "mean": 684.65,
+            "p50": 600.94,
+            "p95": 1361.72,
+            "p99": 2156.05
+          },
+          "tpot_ms": {
+            "n": 33971,
+            "mean": 31.86,
+            "p50": 26.61,
+            "p95": 63.84,
+            "p99": 123.26
+          }
+        },
+        "3": {
+          "turns": 15161,
+          "share_pct": 27.94,
+          "ttft_ms": {
+            "n": 15161,
+            "mean": 873.73,
+            "p50": 716.66,
+            "p95": 1926.62,
+            "p99": 2806.47
+          },
+          "tpot_ms": {
+            "n": 15161,
+            "mean": 43.07,
+            "p50": 38.49,
+            "p95": 79.46,
+            "p99": 155.74
+          }
+        },
+        "4": {
+          "turns": 1417,
+          "share_pct": 2.61,
+          "ttft_ms": {
+            "n": 1417,
+            "mean": 1021.76,
+            "p50": 848.74,
+            "p95": 2222.59,
+            "p99": 3285.49
+          },
+          "tpot_ms": {
+            "n": 1417,
+            "mean": 52.24,
+            "p50": 49.24,
+            "p95": 85.72,
+            "p99": 156.27
+          }
+        }
+      },
+      "matched_inflight_b_tpot_p50_ms": {
+        "B=2": {
+          "k=1": {
+            "p50_ms": 13.33,
+            "n": 1063
+          },
+          "k=2": {
+            "p50_ms": 15.38,
+            "n": 1111
+          }
+        },
+        "B=3": {
+          "k=1": {
+            "p50_ms": 15.36,
+            "n": 597
+          },
+          "k=2": {
+            "p50_ms": 16.96,
+            "n": 1956
+          },
+          "k=3": {
+            "p50_ms": 18.06,
+            "n": 105
+          }
+        },
+        "B=4": {
+          "k=1": {
+            "p50_ms": 16.68,
+            "n": 252
+          },
+          "k=2": {
+            "p50_ms": 18.43,
+            "n": 1978
+          },
+          "k=3": {
+            "p50_ms": 19.76,
+            "n": 252
+          }
+        },
+        "B=6": {
+          "k=1": {
+            "p50_ms": 17.7,
+            "n": 79
+          },
+          "k=2": {
+            "p50_ms": 21.47,
+            "n": 2078
+          },
+          "k=3": {
+            "p50_ms": 22.74,
+            "n": 345
+          }
+        },
+        "B=8": {
+          "k=1": {
+            "p50_ms": 18.77,
+            "n": 15
+          },
+          "k=2": {
+            "p50_ms": 24.13,
+            "n": 1833
+          },
+          "k=3": {
+            "p50_ms": 27.55,
+            "n": 528
+          }
+        },
+        "B=10": {
+          "k=1": {
+            "p50_ms": 26.26,
+            "n": 20
+          },
+          "k=2": {
+            "p50_ms": 27.11,
+            "n": 1913
+          },
+          "k=3": {
+            "p50_ms": 29.82,
+            "n": 492
+          },
+          "k=4": {
+            "p50_ms": 32.65,
+            "n": 40
+          }
+        },
+        "B=12": {
+          "k=2": {
+            "p50_ms": 30.31,
+            "n": 1518
+          },
+          "k=3": {
+            "p50_ms": 32.31,
+            "n": 721
+          },
+          "k=4": {
+            "p50_ms": 38.77,
+            "n": 17
+          }
+        }
+      }
+    },
+    "vram_and_gpu_efficiency": {
+      "shared_base_plus_4_loras_weights_gib": 10.02,
+      "naive_4_separate_4b_models_weights_gib": 34.4,
+      "weight_vram_compression_factor": 3.43,
+      "postload_total_hbm_allocated_mib_per_gpu": [
+        67869.0,
+        67869.0,
+        33261.0,
+        33261.0,
+        33261.0,
+        33261.0,
+        67869.0,
+        67869.0
+      ],
+      "live_gpu_utilization_pct": {
+        "n": 5830,
+        "mean": 58.14,
+        "p50": 80.0,
+        "p95": 100.0,
+        "p99": 100.0
+      },
+      "live_hbm_used_mib": {
+        "n": 5830,
+        "mean": 39969.13,
+        "p50": 33829.0,
+        "p95": 68855.0,
+        "p99": 68855.0
+      },
+      "live_power_watts": {
+        "n": 5830,
+        "mean": 216.23,
+        "p50": 221.48,
+        "p95": 402.9,
+        "p99": 431.76
+      }
+    },
+    "turn0_routing_and_cache_reuse": {
+      "router10_e2e_ms": {
+        "n": 984,
+        "mean": 897.55,
+        "p50": 748.04,
+        "p95": 1916.95,
+        "p99": 2839.9
+      },
+      "episode_amortized_routing_overhead_pct": {
+        "n": 1000,
+        "mean": 1.9,
+        "p50": 1.12,
+        "p95": 5.89,
+        "p99": 10.72
+      },
+      "sticky_replica_affinity_hit_rate_pct": 95.99,
+      "turn0_expert_ttft_warm_vit_ms": {
+        "n": 1053,
+        "mean": 471.57,
+        "p50": 338.08,
+        "p95": 1239.9,
+        "p99": 2276.94
+      },
+      "turn0_expert_ttft_cold_ms": {
+        "n": 1998,
+        "mean": 606.59,
+        "p50": 489.58,
+        "p95": 1329.5,
+        "p99": 2216.11
+      },
+      "dispatched_expert_counts": {
+        "ep2": 306,
+        "lo_rl_step_12": 615,
+        "mopd_step_8": 63
+      }
+    },
+    "live_eval328_routing_quality": {
+      "matched_official_episodes": 984,
+      "domain10_accuracy_pct": 96.44,
+      "expert3_dispatch_accuracy_pct": 98.58,
+      "oracle_vs_live_regret": {
+        "oracle_domain_routed_pass_at_1": {
+          "mean": 42.78,
+          "std": 0.88,
+          "n": 3
+        },
+        "live_turn0_routed_pass_at_1": {
+          "mean": 42.89,
+          "std": 1.99,
+          "n": 3
+        },
+        "routing_regret_pp": {
+          "mean": -0.1,
+          "std": 1.27,
+          "n": 3
+        }
+      },
+      "domain10_confusion_matrix": {
+        "chrome": {
+          "chrome": 120,
+          "multi_apps": 3
+        },
+        "gimp": {
+          "gimp": 46,
+          "multi_apps": 2
+        },
+        "libreoffice_calc": {
+          "libreoffice_calc": 137,
+          "multi_apps": 1
+        },
+        "libreoffice_impress": {
+          "libreoffice_calc": 1,
+          "libreoffice_impress": 138,
+          "libreoffice_writer": 1,
+          "multi_apps": 1
+        },
+        "libreoffice_writer": {
+          "libreoffice_writer": 62,
+          "multi_apps": 4
+        },
+        "multi_apps": {
+          "libreoffice_calc": 2,
+          "libreoffice_impress": 3,
+          "multi_apps": 254,
+          "os": 5,
+          "vs_code": 6
+        },
+        "os": {
+          "multi_apps": 3,
+          "os": 54
+        },
+        "thunderbird": {
+          "thunderbird": 42
+        },
+        "vlc": {
+          "multi_apps": 3,
+          "vlc": 42
+        },
+        "vs_code": {
+          "vs_code": 54
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "eval_tag": "eval46_calc_rl_step_2",
+    "adapter": "rl_step_2",
+    "adapter_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage5-calc/calc-omp-v3-grpo-20261204/adapters/rl_step_2",
+    "solves": 13,
+    "valid": 46,
+    "solve_pct": 28.26,
+    "premature_done_pct": 69.7,
+    "mean_think_chars": 167.1
+  },
+  {
+    "eval_tag": "eval46_calc_svd_s3_mlp100",
+    "adapter": "svd_s3_mlp100",
+    "adapter_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage5-calc/calc-omp-v3-grpo-20261204/adapters/svd_ep2_v3s3_mlp100",
+    "solves": 15,
+    "valid": 46,
+    "solve_pct": 32.61,
+    "premature_done_pct": 74.19,
+    "mean_think_chars": 173.1
+  },
+  {
+    "eval_tag": "eval46_calc_svd_s3_mlp65",
+    "adapter": "svd_s3_mlp65",
+    "adapter_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage5-calc/calc-omp-v3-grpo-20261204/adapters/svd_ep2_v3s3_mlp65",
+    "solves": 13,
+    "valid": 46,
+    "solve_pct": 28.26,
+    "premature_done_pct": 75.76,
+    "mean_think_chars": 174.5
+  },
+  {
+    "eval_tag": "eval46_calc_svd_s3_lin55",
+    "adapter": "svd_s3_lin55",
+    "adapter_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage5-calc/calc-omp-v3-grpo-20261204/adapters/svd_ep2_v3s3_lin55",
+    "solves": 14,
+    "valid": 46,
+    "solve_pct": 30.43,
+    "premature_done_pct": 62.5,
+    "mean_think_chars": 174.5
+  }
+]

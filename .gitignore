@@ -20,4 +20,7 @@ results/*/checkpoints/
 results/*/raw/
 **/endpoint-token
 output/**/*.tar.gz
+checkpoints/
+*.safetensors
+
 

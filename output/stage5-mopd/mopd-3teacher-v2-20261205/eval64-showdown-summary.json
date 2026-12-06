@@ -1,0 +1,188 @@
+[
+  {
+    "eval_tag": "eval64_mopd_step_8",
+    "adapter": "mopd_step_8",
+    "adapter_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage5-mopd/mopd-3teacher-v2-20261205/adapters/mopd_step_8",
+    "solves": 26,
+    "valid": 64,
+    "solve_pct": 40.62,
+    "mer_pct": 40.62,
+    "premature_done_pct": 55.26,
+    "parse_error_pct": 0.0,
+    "per_domain": {
+      "chrome": {
+        "tasks": 8,
+        "valid_rollouts": 8,
+        "solved_rollouts": 3,
+        "pass_at_g_tasks": 3,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "gimp": {
+        "tasks": 3,
+        "valid_rollouts": 3,
+        "solved_rollouts": 2,
+        "pass_at_g_tasks": 2,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "libreoffice_calc": {
+        "tasks": 9,
+        "valid_rollouts": 9,
+        "solved_rollouts": 4,
+        "pass_at_g_tasks": 4,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "libreoffice_impress": {
+        "tasks": 9,
+        "valid_rollouts": 9,
+        "solved_rollouts": 7,
+        "pass_at_g_tasks": 7,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "libreoffice_writer": {
+        "tasks": 4,
+        "valid_rollouts": 4,
+        "solved_rollouts": 0,
+        "pass_at_g_tasks": 0,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "multi_apps": {
+        "tasks": 18,
+        "valid_rollouts": 18,
+        "solved_rollouts": 3,
+        "pass_at_g_tasks": 3,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "os": {
+        "tasks": 4,
+        "valid_rollouts": 4,
+        "solved_rollouts": 3,
+        "pass_at_g_tasks": 3,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "thunderbird": {
+        "tasks": 3,
+        "valid_rollouts": 3,
+        "solved_rollouts": 2,
+        "pass_at_g_tasks": 2,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "vlc": {
+        "tasks": 3,
+        "valid_rollouts": 3,
+        "solved_rollouts": 1,
+        "pass_at_g_tasks": 1,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "vs_code": {
+        "tasks": 3,
+        "valid_rollouts": 3,
+        "solved_rollouts": 1,
+        "pass_at_g_tasks": 1,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      }
+    }
+  },
+  {
+    "eval_tag": "eval64_lo_rl_step_12",
+    "adapter": "lo_rl_step_12",
+    "adapter_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage3-rl/lo-spec-grpo-20261129/adapters/rl_step_12",
+    "solves": 31,
+    "valid": 64,
+    "solve_pct": 48.44,
+    "mer_pct": 48.44,
+    "premature_done_pct": 57.58,
+    "parse_error_pct": 0.0,
+    "per_domain": {
+      "chrome": {
+        "tasks": 8,
+        "valid_rollouts": 8,
+        "solved_rollouts": 2,
+        "pass_at_g_tasks": 2,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "gimp": {
+        "tasks": 3,
+        "valid_rollouts": 3,
+        "solved_rollouts": 2,
+        "pass_at_g_tasks": 2,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "libreoffice_calc": {
+        "tasks": 9,
+        "valid_rollouts": 9,
+        "solved_rollouts": 5,
+        "pass_at_g_tasks": 5,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "libreoffice_impress": {
+        "tasks": 9,
+        "valid_rollouts": 9,
+        "solved_rollouts": 5,
+        "pass_at_g_tasks": 5,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "libreoffice_writer": {
+        "tasks": 4,
+        "valid_rollouts": 4,
+        "solved_rollouts": 0,
+        "pass_at_g_tasks": 0,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "multi_apps": {
+        "tasks": 18,
+        "valid_rollouts": 18,
+        "solved_rollouts": 6,
+        "pass_at_g_tasks": 6,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "os": {
+        "tasks": 4,
+        "valid_rollouts": 4,
+        "solved_rollouts": 4,
+        "pass_at_g_tasks": 4,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "thunderbird": {
+        "tasks": 3,
+        "valid_rollouts": 3,
+        "solved_rollouts": 2,
+        "pass_at_g_tasks": 2,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "vlc": {
+        "tasks": 3,
+        "valid_rollouts": 3,
+        "solved_rollouts": 2,
+        "pass_at_g_tasks": 2,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      },
+      "vs_code": {
+        "tasks": 3,
+        "valid_rollouts": 3,
+        "solved_rollouts": 3,
+        "pass_at_g_tasks": 3,
+        "active_groups": 0,
+        "dead_zero_groups": 0
+      }
+    }
+  }
+]

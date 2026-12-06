@@ -1,0 +1,46 @@
+{
+  "nersc_permanent_cfs_path": "/global/cfs/cdirs/YOUR_NERSC_ACCOUNT/YOUR_NERSC_USER/g1-flagship-loras",
+  "local_path": "checkpoints/g1-flagship-loras",
+  "adapters": {
+    "ep2_generalist_sft": {
+      "adapter_model.safetensors": {
+        "bytes": 380678552,
+        "sha256": "b9539658a6efba24b6017842cab86ed61d7f989ca1a96cef8c32ee0d128e8bb0"
+      },
+      "adapter_config.json": {
+        "bytes": 1093,
+        "sha256": "6def96f389a45d4aa025f282cce12cc2fb29bf52c50dd0954365e8c4491f8de5"
+      }
+    },
+    "lo_rl_step_12": {
+      "adapter_model.safetensors": {
+        "bytes": 380678552,
+        "sha256": "3fb6387b554c5cf88bab1dfb0957f2e3f442c951abcab8f6f333296822334ed4"
+      },
+      "adapter_config.json": {
+        "bytes": 1093,
+        "sha256": "2b3b5fc789b7217d7dec9f6dfd41450a18e1f2d7dbcdbe588f5f2b15e1488860"
+      }
+    },
+    "mopd_step_8": {
+      "adapter_model.safetensors": {
+        "bytes": 380678552,
+        "sha256": "9b74adbcd34e3dc00109389c6383e3fb41fe1c78cda0fe3291e0e8c7e2c0c502"
+      },
+      "adapter_config.json": {
+        "bytes": 1093,
+        "sha256": "c6d122bd2a2069e03088505d2fe1441dd211d99d8b351daace7f626401372d59"
+      }
+    },
+    "router10_lora": {
+      "adapter_model.safetensors": {
+        "bytes": 380678552,
+        "sha256": "89c40a3e1f75f3ed5d0f084c6a9fedbe710454afc58d0d74d3b776a8aa26f867"
+      },
+      "adapter_config.json": {
+        "bytes": 1094,
+        "sha256": "1edb285cb33032fa937e084ef89dc60b513e247be518de9fdc273a914052df4f"
+      }
+    }
+  }
+}

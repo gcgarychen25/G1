@@ -28,10 +28,12 @@ def _domain_from_task_id(task_id: str) -> str:
             return body.rsplit("_", 1)[0]
     if task_id.startswith("synth_impress_"):
         return "libreoffice_impress"
-    if task_id.startswith("synth_calc_"):
+    if task_id.startswith("synth_calc_") or task_id.startswith("g1_calc_bridge_"):
         return "libreoffice_calc"
     if task_id.startswith("synth_writer_"):
         return "libreoffice_writer"
+    if task_id.startswith("g1_ma_bridge_"):
+        return "multi_apps"
     return "unknown"
 
 

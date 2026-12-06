@@ -9,8 +9,10 @@ from g1.training.opd.mopd_learner import (
     TEACHER_ANCHOR,
     TEACHER_CALC,
     TEACHER_IW,
+    blend_calc_poe_logits,
     compute_mopd_turn_weights,
     compute_pairwise_grad_cosines,
+    effective_calc_poe_alpha,
     partition_mopd_minibatches,
     prepare_mopd_turns,
     route_domain_to_teacher,
@@ -24,6 +26,8 @@ def test_route_domain_to_teacher_strict_isolation():
     assert route_domain_to_teacher("synth_writer_02", "libreoffice_writer") == TEACHER_IW
     assert route_domain_to_teacher("synth_calc_03", "libreoffice_calc") == TEACHER_CALC
     assert route_domain_to_teacher("synth_calc_04", "") == TEACHER_CALC
+    assert route_domain_to_teacher("g1_calc_bridge_b1_0001", "") == TEACHER_CALC
+    assert route_domain_to_teacher("g1_calc_bridge_b7_0002", "libreoffice_calc") == TEACHER_CALC
     assert route_domain_to_teacher("osworld_multi_apps_calc_05", "multi_apps") == TEACHER_ANCHOR
     assert route_domain_to_teacher("osworld_multi_apps_calc_05", "") == TEACHER_ANCHOR
     assert route_domain_to_teacher("synth_apps_calc_writer_01", "") == TEACHER_ANCHOR
@@ -90,3 +94,24 @@ def test_prepare_mopd_turns_interleaving_episode_weights_and_grad_cosines(tmp_pa
     })
     assert cos[f"{TEACHER_ANCHOR}__vs__{TEACHER_IW}"] == pytest.approx(-1.0)
     assert cos[f"{TEACHER_CALC}__vs__{TEACHER_IW}"] == pytest.approx(0.0)
+
+
+def test_blend_calc_poe_logits_exact_and_bounds():
+    z_calc = torch.tensor([[2.0, -2.0, 0.0]])
+    z_anc = torch.tensor([[0.0, 2.0, 4.0]])
+    mixed = blend_calc_poe_logits(z_calc, z_anc, calc_poe_alpha=0.55)
+    expected = 0.45 * z_anc + 0.55 * z_calc
+    assert torch.allclose(mixed, expected, atol=1e-6)
+    with pytest.raises(ValueError):
+        blend_calc_poe_logits(z_calc, z_anc, calc_poe_alpha=1.5)
+
+
+def test_effective_calc_poe_alpha_verifier_and_done_gate():
+    # Without gate: always returns base_alpha
+    assert effective_calc_poe_alpha(0.30, verifier_gate=False, episode_return=1.0, is_done_call=True) == pytest.approx(0.30)
+    # With gate: solved Calc episode -> 0.0 (100% ep2 anchor!)
+    assert effective_calc_poe_alpha(0.30, verifier_gate=True, episode_return=1.0, is_done_call=False) == 0.0
+    # With gate: failed Calc episode, Done turn -> 0.0 (100% ep2 anchor!)
+    assert effective_calc_poe_alpha(0.30, verifier_gate=True, episode_return=0.0, is_done_call=True) == 0.0
+    # With gate: failed Calc episode, active tool-call turn -> 0.30 (injects dead0 specialist!)
+    assert effective_calc_poe_alpha(0.30, verifier_gate=True, episode_return=0.0, is_done_call=False) == pytest.approx(0.30)

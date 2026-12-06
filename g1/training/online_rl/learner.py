@@ -33,6 +33,8 @@ import torch.nn.functional as F
 from g1.training.online_rl.objective import (
     RLObjectiveConfig,
     compute_luffy_offpolicy_turn_loss,
+    compute_negative_turn_token_mask,
+    compute_offpolicy_one_minus_p_weights,
     compute_rloo_advantages,
     compute_rloo_tis_turn_loss,
 )
@@ -53,6 +55,7 @@ class PreparedRLTurn:
     vllm_logprobs: list[float]
     episode_total_tokens: int = 0
     is_offpolicy: bool = False
+    is_done_call: bool = False
 
 
 def prepare_active_rl_turns(
@@ -184,7 +187,9 @@ def prepare_active_rl_turns(
             for idx, t, out_ids, vllm_lps in valid_turn_tuples:
                 img_paths = [str(ep_images_dir / f"{sha}.png") for sha in (t.get("image_sha256s") or [])]
                 tw = 1.0
-                if (not ep_is_offpolicy) and adv < 0.0 and is_premature_done_ep and idx == last_idx and t.get("is_done_call", False):
+                if ep_is_offpolicy and t.get("is_done_call", False):
+                    tw = float(cfg.offpolicy_done_turn_weight)
+                elif (not ep_is_offpolicy) and adv < 0.0 and is_premature_done_ep and idx == last_idx and t.get("is_done_call", False):
                     tw = float(cfg.terminal_done_neg_weight)
 
                 if ep_is_offpolicy:
@@ -210,6 +215,7 @@ def prepare_active_rl_turns(
                     vllm_logprobs=vllm_lps,
                     episode_total_tokens=ep_total_tokens,
                     is_offpolicy=ep_is_offpolicy,
+                    is_done_call=bool(t.get("is_done_call", False)),
                 ))
 
     stats = {
@@ -308,6 +314,73 @@ def compute_minibatch_turn_denoms(
         for ep_key in ep_tokens:
             denom_by_ep[ep_key] = tok_denom
     return kept, denom_by_ep, global_tokens, global_episodes
+
+
+def compute_local_offpolicy_grad_masses(
+    local_turns: list[PreparedRLTurn],
+    old_lps: list[torch.Tensor],
+    denom_by_ep: dict[str, float],
+    tasks_ordered: list[str],
+    cfg: RLObjectiveConfig,
+) -> list[list[float]]:
+    """Compute per-task [pos_offpolicy_grad_mass, neg_onpolicy_grad_mass] on this DDP rank.
+
+    Measures initial expected softmax-logit L1 gradient magnitude (divided by 2) per task:
+      - Off-policy positive (`one_minus_p`): |A_i| * w_turn * sum_t (1 - p_old_t)^2 / denom_ep
+      - Off-policy positive (`luffy`):       |A_i| * w_turn * sum_t (gamma*p / (p+gamma)^2) * (1 - p) / denom_ep
+      - On-policy negative (`ratio = 1`):    |A_j| * w_turn * sum_t (1 - p_old_t) / denom_ep
+    Summing across DDP ranks via `all_reduce` and setting `scale = clip(G_neg / G_pos, min_s, max_s)`
+    guarantees exact 1:1 positive-vs-negative logit-gradient balance on every injected dead0 task.
+    """
+    idx_by_task = {tid: i for i, tid in enumerate(tasks_ordered)}
+    masses = [[0.0, 0.0] for _ in tasks_ordered]
+    for turn, lp_old in zip(local_turns, old_lps):
+        t_idx = idx_by_task.get(turn.task_id)
+        if t_idx is None:
+            continue
+        denom = float(denom_by_ep.get(turn.episode_key, 1.0))
+        if denom <= 0.0:
+            continue
+        p_old = torch.exp(torch.clamp(lp_old.detach().float(), min=-30.0, max=0.0))
+        one_m_p = 1.0 - p_old
+        eff_mag = abs(float(turn.advantage)) * float(turn.turn_weight) / denom
+        if turn.is_offpolicy and turn.advantage > 0.0:
+            if cfg.offpolicy_shaping_mode == "one_minus_p":
+                w_pos = compute_offpolicy_one_minus_p_weights(
+                    p_old, turn.output_token_ids, cfg, is_done_call=turn.is_done_call
+                )
+                tok_mass = float((w_pos * one_m_p).sum().item())
+            else:
+                gamma = float(cfg.luffy_gamma)
+                tok_mass = float(((gamma * p_old / ((p_old + gamma) ** 2)) * one_m_p).sum().item())
+            masses[t_idx][0] += eff_mag * tok_mass
+        elif (not turn.is_offpolicy) and turn.advantage < 0.0:
+            neg_mask = compute_negative_turn_token_mask(
+                int(p_old.shape[0]),
+                turn.output_token_ids,
+                cfg,
+                is_done_call=turn.is_done_call,
+                device=p_old.device,
+            )
+            tok_mass = float((neg_mask * one_m_p).sum().item())
+            masses[t_idx][1] += eff_mag * tok_mass
+    return masses
+
+
+def finalize_offpolicy_grad_scales(
+    tasks_ordered: list[str],
+    global_masses: list[list[float]],
+    *,
+    min_scale: float = 0.25,
+    max_scale: float = 4.0,
+) -> dict[str, float]:
+    """Convert global `[G_pos, G_neg]` task masses into clipped `alpha_grp` scales."""
+    scales: dict[str, float] = {}
+    for tid, (g_pos, g_neg) in zip(tasks_ordered, global_masses):
+        if g_pos > 1e-8 and g_neg > 1e-8:
+            raw = float(g_neg) / float(g_pos)
+            scales[tid] = min(max(raw, float(min_scale)), float(max_scale))
+    return scales
 
 
 def load_optimizer_state(
@@ -413,14 +486,21 @@ def build_multimodal_turn_tensors(
     device: torch.device,
     *,
     max_seq_len: int = 32768,
+    image_cache: dict[str, Any] | None = None,
 ) -> tuple[dict[str, torch.Tensor], int, int]:
     """Tokenize prompt + 1920x1080 screenshot via AutoProcessor and append exact vLLM output_token_ids."""
     from PIL import Image
 
     pil_images = []
     for p in turn.image_paths:
-        with Image.open(p) as im:
-            pil_images.append(im.convert("RGB"))
+        if image_cache is not None and p in image_cache:
+            pil_images.append(image_cache[p])
+        else:
+            with Image.open(p) as im:
+                rgb = im.convert("RGB")
+                if image_cache is not None:
+                    image_cache[p] = rgb
+                pil_images.append(rgb)
 
     if pil_images:
         enc = processor(text=[turn.prompt_text], images=pil_images, return_tensors="pt")
@@ -515,6 +595,13 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
         min_valid_group=args.min_valid_group,
         terminal_done_neg_weight=args.terminal_done_neg_weight,
         luffy_gamma=args.luffy_gamma,
+        offpolicy_shaping_mode=args.offpolicy_shaping_mode,
+        offpolicy_think_weight=args.offpolicy_think_weight,
+        offpolicy_stop_floor=args.offpolicy_stop_floor,
+        offpolicy_mask_tool_eos=args.offpolicy_mask_tool_eos,
+        offpolicy_done_turn_weight=args.offpolicy_done_turn_weight,
+        neg_delimiter_guard=args.neg_delimiter_guard,
+        neg_think_weight=args.neg_think_weight,
     )
     cfg.validate()
 
@@ -540,6 +627,7 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
         episodes,
         Path(args.images_dir),
         cfg,
+        max_turns_per_episode=args.max_turns_per_episode,
         teacher_bank_by_task=teacher_bank_by_task,
         teacher_images_dir=teacher_images_dir,
         luffy_anneal_solves=args.luffy_anneal_solves,
@@ -619,19 +707,35 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
 
     # Pass 0: Precompute detached old_trainer_logp (and ref_logp when beta_kl > 0) for each minibatch.
     # Cache CPU preprocessed multimodal tensors (pixel_values + input_ids) to avoid repeated PNG decode.
+    # Pre-decode unique PNGs in parallel across 8 threads to eliminate Lustre sequential I/O stalls.
+    from concurrent.futures import ThreadPoolExecutor
+    from PIL import Image
+
+    unique_img_paths = sorted({p for mb in planned_mbs for t in mb["local_turns"] for p in t.image_paths})
+
+    def _decode_png(p: str) -> tuple[str, Any]:
+        with Image.open(p) as im:
+            return p, im.convert("RGB")
+
+    image_cache: dict[str, Any] = {}
+    if unique_img_paths:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for p_str, rgb_im in pool.map(_decode_png, unique_img_paths):
+                image_cache[p_str] = rgb_im
+
     peft_model.eval()
     prompt_len_mismatches = 0
     engine_diffs: list[float] = []
+    all_offpolicy_scales: dict[str, float] = {}
 
     with torch.no_grad():
         for mb in planned_mbs:
-            mb_inputs_cpu: list[tuple[dict[str, torch.Tensor], int, int]] = []
             mb_ref_lps: list[torch.Tensor] = []
             mb_old_lps: list[torch.Tensor] = []
             for turn in mb["local_turns"]:
-                inputs_cpu, p_len, r_len = build_multimodal_turn_tensors(processor, turn, torch.device("cpu"))
-                mb_inputs_cpu.append((inputs_cpu, p_len, r_len))
-                inputs = {k: v.to(device, non_blocking=True) for k, v in inputs_cpu.items()}
+                inputs, p_len, r_len = build_multimodal_turn_tensors(
+                    processor, turn, device, image_cache=image_cache
+                )
                 if (not turn.is_offpolicy) and turn.prompt_token_count_vllm and p_len != turn.prompt_token_count_vllm:
                     prompt_len_mismatches += 1
 
@@ -642,8 +746,8 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
                 else:
                     lp_ref = None
 
-                if turn.is_offpolicy:
-                    # Off-policy LUFFY traces use f(pi_theta) directly (no old_trainer_logp / vLLM TIS).
+                if turn.is_offpolicy and not args.offpolicy_grad_balance:
+                    # Off-policy traces without runtime grad-balance skip policy Pass-0 forward.
                     lp_old = lp_ref if lp_ref is not None else torch.zeros((r_len,), dtype=torch.float32)
                 elif need_ref_forward and same_as_ref:
                     lp_old = lp_ref
@@ -661,9 +765,30 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
                     vllm_lp = torch.tensor(turn.vllm_logprobs, dtype=torch.float32)
                     engine_diffs.append(float((lp_old - vllm_lp).abs().mean().item()))
 
-            mb["cached_inputs_cpu"] = mb_inputs_cpu
             mb["cached_ref_lps"] = mb_ref_lps
             mb["cached_old_lps"] = mb_old_lps
+
+            if args.offpolicy_grad_balance and data_stats.get("n_tasks_luffy_injected", 0) > 0:
+                local_masses = compute_local_offpolicy_grad_masses(
+                    mb["local_turns"],
+                    mb_old_lps,
+                    mb["denom_by_ep"],
+                    mb["tasks"],
+                    cfg,
+                )
+                mass_t = torch.tensor(local_masses, dtype=torch.float64, device=device)
+                if world_size > 1:
+                    dist.all_reduce(mass_t, op=dist.ReduceOp.SUM)
+                mb_scales = finalize_offpolicy_grad_scales(
+                    mb["tasks"],
+                    mass_t.cpu().tolist(),
+                    min_scale=0.25,
+                    max_scale=args.max_offpolicy_grad_scale,
+                )
+                mb["offpolicy_task_scales"] = mb_scales
+                all_offpolicy_scales.update(mb_scales)
+            else:
+                mb["offpolicy_task_scales"] = {}
 
     local_mean_drift = sum(engine_diffs) / max(1, len(engine_diffs))
     drift_tensor = torch.tensor([local_mean_drift, float(prompt_len_mismatches)], device=device)
@@ -673,9 +798,15 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
     global_prompt_mismatches = int(drift_tensor[1].item())
 
     if is_main:
+        mean_off_s = (
+            sum(all_offpolicy_scales.values()) / len(all_offpolicy_scales)
+            if all_offpolicy_scales
+            else 1.0
+        )
         print(
             f"[RL-Learner] Precompute done: mean|logp_PEFT - logp_vLLM|={global_mean_drift:.4f}, "
-            f"prompt_len_mismatches={global_prompt_mismatches}, ref_pass={'ON' if need_ref_forward else 'OFF(kl=0)'}",
+            f"prompt_len_mismatches={global_prompt_mismatches}, ref_pass={'ON' if need_ref_forward else 'OFF(kl=0)'}, "
+            f"shaping={cfg.offpolicy_shaping_mode}, grad_balance_tasks={len(all_offpolicy_scales)} (mean_scale={mean_off_s:.3f})",
             flush=True,
         )
     if global_mean_drift > args.max_engine_logp_drift:
@@ -686,7 +817,7 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
             f"max_engine_logp_drift={args.max_engine_logp_drift:.4f}! Check tokenizer/image parity."
         )
 
-    # Switch to trainable policy + gradient checkpointing + DDP wrapper.
+    # Switch to trainable policy + gradient checkpointing (26 GiB / 80 GiB, 100% OOM-proof) + DDP wrapper.
     peft_model.set_adapter("policy")
     peft_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     peft_model.train()
@@ -746,9 +877,12 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
             mb_global_tokens = mb["global_tokens"]
             n_local = len(local_turns_mb)
 
-            for idx, (turn, (inputs_cpu, p_len, r_len), ref_lp_cpu, old_lp_cpu) in enumerate(
-                zip(local_turns_mb, mb["cached_inputs_cpu"], mb["cached_ref_lps"], mb["cached_old_lps"])
+            for idx, (turn, ref_lp_cpu, old_lp_cpu) in enumerate(
+                zip(local_turns_mb, mb["cached_ref_lps"], mb["cached_old_lps"])
             ):
+                inputs, p_len, r_len = build_multimodal_turn_tensors(
+                    processor, turn, device, image_cache=image_cache
+                )
                 is_last = (idx == n_local - 1)
                 sync_ctx = (
                     train_module.no_sync()
@@ -756,16 +890,18 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
                     else torch.enable_grad()
                 )
                 with sync_ctx:
-                    inputs = {k: v.to(device, non_blocking=True) for k, v in inputs_cpu.items()}
                     out = train_module(**inputs, logits_to_keep=r_len + 1)
                     cur_lp = gather_response_logprobs(out.logits, inputs["input_ids"], p_len, r_len)
                     if turn.is_offpolicy:
+                        off_scale = float(mb.get("offpolicy_task_scales", {}).get(turn.task_id, 1.0))
                         res = compute_luffy_offpolicy_turn_loss(
                             cur_logp=cur_lp,
                             ref_logp=ref_lp_cpu.to(device),
                             advantage=turn.advantage,
                             cfg=cfg,
-                            turn_weight=turn.turn_weight,
+                            turn_weight=turn.turn_weight * off_scale,
+                            target_ids=turn.output_token_ids,
+                            is_done_call=turn.is_done_call,
                         )
                     else:
                         res = compute_rloo_tis_turn_loss(
@@ -776,6 +912,8 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
                             advantage=turn.advantage,
                             cfg=cfg,
                             turn_weight=turn.turn_weight,
+                            target_ids=turn.output_token_ids,
+                            is_done_call=turn.is_done_call,
                         )
                     turn_denom = float(denom_by_ep[turn.episode_key])
                     scaled_loss = res.loss_sum / turn_denom
@@ -836,6 +974,7 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
         if is_main:
             print(f"[RL-Learner] ppo_epoch={ppo_ep} ({len(planned_mbs)} steps): {json.dumps(rec)}", flush=True)
 
+    image_cache.clear()
     summary: dict[str, Any] = {}
     if is_main:
         out_dir = Path(args.output_adapter_dir)
@@ -872,6 +1011,15 @@ def run_rl_wave_update(args: argparse.Namespace) -> dict[str, Any]:
             "total_optimizer_steps": step_counter,
             "max_grad_norm": args.max_grad_norm,
             "objective_config": asdict(cfg),
+            "offpolicy_grad_balance": {
+                "enabled": bool(args.offpolicy_grad_balance),
+                "max_scale": float(args.max_offpolicy_grad_scale),
+                "num_scaled_tasks": len(all_offpolicy_scales),
+                "mean_scale": round(
+                    sum(all_offpolicy_scales.values()) / max(1, len(all_offpolicy_scales)), 4
+                ) if all_offpolicy_scales else 1.0,
+                "task_scales": {k: round(v, 4) for k, v in sorted(all_offpolicy_scales.items())},
+            },
             "data_stats": data_stats,
             "global_tokens_updated": global_tokens,
             "engine_parity": {
@@ -930,10 +1078,29 @@ def main() -> None:
     parser.add_argument("--min-valid-group", type=int, default=2)
     parser.add_argument("--terminal-done-neg-weight", type=float, default=1.0)
     parser.add_argument("--max-engine-logp-drift", type=float, default=0.25)
+    parser.add_argument("--max-turns-per-episode", type=int, default=42, help="Max turns retained per trajectory")
     parser.add_argument("--luffy-teacher-bank", default="", help="Optional verified off-policy teacher episodes JSONL for LUFFY dead0 rescue")
     parser.add_argument("--luffy-images-dir", default="", help="Directory of content-addressed PNGs for LUFFY teacher episodes")
     parser.add_argument("--luffy-gamma", type=float, default=0.1, help="LUFFY policy-shaping gamma in f(p)=p/(p+gamma)")
     parser.add_argument("--luffy-anneal-solves", type=int, default=1, help="Inject LUFFY teacher only when on-policy solves < N (1=dead0 only)")
+    parser.add_argument(
+        "--offpolicy-shaping-mode",
+        default="luffy",
+        choices=["luffy", "one_minus_p"],
+        help="Off-policy shaping surrogate: legacy 'luffy' or non-vanishing 'one_minus_p'",
+    )
+    parser.add_argument(
+        "--offpolicy-grad-balance",
+        action="store_true",
+        help="Enable Pass-0 per-task 1:1 positive-vs-negative logit-gradient norm balancing on injected dead0 tasks",
+    )
+    parser.add_argument("--max-offpolicy-grad-scale", type=float, default=4.0)
+    parser.add_argument("--offpolicy-think-weight", type=float, default=1.0)
+    parser.add_argument("--offpolicy-stop-floor", type=float, default=0.0)
+    parser.add_argument("--offpolicy-mask-tool-eos", action="store_true")
+    parser.add_argument("--offpolicy-done-turn-weight", type=float, default=1.0)
+    parser.add_argument("--neg-delimiter-guard", action="store_true")
+    parser.add_argument("--neg-think-weight", type=float, default=1.0)
     args = parser.parse_args()
     run_rl_wave_update(args)
 

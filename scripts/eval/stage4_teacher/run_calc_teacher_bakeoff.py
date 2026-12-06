@@ -250,6 +250,9 @@ class TeacherBakeoffSession:
         if not arm_file.exists():
             atomic_write(arm_file, "init\n")
         relay_log = (self.run_dir / "relay.log").open("ab")
+        relay_env = os.environ.copy()
+        if self.args.reject_invalid_keys:
+            relay_env["G1_REJECT_INVALID_KEYS"] = "1"
         self.relay_proc = subprocess.Popen(
             [
                 sys.executable, str(STAGE1_DIR / "relay.py"),
@@ -260,6 +263,7 @@ class TeacherBakeoffSession:
                 str(rport),
             ],
             stdout=relay_log, stderr=relay_log,
+            env=relay_env,
         )
         for _ in range(30):
             res = run_cmd(["curl", "-fsS", "--max-time", "3", f"http://127.0.0.1:{rport}/health"], check=False)
@@ -350,6 +354,14 @@ class TeacherBakeoffSession:
                 GSSH + ["--command=cat > \"$HOME/g1-stage3-rl/run_rollout_stage4.py\" && chmod +x \"$HOME/g1-stage3-rl/run_rollout_stage4.py\""],
                 input=stage4_runner.read_bytes(), check=True, timeout=60,
             )
+        if self.args.extra_tasks_jsonl:
+            for raw_jl in [x.strip() for x in self.args.extra_tasks_jsonl.split(":") if x.strip()]:
+                local_jl = Path(raw_jl).resolve()
+                subprocess.run(
+                    GSSH + [f"--command=mkdir -p \"$HOME/g1-stage3-rl/splits\" && cat > \"$HOME/g1-stage3-rl/splits/{local_jl.name}\""],
+                    input=local_jl.read_bytes(), check=True, timeout=90,
+                )
+                log(f"GCP staging: uploaded extra tasks JSONL {local_jl.name} -> splits/{local_jl.name}")
         # Stage target parquet(s) on GCP: comma-separated --prompt-parquet (for sharded Calc harvest)
         # or default 46-task Calc eval slice from osworld.eval115.libreoffice.parquet.
         if self.args.prompt_parquet:
@@ -411,6 +423,14 @@ print(f"STAGED_CALC46 rows={len(calc)} path={dst}")
             remote_pq = Path(self.args.prompt_parquet.split(",")[0].strip()).name
         else:
             remote_pq = "osworld.eval46.calc.parquet"
+        extra_jl_env = ""
+        if self.args.extra_tasks_jsonl:
+            remote_jls = ":".join(
+                f"$stage/splits/{Path(x.strip()).name}"
+                for x in self.args.extra_tasks_jsonl.split(":")
+                if x.strip()
+            )
+            extra_jl_env = f'G1_EXTRA_TASKS_JSONL="{remote_jls}" '
         self.prune_gcp_docker()
         remote_cmd = f"""
 set -euo pipefail
@@ -430,15 +450,15 @@ trap cleanup_remote EXIT
 cd "$suite"
 sudo -n env \
     HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONUNBUFFERED=1 \
-    G1_BOOT_PARALLELISM={boot_par} G1_CDP_MAX_ATTEMPTS=25 G1_CDP_RETRY_SLEEP_S=2.0 \
+    {extra_jl_env}G1_BOOT_PARALLELISM={boot_par} G1_CDP_MAX_ATTEMPTS=25 G1_CDP_RETRY_SLEEP_S=2.0 \
     timeout --signal=TERM --kill-after=30 {int(self.args.rollout_timeout)} \
     "$suite/.venv/bin/python" "$stage/run_rollout_stage4.py" \
     --model-id Qwen/Qwen3.5-4B --model-path "$proc" \
     --env-id lite.osworld --sglang-server-url http://127.0.0.1:30012 \
     --prompt-data "$stage/splits/{remote_pq}" \
-    --group-size 1 --seed 42 --concurrency {concurrency} \
+    --group-size {int(self.args.group_size)} --seed {int(self.args.seed)} --concurrency {concurrency} \
     --config-path "$stage/{yaml_name}" \
-    --sampling-kwargs '{{"temperature":0.0,"top_p":1.0,"max_new_tokens":{int(self.args.max_new_tokens)}}}' \
+    --sampling-kwargs '{{"temperature":{float(self.args.temperature)},"top_p":{float(self.args.top_p)},"max_new_tokens":{int(self.args.max_new_tokens)}}}' \
     --log-root "$out/rollout" --save-video false \
     --min-valid-frac 0.85 --max-attempts 3
 """
@@ -546,7 +566,7 @@ sudo -n env \
     def teardown(self) -> None:
         log("=== GUARANTEED TEARDOWN STARTING ===")
         self.stop_tunnel_and_relay()
-        if self.slurm_job_id:
+        if self.slurm_job_id and not self.args.keep_slurm_alive:
             try:
                 nersc_exec(
                     f'touch "$SCRATCH/{self.nersc_work}/done-qwen38_27b" "$SCRATCH/{self.nersc_work}/done-flash_next_fp8" 2>/dev/null || true; '
@@ -555,7 +575,9 @@ sudo -n env \
                 )
             except Exception as exc:
                 log(f"Warning cancelling Slurm {self.slurm_job_id}: {exc}")
-        if self.gcp_ever_started:
+        elif self.slurm_job_id and self.args.keep_slurm_alive:
+            log(f"Keeping Perlmutter Slurm job={self.slurm_job_id} warm (--keep-slurm-alive set).")
+        if self.gcp_ever_started and not self.args.keep_gcp_alive:
             try:
                 run_cmd([
                     "gcloud", "compute", "instances", "stop", GCP_VM,
@@ -574,6 +596,8 @@ sudo -n env \
                 log(f"GCP final status: {st}")
             except Exception as exc:
                 log(f"Warning tearing down GCP: {exc}")
+        elif self.gcp_ever_started and self.args.keep_gcp_alive:
+            log("Keeping GCP VM running (--keep-gcp-alive set) for immediate next shard.")
         # Pull GPU telemetry CSV from Perlmutter if present
         if self.slurm_job_id:
             try:
@@ -636,7 +660,8 @@ sudo -n env \
                     remote_parquet_name=pq_name,
                 )
                 self.write_comparison()
-            nersc_exec(f'touch "$SCRATCH/{self.nersc_work}/done-flash_next_fp8"')
+            if not self.args.keep_slurm_alive:
+                nersc_exec(f'touch "$SCRATCH/{self.nersc_work}/done-flash_next_fp8"')
 
         self.write_comparison()
 
@@ -659,8 +684,24 @@ def main() -> None:
                         help="Arm name under run_dir/arms/ for Flash-Next-FP8")
     parser.add_argument("--max-new-tokens", type=int, default=2048,
                         help="max_new_tokens passed via --sampling-kwargs")
+    parser.add_argument("--temperature", type=float, default=0.0,
+                        help="Sampling temperature (default 0.0)")
+    parser.add_argument("--top-p", type=float, default=1.0,
+                        help="Sampling top_p (default 1.0)")
+    parser.add_argument("--group-size", type=int, default=1,
+                        help="Rollout group_size per task (default 1)")
+    parser.add_argument("--seed", type=int, default=42,
+                        help="Rollout seed (default 42)")
     parser.add_argument("--prompt-parquet", default="",
                         help="Optional local parquet uploaded to GCP splits/ (defaults to eval46 Calc slice)")
+    parser.add_argument("--extra-tasks-jsonl", default="",
+                        help="Optional local JSONL catalog(s) uploaded to GCP splits/ and passed via G1_EXTRA_TASKS_JSONL")
+    parser.add_argument("--keep-slurm-alive", action="store_true",
+                        help="Keep Perlmutter Slurm job & vLLM server alive on exit for immediate follow-up/retry wave")
+    parser.add_argument("--keep-gcp-alive", action="store_true",
+                        help="Keep GCP VM running on exit for immediate follow-up/retry wave")
+    parser.add_argument("--reject-invalid-keys", action="store_true",
+                        help="Enable rejection-sampling in relay.py when teacher emits fatal keys=['shift','click']")
     parser.add_argument("--rollout-timeout", type=int, default=3600,
                         help="Timeout in seconds for GCP rollout command")
     parser.add_argument("--wall", default="02:00:00",
