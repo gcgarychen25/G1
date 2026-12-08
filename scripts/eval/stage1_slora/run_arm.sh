@@ -11,8 +11,9 @@ yaml_name="${4:?yaml_name}"        # desktop.use.highr.i1.reasoning.yaml | deskt
 concurrency="${5:-64}"
 boot_par="${6:-8}"
 
-vm=g1-harbor-cpu
-cloud=(--project=your-gcp-project-1 --zone=us-central1-a --quiet)
+vm="${G1_GCP_VM:-g1-harbor-cpu}"
+gcp_project="${G1_GCP_PROJECT:-your-gcp-project-1}"
+cloud=("--project=${gcp_project}" --zone="${G1_GCP_ZONE:-us-central1-a}" --quiet)
 nssh=(ssh -o BatchMode=yes -o ForwardAgent=no -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 perlmutter)
 gssh=(gcloud compute ssh "$vm" "${cloud[@]}" --tunnel-through-iap --strict-host-key-checking=yes --ssh-flag='-o ConnectTimeout=15' --ssh-flag='-o ServerAliveInterval=30' --ssh-flag='-o ServerAliveCountMax=3')
 

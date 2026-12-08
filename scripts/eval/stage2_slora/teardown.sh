@@ -4,8 +4,9 @@
 set -euo pipefail
 
 run_dir="${1:?run_dir}"
-vm=g1-harbor-cpu
-cloud=(--project=your-gcp-project-1 --zone=us-central1-a --quiet)
+vm="${G1_GCP_VM:-g1-harbor-cpu}"
+gcp_project="${G1_GCP_PROJECT:-your-gcp-project-1}"
+cloud=("--project=${gcp_project}" --zone="${G1_GCP_ZONE:-us-central1-a}" --quiet)
 nssh=(ssh -o BatchMode=yes -o ConnectTimeout=15 perlmutter)
 gssh=(gcloud compute ssh "$vm" "${cloud[@]}" --tunnel-through-iap --strict-host-key-checking=yes --ssh-flag='-o ConnectTimeout=15')
 

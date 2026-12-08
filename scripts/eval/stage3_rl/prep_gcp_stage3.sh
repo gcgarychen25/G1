@@ -19,9 +19,9 @@ local_splits_out="$repo_root/configs/eval/osworld-stage3-splits.json"
 pinned_desktop_data="$repo_root/artifacts/lite-scalecua-overfit-five-preflight/pinned-cua/devs/exps/train/desktop/data"
 local_lo_manifest_out="$repo_root/configs/eval/osworld-stage3-libreoffice-waves.json"
 
-vm=g1-harbor-cpu
+vm="${G1_GCP_VM:-g1-harbor-cpu}"
 gcp_project="${G1_GCP_PROJECT:-your-gcp-project-1}"
-cloud=("--project=${gcp_project}" --zone=us-central1-a --quiet)
+cloud=("--project=${gcp_project}" --zone="${G1_GCP_ZONE:-us-central1-a}" --quiet)
 gssh=(gcloud compute ssh "$vm" "${cloud[@]}" --tunnel-through-iap --strict-host-key-checking=yes --ssh-flag='-o ConnectTimeout=25')
 
 gssh_retry() {

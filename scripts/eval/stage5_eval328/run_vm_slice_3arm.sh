@@ -19,8 +19,8 @@ per_arm_conc="${8:-16}"
 per_arm_boot="${9:-2}"
 
 stage3_dir="$(cd "$(dirname "$0")/../stage3_rl" && pwd)"
-vm="g1-harbor-cpu"
-cloud=("--project=${gcp_project}" --zone=us-central1-a --quiet)
+vm="${G1_GCP_VM:-g1-harbor-cpu}"
+cloud=("--project=${gcp_project}" --zone="${G1_GCP_ZONE:-us-central1-a}" --quiet)
 gssh=(
     gcloud compute ssh "$vm" "${cloud[@]}" --tunnel-through-iap --strict-host-key-checking=yes
     --ssh-flag='-o ConnectTimeout=25'

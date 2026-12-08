@@ -24,9 +24,9 @@ seed="${10:-42}"
 
 adapter_name="${adapter_spec%%=*}"
 stage="$(cd "$(dirname "$0")" && pwd)"
-vm=g1-harbor-cpu
+vm="${G1_GCP_VM:-g1-harbor-cpu}"
 gcp_project="${G1_GCP_PROJECT:-your-gcp-project-1}"
-cloud=("--project=${gcp_project}" --zone=us-central1-a --quiet)
+cloud=("--project=${gcp_project}" --zone="${G1_GCP_ZONE:-us-central1-a}" --quiet)
 nssh=(ssh -o BatchMode=yes -o ForwardAgent=no -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 perlmutter)
 gssh=(gcloud compute ssh "$vm" "${cloud[@]}" --tunnel-through-iap --strict-host-key-checking=yes --ssh-flag='-o ConnectTimeout=25' --ssh-flag='-o ServerAliveInterval=30' --ssh-flag='-o ServerAliveCountMax=10' --ssh-flag='-o TCPKeepAlive=yes')
 

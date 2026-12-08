@@ -20,6 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "scripts/eval/stage3_rl"))
 
 from run_overnight_rl import (  # noqa: E402
+    NERSC_SCRATCH,
     OvernightSession,
     log,
     sync_code_to_perlmutter,
@@ -44,7 +45,7 @@ def main() -> None:
 
     signal.signal(signal.SIGTERM, _sig_handler)
 
-    adapters_dir = f"/pscratch/sd/u/YOUR_NERSC_USER/{ns.nersc_work}/adapters"
+    adapters_dir = f"{NERSC_SCRATCH}/{ns.nersc_work}/adapters"
     candidates = [
         ("eval46_calc_rl_step_2", "rl_step_2", f"{adapters_dir}/rl_step_2"),
         ("eval46_calc_svd_s3_mlp100", "svd_s3_mlp100", f"{adapters_dir}/svd_ep2_v3s3_mlp100"),

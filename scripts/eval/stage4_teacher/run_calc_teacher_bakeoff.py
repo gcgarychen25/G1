@@ -30,9 +30,11 @@ STAGE1_DIR = REPO / "scripts" / "eval" / "stage1_slora"
 STAGE3_DIR = REPO / "scripts" / "eval" / "stage3_rl"
 STAGE4_DIR = REPO / "scripts" / "eval" / "stage4_teacher"
 
-GCP_PROJECT = "your-gcp-project-1"
-GCP_ZONE = "us-central1-a"
-GCP_VM = "g1-harbor-cpu"
+GCP_PROJECT = os.environ.get("G1_GCP_PROJECT", "your-gcp-project-1")
+GCP_ZONE = os.environ.get("G1_GCP_ZONE", "us-central1-a")
+GCP_VM = os.environ.get("G1_GCP_VM", "g1-harbor-cpu")
+NERSC_USER = os.environ.get("G1_NERSC_USER", "YOUR_NERSC_USER")
+NERSC_GPU_ACCOUNT = os.environ.get("G1_NERSC_GPU_ACCOUNT", "YOUR_NERSC_GPU_ACCOUNT")
 NSSH = [
     "ssh", "-o", "BatchMode=yes", "-o", "ForwardAgent=no",
     "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3",
@@ -149,7 +151,7 @@ class TeacherBakeoffSession:
         jname = "g1-s4-tchr"
         log(f"Allocating 4x A100-80GB via salloc -q interactive ({wall})...")
         nersc_exec(
-            f'(setsid nohup salloc -A YOUR_NERSC_GPU_ACCOUNT -C "gpu&hbm80g" -q interactive '
+            f'(setsid nohup salloc -A {NERSC_GPU_ACCOUNT} -C "gpu&hbm80g" -q interactive '
             f'--nodes=1 --ntasks=1 --gpus-per-node=4 --cpus-per-task=128 --time={wall} -J {jname} '
             f'bash -lc "srun --ntasks=1 --gpus-per-task=4 bash \\$SCRATCH/{self.nersc_work}/serve_node_teachers.sh \\$SCRATCH/{self.nersc_work}" '
             f'> {salloc_log} 2>&1 < /dev/null &) >/dev/null 2>&1',
@@ -158,7 +160,7 @@ class TeacherBakeoffSession:
         # Discover allocated job ID from squeue
         deadline = time.monotonic() + 180
         while time.monotonic() < deadline:
-            out = nersc_exec(f'squeue -u YOUR_NERSC_USER -n {jname} -h -o "%i %T %N"', check=False, timeout=45)
+            out = nersc_exec(f'squeue -u {NERSC_USER} -n {jname} -h -o "%i %T %N"', check=False, timeout=45)
             for ln in out.splitlines():
                 parts = ln.strip().split()
                 if len(parts) >= 2 and parts[0].isdigit():

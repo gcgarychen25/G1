@@ -3,15 +3,16 @@
 # inside ONE 1x A100 80GB shared_interactive allocation on Perlmutter.
 set -euo pipefail
 
-GATE_A_DIR="${1:-/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/gate-a}"
-GATE_B_DIR="${2:-/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/gate-b}"
-POOL_URL="${3:-https://203.0.113.10}"
-REPO_DIR="${G1_REPO_DIR:-/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/G1}"
+SCRATCH_ROOT="${G1_NERSC_SCRATCH:-${SCRATCH:-/pscratch/sd/u/${USER}}}"
+GATE_A_DIR="${1:-$SCRATCH_ROOT/g1-opd/gate-a}"
+GATE_B_DIR="${2:-$SCRATCH_ROOT/g1-opd/gate-b}"
+POOL_URL="${3:-${G1_HARBOR_POOL_URL:-https://203.0.113.10}}"
+REPO_DIR="${G1_REPO_DIR:-$SCRATCH_ROOT/g1-opd/G1}"
 IMAGE="${G1_OPD_IMAGE:-docker.io/lmsysorg/sglang:v0.5.9-cu129-amd64}"
-TRAIN_PY="${G1_TRAIN_PYTHON:-/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/train-venv/bin/python}"
-MODEL_4B="/pscratch/sd/u/YOUR_NERSC_USER/g1-scalecua211/Qwen3.5-4B"
-CA_CERT="/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/harbor-tls.crt"
-TOKEN_FILE="/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/.pool.token"
+TRAIN_PY="${G1_TRAIN_PYTHON:-$SCRATCH_ROOT/g1-opd/train-venv/bin/python}"
+MODEL_4B="${G1_MODEL_4B:-$SCRATCH_ROOT/g1-scalecua211/Qwen3.5-4B}"
+CA_CERT="${G1_CA_CERT:-$SCRATCH_ROOT/g1-opd/harbor-tls.crt}"
+TOKEN_FILE="${G1_TOKEN_FILE:-$SCRATCH_ROOT/g1-opd/.pool.token}"
 PORT="${G1_SGLANG_PORT:-30000}"
 
 mkdir -p "$GATE_A_DIR" "$GATE_B_DIR"
@@ -27,7 +28,7 @@ echo ""
 if [[ "${G1_SKIP_GATE_A3:-0}" != "1" ]]; then
 echo "=== [Gate A.3] Final Clean SGLang TP=1 update_weights_from_disk Parity Receipt ==="
 podman-hpc run --rm --gpu --net=host --ipc=host \
-    -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
+    -v "$SCRATCH_ROOT:$SCRATCH_ROOT" \
     -w "$REPO_DIR" \
     -e PYTHONPATH="$REPO_DIR" \
     -e G1_SGLANG_PYTHON=/usr/bin/python3 \
@@ -50,7 +51,7 @@ cleanup() {
 trap cleanup EXIT
 
 podman-hpc run --rm --gpu --net=host --ipc=host \
-    -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
+    -v "$SCRATCH_ROOT:$SCRATCH_ROOT" \
     "$IMAGE" \
     /usr/bin/python3 -m sglang.launch_server \
         --model-path "$MODEL_4B" \
@@ -78,7 +79,7 @@ done
 
 echo "=== [Gate B] Running live Serial OPD MVP (v0 rollout -> 9B Top-64 -> 1 JSD_0.5 step -> v1 hot-reload + confirm) ==="
 podman-hpc run --rm --gpu --net=host --ipc=host \
-    -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
+    -v "$SCRATCH_ROOT:$SCRATCH_ROOT" \
     -w "$REPO_DIR" \
     -e PYTHONPATH="$REPO_DIR" \
     -e G1_POOL_AUTH_TOKEN="$G1_POOL_AUTH_TOKEN" \

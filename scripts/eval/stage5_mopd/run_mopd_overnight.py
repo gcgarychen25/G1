@@ -97,7 +97,7 @@ class MOPDOvernightSession(base_orch.OvernightSession):
         try:
             res = base_orch.run_cmd(
                 base_orch.NSSH + [
-                    f'salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q interactive --nodes=1 --ntasks=1 --gpus-per-node=4 '
+                    f'salloc -A {base_orch.NERSC_GPU_ACCOUNT} -C gpu -q interactive --nodes=1 --ntasks=1 --gpus-per-node=4 '
                     f'--cpus-per-task=128 --time=00:45:00 -J g1-s5-mopd '
                     f'bash -lc \'srun --ntasks=1 {update_cmd}\' > "{learner_log}" 2>&1'
                 ],
@@ -112,7 +112,7 @@ class MOPDOvernightSession(base_orch.OvernightSession):
             base_orch.log(f"[{wave_tag}] 4x interactive burst rc={burst_rc}; falling back to 2x A100 shared_interactive...")
             res2 = base_orch.run_cmd(
                 base_orch.NSSH + [
-                    f'salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q shared_interactive --nodes=1 --ntasks=1 --gpus=2 '
+                    f'salloc -A {base_orch.NERSC_GPU_ACCOUNT} -C gpu -q shared_interactive --nodes=1 --ntasks=1 --gpus=2 '
                     f'--cpus-per-task=64 --mem=110G --time=00:55:00 -J g1-s5-mopd2 '
                     f'bash -lc \'srun --ntasks=1 {update_cmd}\' > "{learner_log}.fb2" 2>&1'
                 ],
@@ -211,8 +211,8 @@ class MOPDOvernightSession(base_orch.OvernightSession):
             # Stop GCP VM during 4x A100 MOPD burst (0% idle GCP spend!)
             self.stop_gcp_vm_for_idle()
             next_name = f"mopd_step_{step_num}"
-            next_adapter_dir = f"/pscratch/sd/u/YOUR_NERSC_USER/{self.nersc_work}/adapters/{next_name}"
-            next_optim_path = f"/pscratch/sd/u/YOUR_NERSC_USER/{self.nersc_work}/adapters/optimizer_step_{step_num}.pt"
+            next_adapter_dir = f"{base_orch.NERSC_SCRATCH}/{self.nersc_work}/adapters/{next_name}"
+            next_optim_path = f"{base_orch.NERSC_SCRATCH}/{self.nersc_work}/adapters/optimizer_step_{step_num}.pt"
             upd = self.join_and_run_mopd_burst(
                 wave_tag=wave_tag,
                 init_student=current_adapter_path,

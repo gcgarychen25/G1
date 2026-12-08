@@ -34,12 +34,15 @@ STAGE2_DIR = REPO_ROOT / "scripts/eval/stage2_slora"
 STAGE1_DIR = REPO_ROOT / "scripts/eval/stage1_slora"
 NERSC_DIR = REPO_ROOT / "scripts/nersc"
 
-EP2_ADAPTER = "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-gen/runs/stage1-gpt55-5k-2ep-r64-p2/adapter"
-REMOTE_REPO = "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage0-20261127/G1"
-NERSC_PY = "/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/flash-next-smoke/env-034/bin/python"
-VM_NAME = "g1-harbor-cpu"
+NERSC_USER = os.environ.get("G1_NERSC_USER", "YOUR_NERSC_USER")
+NERSC_GPU_ACCOUNT = os.environ.get("G1_NERSC_GPU_ACCOUNT", "YOUR_NERSC_GPU_ACCOUNT")
+NERSC_SCRATCH = os.environ.get("G1_NERSC_SCRATCH", f"/pscratch/sd/u/{NERSC_USER}")
+EP2_ADAPTER = os.environ.get("G1_EP2_ADAPTER", f"{NERSC_SCRATCH}/g1-stage1-gen/runs/stage1-gpt55-5k-2ep-r64-p2/adapter")
+REMOTE_REPO = os.environ.get("G1_REMOTE_REPO", f"{NERSC_SCRATCH}/g1-stage0-20261127/G1")
+NERSC_PY = os.environ.get("G1_NERSC_PYTHON", f"{NERSC_SCRATCH}/g1-opd/flash-next-smoke/env-034/bin/python")
+VM_NAME = os.environ.get("G1_GCP_VM", "g1-harbor-cpu")
 GCP_PROJECT = os.environ.get("G1_GCP_PROJECT", "your-gcp-project-1")
-GCP_ZONE = "us-central1-a"
+GCP_ZONE = os.environ.get("G1_GCP_ZONE", "us-central1-a")
 NSSH = [
     "ssh", "-o", "BatchMode=yes", "-o", "ForwardAgent=no", "-o", "ConnectTimeout=15",
     "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=6", "perlmutter",
@@ -215,7 +218,7 @@ class OvernightSession:
         log(f"Allocating fresh {self.args.serve_gpus}x A100 shared_interactive server (04:00:00)...")
         nersc_exec(
             f'rm -f "$SCRATCH/{self.nersc_work}/STOP" "$SCRATCH/{self.nersc_work}/ready-"* && '
-            f'(setsid nohup salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q shared_interactive '
+            f'(setsid nohup salloc -A {NERSC_GPU_ACCOUNT} -C gpu -q shared_interactive '
             f'--nodes=1 --ntasks=1 --gpus={self.args.serve_gpus} --cpus-per-task={32 * self.args.serve_gpus} '
             f'--mem={55 * self.args.serve_gpus}G --time=04:00:00 -J g1-s3-rl-srv '
             f'bash -lc "srun --ntasks=1 bash \\$SCRATCH/{self.nersc_work}/serve_node_rl.sh '
@@ -235,7 +238,7 @@ class OvernightSession:
                     f'for f in "$SCRATCH/{self.nersc_work}"/ready-*; do '
                     f'  [ -f "$f" ] && echo "FILE=$f" && cat "$f"; '
                     f'done; '
-                    f'squeue -u YOUR_NERSC_USER -n g1-s3-rl-srv -h -o "JOB=%i STATE=%T NODE=%N TIME=%M"',
+                    f'squeue -u {NERSC_USER} -n g1-s3-rl-srv -h -o "JOB=%i STATE=%T NODE=%N TIME=%M"',
                     check=False,
                     timeout=60,
                     retries=2,
@@ -261,7 +264,7 @@ class OvernightSession:
         # Format: READY <node> <port> <ngpu>
         _, node, port_str, ngpu_str = ready_line.split()
         if not found_jid:
-            out = nersc_exec('squeue -u YOUR_NERSC_USER -n g1-s3-rl-srv -h -o "%i"', check=False, timeout=60)
+            out = nersc_exec(f'squeue -u {NERSC_USER} -n g1-s3-rl-srv -h -o "%i"', check=False, timeout=60)
             found_jid = out.strip().splitlines()[-1].strip()
         self.serve_job_id = found_jid
         self.serve_node = node
@@ -549,7 +552,7 @@ class OvernightSession:
         try:
             res = run_cmd(
                 NSSH + [
-                    f'salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q interactive --nodes=1 --ntasks=1 --gpus-per-node=4 '
+                    f'salloc -A {NERSC_GPU_ACCOUNT} -C gpu -q interactive --nodes=1 --ntasks=1 --gpus-per-node=4 '
                     f'--cpus-per-task=128 --time=00:50:00 -J g1-s3-rl-upd '
                     f'bash -lc \'srun --ntasks=1 {update_cmd}\' > "{learner_log}" 2>&1'
                 ],
@@ -565,7 +568,7 @@ class OvernightSession:
             log(f"[{wave_tag}] 4x interactive burst exited rc={burst_rc}; checking fallback to 2x A100 shared_interactive...")
             res2 = run_cmd(
                 NSSH + [
-                    f'salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q shared_interactive --nodes=1 --ntasks=1 --gpus=2 '
+                    f'salloc -A {NERSC_GPU_ACCOUNT} -C gpu -q shared_interactive --nodes=1 --ntasks=1 --gpus=2 '
                     f'--cpus-per-task=64 --mem=110G --time=00:55:00 -J g1-s3-rl-upd2 '
                     f'bash -lc \'srun --ntasks=1 {update_cmd}\' > "{learner_log}.fb2" 2>&1'
                 ],
@@ -739,8 +742,8 @@ class OvernightSession:
                 # Stop GCP VM during the 8-12m 4x A100 learner burst (0% idle GCP spend + fresh 2h maxRunDuration next wave!)
                 self.stop_gcp_vm_for_idle()
                 next_name = f"rl_step_{step_num}"
-                next_adapter_dir = f"/pscratch/sd/u/YOUR_NERSC_USER/{self.nersc_work}/adapters/{next_name}"
-                next_optim_path = f"/pscratch/sd/u/YOUR_NERSC_USER/{self.nersc_work}/adapters/optimizer_step_{step_num}.pt"
+                next_adapter_dir = f"{NERSC_SCRATCH}/{self.nersc_work}/adapters/{next_name}"
+                next_optim_path = f"{NERSC_SCRATCH}/{self.nersc_work}/adapters/optimizer_step_{step_num}.pt"
                 upd_summary = self.join_and_run_learner_burst(
                     wave_tag=wave_tag,
                     init_adapter=current_adapter_path,

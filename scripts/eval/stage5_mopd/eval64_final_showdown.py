@@ -19,6 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "scripts/eval/stage3_rl"))
 
 from run_overnight_rl import (  # noqa: E402
+    NERSC_SCRATCH,
     OvernightSession,
     log,
     sync_code_to_perlmutter,
@@ -47,12 +48,12 @@ def main() -> None:
         (
             "eval64_mopd_step_8",
             "mopd_step_8",
-            "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage5-mopd/mopd-3teacher-v2-20261205/adapters/mopd_step_8",
+            f"{NERSC_SCRATCH}/g1-stage5-mopd/mopd-3teacher-v2-20261205/adapters/mopd_step_8",
         ),
         (
             "eval64_lo_rl_step_12",
             "lo_rl_step_12",
-            "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage3-rl/lo-spec-grpo-20261129/adapters/rl_step_12",
+            f"{NERSC_SCRATCH}/g1-stage3-rl/lo-spec-grpo-20261129/adapters/rl_step_12",
         ),
     ]
 

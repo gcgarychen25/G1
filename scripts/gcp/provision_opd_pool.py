@@ -12,25 +12,26 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import time
 import urllib.error
 import urllib.request
 import uuid
 
-PROJECT = "your-gcp-project-1"
-BILLING_ACCOUNT = "billingAccounts/YOUR-GCP-BILLING-ACCOUNT-1"
-REGION = "us-central1"
-ZONE = "us-central1-a"
-INSTANCE = "g1-opd-harbor-pool"
-SOURCE_DISK = "g1-harbor-cpu"
-DISK_NAME = "g1-opd-harbor-pool"
+PROJECT = os.environ.get("G1_GCP_PROJECT", "your-gcp-project-1")
+BILLING_ACCOUNT = os.environ.get("G1_GCP_BILLING_ACCOUNT", "billingAccounts/YOUR-GCP-BILLING-ACCOUNT-1")
+REGION = os.environ.get("G1_GCP_REGION", "us-central1")
+ZONE = os.environ.get("G1_GCP_ZONE", "us-central1-a")
+INSTANCE = os.environ.get("G1_GCP_POOL_INSTANCE", "g1-opd-harbor-pool")
+SOURCE_DISK = os.environ.get("G1_GCP_SOURCE_DISK", "g1-harbor-cpu")
+DISK_NAME = INSTANCE
 DISK_SIZE_GB = 200
 DISK_TYPE = "pd-balanced"
 ADDRESS_NAME = "g1-opd-harbor-ip"
 FIREWALL_NAME = "allow-g1-opd-https"
-NETWORK = "default"
-SUBNETWORK = "default"
+NETWORK = os.environ.get("G1_GCP_NETWORK", "default")
+SUBNETWORK = os.environ.get("G1_GCP_SUBNETWORK", "default")
 NETWORK_TAG = "g1-opd-pool"
 MACHINE_TYPE = "n2-standard-32"
 

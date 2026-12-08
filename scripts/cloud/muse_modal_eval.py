@@ -4,6 +4,7 @@
 import argparse
 import base64
 import json
+import os
 import shlex
 import signal
 import time
@@ -16,7 +17,7 @@ from fireworks import APIStatusError, Fireworks
 
 ROOT = Path(__file__).resolve().parents[2]
 ARCHIVE = ROOT / "artifacts/osworld-baseline-modal/heldout10"
-ACCOUNT = "your-modal-workspace"
+ACCOUNT = os.environ.get("G1_MODAL_WORKSPACE", "your-modal-workspace")
 SHAPE = "accounts/fireworks/deploymentShapes/dkuwotf7/versions/q1eghhe9"
 MODELS = {
     "base": "accounts/fireworks/models/muse-glimmer-30b",

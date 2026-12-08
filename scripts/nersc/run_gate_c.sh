@@ -4,16 +4,17 @@
 # on 2x A100 80GB.
 set -euo pipefail
 
+SCRATCH_ROOT="${G1_NERSC_SCRATCH:-${SCRATCH:-/pscratch/sd/u/${USER}}}"
 SUBMODE="${1:?Usage: run_gate_c.sh (qual|smoke) OUT_DIR [POOL_URL]}"
 OUT_DIR="${2:?Missing OUT_DIR}"
-POOL_URL="${3:-https://203.0.113.10}"
-REPO_DIR="${G1_REPO_DIR:-/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/G1}"
+POOL_URL="${3:-${G1_HARBOR_POOL_URL:-https://203.0.113.10}}"
+REPO_DIR="${G1_REPO_DIR:-$SCRATCH_ROOT/g1-opd/G1}"
 IMAGE="${G1_OPD_IMAGE:-docker.io/lmsysorg/sglang:v0.5.9-cu129-amd64}"
-TRAIN_PY="${G1_TRAIN_PYTHON:-/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/train-venv/bin/python}"
-MODEL_4B="/pscratch/sd/u/YOUR_NERSC_USER/g1-scalecua211/Qwen3.5-4B"
-MODEL_9B="/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/Qwen3.5-9B"
-CA_CERT="/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/harbor-tls.crt"
-TOKEN_FILE="/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/.pool.token"
+TRAIN_PY="${G1_TRAIN_PYTHON:-$SCRATCH_ROOT/g1-opd/train-venv/bin/python}"
+MODEL_4B="${G1_MODEL_4B:-$SCRATCH_ROOT/g1-scalecua211/Qwen3.5-4B}"
+MODEL_9B="${G1_MODEL_9B:-$SCRATCH_ROOT/g1-opd/Qwen3.5-9B}"
+CA_CERT="${G1_CA_CERT:-$SCRATCH_ROOT/g1-opd/harbor-tls.crt}"
+TOKEN_FILE="${G1_TOKEN_FILE:-$SCRATCH_ROOT/g1-opd/.pool.token}"
 PORT="${G1_SGLANG_PORT:-30000}"
 
 mkdir -p "$OUT_DIR"
@@ -38,7 +39,7 @@ start_sglang() {
     echo "Starting SGLang TP=1 on GPU $gpu_id ($model_path, mem=$mem_frac)..."
     podman-hpc run --rm --gpu --net=host --ipc=host \
         -e CUDA_VISIBLE_DEVICES="$gpu_id" \
-        -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
+        -v "$SCRATCH_ROOT:$SCRATCH_ROOT" \
         "$IMAGE" \
         /usr/bin/python3 -m sglang.launch_server \
             --model-path "$model_path" \
@@ -79,7 +80,7 @@ if [[ "$SUBMODE" == "qual" ]]; then
     echo "=== [Gate C.1a] Teacher Qualification: Qwen3.5-4B Student on 13 Dev Tasks x 2 Seeds ==="
     start_sglang "$MODEL_4B" 0 0.80 "$OUT_DIR/sglang-4b.log"
     podman-hpc run --rm --net=host --ipc=host \
-        -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
+        -v "$SCRATCH_ROOT:$SCRATCH_ROOT" \
         -w "$REPO_DIR" \
         -e PYTHONPATH="$REPO_DIR" \
         -e G1_POOL_AUTH_TOKEN="$G1_POOL_AUTH_TOKEN" \
@@ -98,7 +99,7 @@ if [[ "$SUBMODE" == "qual" ]]; then
     echo "=== [Gate C.1b] Teacher Qualification: Qwen3.5-9B Teacher on 13 Dev Tasks x 2 Seeds ==="
     start_sglang "$MODEL_9B" 0 0.80 "$OUT_DIR/sglang-9b.log"
     podman-hpc run --rm --net=host --ipc=host \
-        -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
+        -v "$SCRATCH_ROOT:$SCRATCH_ROOT" \
         -w "$REPO_DIR" \
         -e PYTHONPATH="$REPO_DIR" \
         -e G1_POOL_AUTH_TOKEN="$G1_POOL_AUTH_TOKEN" \
@@ -122,7 +123,7 @@ elif [[ "$SUBMODE" == "smoke" ]]; then
     echo "--- [Gate C.2 Wave 1] 8 concurrent Chrome episodes -> 9B streaming score -> v1 checkpoint ---"
     podman-hpc run --rm --gpu --net=host --ipc=host \
         -e CUDA_VISIBLE_DEVICES=1 \
-        -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
+        -v "$SCRATCH_ROOT:$SCRATCH_ROOT" \
         -w "$REPO_DIR" \
         -e PYTHONPATH="$REPO_DIR" \
         -e G1_POOL_AUTH_TOKEN="$G1_POOL_AUTH_TOKEN" \
@@ -141,7 +142,7 @@ elif [[ "$SUBMODE" == "smoke" ]]; then
     echo "--- [Gate C.2 Forced Resume -> Wave 2] Resuming from checkpoints/state-v1.pt -> v2 ---"
     podman-hpc run --rm --gpu --net=host --ipc=host \
         -e CUDA_VISIBLE_DEVICES=1 \
-        -v /pscratch/sd/u/YOUR_NERSC_USER:/pscratch/sd/u/YOUR_NERSC_USER \
+        -v "$SCRATCH_ROOT:$SCRATCH_ROOT" \
         -w "$REPO_DIR" \
         -e PYTHONPATH="$REPO_DIR" \
         -e G1_POOL_AUTH_TOKEN="$G1_POOL_AUTH_TOKEN" \

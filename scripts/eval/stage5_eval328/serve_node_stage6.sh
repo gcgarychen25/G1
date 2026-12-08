@@ -10,17 +10,18 @@ set -euo pipefail
 
 WORK="${1:?work dir}"
 CAPTURE_DIR="${2:-$WORK/slora-capture}"
-REPO_DIR="/pscratch/sd/u/YOUR_NERSC_USER/g1-stage0-20261127/G1"
+SCRATCH_ROOT="${G1_NERSC_SCRATCH:-${SCRATCH:-/pscratch/sd/u/${USER}}}"
+REPO_DIR="${G1_REPO_DIR:-$SCRATCH_ROOT/g1-stage0-20261127/G1}"
 cd "$WORK"
 
 PORT=18186
 BASE_PORT=18190
-VLLM_PY="/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/flash-next-smoke/env-034/bin/python"
-MODEL_DIR="/pscratch/sd/u/YOUR_NERSC_USER/g1-scalecua211/Qwen3.5-4B"
-EP2_DIR="/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-gen/runs/stage1-gpt55-5k-2ep-r64-p2/adapter"
-LO_S12_DIR="/pscratch/sd/u/YOUR_NERSC_USER/g1-stage3-rl/lo-spec-grpo-20261129/adapters/rl_step_12"
-MOPD_S8_DIR="/pscratch/sd/u/YOUR_NERSC_USER/g1-stage5-mopd/mopd-3teacher-v2-20261205/adapters/mopd_step_8"
-ROUTER10_DIR="/pscratch/sd/u/YOUR_NERSC_USER/g1-stage6-eval328/router10-lora/adapter"
+VLLM_PY="${G1_VLLM_PYTHON:-$SCRATCH_ROOT/g1-opd/flash-next-smoke/env-034/bin/python}"
+MODEL_DIR="${G1_MODEL_DIR:-$SCRATCH_ROOT/g1-scalecua211/Qwen3.5-4B}"
+EP2_DIR="${G1_EP2_DIR:-$SCRATCH_ROOT/g1-stage1-gen/runs/stage1-gpt55-5k-2ep-r64-p2/adapter}"
+LO_S12_DIR="${G1_LO_S12_DIR:-$SCRATCH_ROOT/g1-stage3-rl/lo-spec-grpo-20261129/adapters/rl_step_12}"
+MOPD_S8_DIR="${G1_MOPD_S8_DIR:-$SCRATCH_ROOT/g1-stage5-mopd/mopd-3teacher-v2-20261205/adapters/mopd_step_8}"
+ROUTER10_DIR="${G1_ROUTER10_DIR:-$SCRATCH_ROOT/g1-stage6-eval328/router10-lora/adapter}"
 
 for d in "$EP2_DIR" "$LO_S12_DIR" "$MOPD_S8_DIR" "$ROUTER10_DIR"; do
     test -f "$d/adapter_model.safetensors" || { echo "ERROR: Missing adapter_model.safetensors in $d" >&2; exit 1; }

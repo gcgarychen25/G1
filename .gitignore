@@ -19,6 +19,13 @@ results/*/screenshots/
 results/*/checkpoints/
 results/*/raw/
 **/endpoint-token
+**/.pool.token
+*.token
+*.pem
+*.key
+*.crt
+credentials.json
+service-account*.json
 output/**/*.tar.gz
 checkpoints/
 *.safetensors

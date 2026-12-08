@@ -8,14 +8,15 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$REPO_ROOT"
 
-export G1_GCP_PROJECT="your-gcp-project-2"
+export G1_GCP_PROJECT="${G1_GCP_PROJECT:-your-gcp-project-2}"
+SCRATCH_ROOT="${G1_NERSC_SCRATCH:-${SCRATCH:-/pscratch/sd/u/${USER}}}"
 
 RUN_DIR="output/stage5-mopd/mopd-3teacher-v2-20261205"
 NERSC_WORK="g1-stage5-mopd/mopd-3teacher-v2-20261205"
 
-EP2_ADAPTER="/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-gen/runs/stage1-gpt55-5k-2ep-r64-p2/adapter"
-TEACHER_IW="/pscratch/sd/u/YOUR_NERSC_USER/g1-stage3-rl/lo-spec-grpo-20261129/adapters/rl_step_12"
-TEACHER_CALC="/pscratch/sd/u/YOUR_NERSC_USER/g1-stage5-calc/calc-omp-v3-grpo-20261204/adapters/rl_step_3"
+EP2_ADAPTER="$SCRATCH_ROOT/g1-stage1-gen/runs/stage1-gpt55-5k-2ep-r64-p2/adapter"
+TEACHER_IW="$SCRATCH_ROOT/g1-stage3-rl/lo-spec-grpo-20261129/adapters/rl_step_12"
+TEACHER_CALC="$SCRATCH_ROOT/g1-stage5-calc/calc-omp-v3-grpo-20261204/adapters/rl_step_3"
 
 pkill -f "127.0.0.1:18686:" || true
 pkill -f "relay.py.*18687" || true
@@ -27,8 +28,8 @@ PYTHONUNBUFFERED=1 .venv/bin/python scripts/eval/stage5_mopd/run_mopd_overnight.
     --run-dir "$RUN_DIR" \
     --nersc-work "$NERSC_WORK" \
     --gcp-run stage5b-mopd-v2-20261205 \
-    --init-student "/pscratch/sd/u/YOUR_NERSC_USER/$NERSC_WORK/adapters/mopd_step_6" \
-    --init-optimizer "/pscratch/sd/u/YOUR_NERSC_USER/$NERSC_WORK/adapters/optimizer_step_6.pt" \
+    --init-student "$SCRATCH_ROOT/$NERSC_WORK/adapters/mopd_step_6" \
+    --init-optimizer "$SCRATCH_ROOT/$NERSC_WORK/adapters/optimizer_step_6.pt" \
     --teacher-iw "$TEACHER_IW" \
     --teacher-calc "$TEACHER_CALC" \
     --teacher-anchor "$EP2_ADAPTER" \

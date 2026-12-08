@@ -7,9 +7,11 @@ umask 077
 run_dir="${1:?run_dir}"
 machine_type="${2:-n2-standard-64}"
 stage="$(cd "$(dirname "$0")" && pwd)"
-ref_scripts="/path/to/G1/output/cua-lite-step1-eval64/scripts"
-vm=g1-harbor-cpu
-cloud=(--project=your-gcp-project-1 --zone=us-central1-a --quiet)
+repo_root="$(cd "$stage/../../.." && pwd)"
+ref_scripts="$repo_root/output/cua-lite-step1-eval64/scripts"
+vm="${G1_GCP_VM:-g1-harbor-cpu}"
+gcp_project="${G1_GCP_PROJECT:-your-gcp-project-1}"
+cloud=("--project=${gcp_project}" --zone="${G1_GCP_ZONE:-us-central1-a}" --quiet)
 gssh=(gcloud compute ssh "$vm" "${cloud[@]}" --tunnel-through-iap --strict-host-key-checking=yes --ssh-flag='-o ConnectTimeout=15')
 
 mkdir -p "$run_dir"

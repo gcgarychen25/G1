@@ -27,8 +27,8 @@ show_status() {
     local vm_info vm_state vm_deadline vm_limit vm_action jobs errors=0
     date -u '+%Y-%m-%d %H:%M:%S UTC'
 
-    if vm_info="$(gcloud compute instances describe g1-opd-harbor-pool \
-        --project=your-gcp-project-1 --zone=us-central1-a --quiet \
+    if vm_info="$(gcloud compute instances describe "${G1_GCP_POOL_INSTANCE:-g1-opd-harbor-pool}" \
+        --project="${G1_GCP_PROJECT:-your-gcp-project-1}" --zone="${G1_GCP_ZONE:-us-central1-a}" --quiet \
         --format='csv[no-heading](status,resourceStatus.scheduling.terminationTimestamp,scheduling.maxRunDuration.seconds,scheduling.instanceTerminationAction)')" \
         && [[ -n "$vm_info" ]]; then
         IFS=, read -r vm_state vm_deadline vm_limit vm_action <<< "$vm_info"

@@ -43,14 +43,21 @@ REF_SCRIPTS = REPO_ROOT / "output/cua-lite-step1-eval64/scripts"
 sys.path.insert(0, str(STAGE6_DIR))
 from analyze_stage6_slora import generate_stage6_report  # noqa: E402
 
-VM_NAME = "g1-harbor-cpu"
-GCP_ZONE = "us-central1-a"
-DEFAULT_PROJECTS = ("your-gcp-project-2", "your-gcp-project-1")
+VM_NAME = os.environ.get("G1_GCP_VM", "g1-harbor-cpu")
+GCP_ZONE = os.environ.get("G1_GCP_ZONE", "us-central1-a")
+DEFAULT_PROJECTS = tuple(
+    p.strip()
+    for p in os.environ.get("G1_GCP_PROJECTS", "your-gcp-project-2,your-gcp-project-1").split(",")
+    if p.strip()
+)
 NSSH = [
     "ssh", "-q", "-o", "BatchMode=yes", "-o", "ForwardAgent=no", "-o", "ConnectTimeout=15",
     "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=6", "perlmutter",
 ]
-REMOTE_REPO = "/pscratch/sd/u/YOUR_NERSC_USER/g1-stage0-20261127/G1"
+NERSC_USER = os.environ.get("G1_NERSC_USER", "YOUR_NERSC_USER")
+NERSC_GPU_ACCOUNT = os.environ.get("G1_NERSC_GPU_ACCOUNT", "YOUR_NERSC_GPU_ACCOUNT")
+NERSC_SCRATCH = os.environ.get("G1_NERSC_SCRATCH", f"/pscratch/sd/u/{NERSC_USER}")
+REMOTE_REPO = os.environ.get("G1_REMOTE_REPO", f"{NERSC_SCRATCH}/g1-stage0-20261127/G1")
 
 DOMAIN_PRIORITY = {
     "multi_apps": 0,
@@ -355,7 +362,7 @@ class Stage6ConcurrentSession:
         log(f"Allocating fresh {ngpu}x A100 shared_interactive S-LoRA server (04:00:00, 4 co-resident LoRAs)...")
         nersc_exec(
             f'rm -f "$SCRATCH/{self.nersc_work}/STOP" "$SCRATCH/{self.nersc_work}/ready-"* && '
-            f'(setsid nohup salloc -A YOUR_NERSC_GPU_ACCOUNT -C gpu -q shared_interactive '
+            f'(setsid nohup salloc -A {NERSC_GPU_ACCOUNT} -C gpu -q shared_interactive '
             f'--nodes=1 --ntasks=1 --gpus={ngpu} --cpus-per-task={32 * ngpu} '
             f'--mem={55 * ngpu}G --time=04:00:00 -J g1-s6-slora '
             f'bash -lc "srun --ntasks=1 bash {REMOTE_REPO}/scripts/eval/stage5_eval328/serve_node_stage6.sh '
@@ -372,7 +379,7 @@ class Stage6ConcurrentSession:
             try:
                 out = nersc_exec(
                     f'for f in "$SCRATCH/{self.nersc_work}"/ready-*; do [ -f "$f" ] && cat "$f"; done; '
-                    f'squeue -u YOUR_NERSC_USER -n g1-s6-slora -h -o "JOB=%i STATE=%T NODE=%N TIME=%M"',
+                    f'squeue -u {NERSC_USER} -n g1-s6-slora -h -o "JOB=%i STATE=%T NODE=%N TIME=%M"',
                     check=False,
                     timeout=60,
                 )
@@ -396,7 +403,7 @@ class Stage6ConcurrentSession:
 
         _, node, port_str, ngpu_str = ready_line.split()
         if not found_jid:
-            out = nersc_exec("squeue -u YOUR_NERSC_USER -n g1-s6-slora -h -o '%i'", check=False, timeout=60)
+            out = nersc_exec(f"squeue -u {NERSC_USER} -n g1-s6-slora -h -o '%i'", check=False, timeout=60)
             found_jid = out.strip().splitlines()[-1].strip()
         self.serve_job_id = found_jid
         self.serve_node = node
@@ -648,7 +655,7 @@ class Stage6ConcurrentSession:
             scancel_str = f"scancel {' '.join(sorted(jids))} 2>/dev/null || true" if jids else "true"
             nersc_exec(
                 f'touch "$SCRATCH/{self.nersc_work}/STOP" 2>/dev/null || true; '
-                f'{scancel_str}; scancel -u YOUR_NERSC_USER -n g1-s6-slora 2>/dev/null || true',
+                f'{scancel_str}; scancel -u {NERSC_USER} -n g1-s6-slora 2>/dev/null || true',
                 check=False,
                 timeout=45,
             )

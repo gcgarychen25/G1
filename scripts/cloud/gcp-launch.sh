@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Run in authenticated Cloud Shell after uploading the sanitized bundle.
 set -euo pipefail
-PROJECT=your-gcp-project-2
-BUCKET=your-gcp-smoke-bucket
+PROJECT="${G1_GCP_PROJECT:?Set G1_GCP_PROJECT}"
+BUCKET="${G1_GCP_BUCKET:?Set G1_GCP_BUCKET}"
+SERVICE_ACCOUNT="${G1_GCP_SERVICE_ACCOUNT:?Set G1_GCP_SERVICE_ACCOUNT}"
 VM=g1-smoke-two-20261102
 ZONE=us-central1-a
 IMAGE=pytorch-2-9-cu129-ubuntu-2204-nvidia-580-v20261029
@@ -32,7 +33,7 @@ gcloud compute instances create "$VM" --project="$PROJECT" --zone="$ZONE" \
   --boot-disk-size=100GB --boot-disk-type=pd-balanced --boot-disk-auto-delete \
   --maintenance-policy=TERMINATE --provisioning-model=STANDARD --no-restart-on-failure \
   --max-run-duration=3600s --instance-termination-action=DELETE \
-  --service-account=YOUR-PROJECT-NUMBER-compute@developer.gserviceaccount.com --scopes=storage-rw \
+  --service-account="$SERVICE_ACCOUNT" --scopes=storage-rw \
   --metadata="g1-bucket=$BUCKET,g1-bundle-sha256=$SHA,block-project-ssh-keys=true,enable-oslogin=true" \
   --metadata-from-file=startup-script=scripts/cloud/gcp-startup.sh --quiet --format=json > launch-evidence/created.json
 gcloud storage cp --recursive launch-evidence "gs://$BUCKET/control/" --quiet
