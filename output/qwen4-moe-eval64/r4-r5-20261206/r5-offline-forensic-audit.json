@@ -1,0 +1,296 @@
+{
+  "schema_version": "stage7b_r5_audit_v1",
+  "source_roofline_results": "output/qwen4-moe-eval64/r4-r5-20261206/roofline-results.json",
+  "source_r5_logprobs": "output/qwen4-moe-eval64/r4-r5-20261206/r5-vllm-prompt-logprobs.json",
+  "summary": {
+    "root_cause_classification": "TOKENIZATION_SHIFT_ARTIFACT",
+    "is_tokenization_shift_artifact": true,
+    "is_genuine_numerical_drift": false,
+    "headline": "R5 `C1 prefill vs R1/R2 live decode` red flag (mean |\u0394logp|=0.4961, max=56.53) is a TOKENIZATION-SHIFT ARTIFACT: token_id_match_rate=0.0136 (16/16 turns < 95% aligned), whereas cross-config vLLM parity had token_id_match_rate=1.0 and median |\u0394logp|=0.000372. Additionally, 34 spurious space tokens (`220`) before Qwen4 special tokens were found across 16/16 turns.",
+    "recommended_fix": "Pass exact `prompt_token_ids + output_token_ids` directly to `/prompt_logprobs` (zero string re-tokenization) and run Stage 7B Gate 7B.1 (`--mode live-parity-gate`) to confirm token_id_match_rate == 1.0 and mean |\u0394logp| < 0.10."
+  },
+  "live_prefill_vs_decode": {
+    "bf16_config": "C1",
+    "turns_compared": 16,
+    "num_tokens": 3541,
+    "token_id_match_rate": 0.013555,
+    "per_turn_match_rate_min": 0.0046,
+    "per_turn_match_rate_max": 0.0417,
+    "per_turn_match_rate_mean": 0.020269,
+    "turns_below_95pct_match": 16,
+    "turns_exact_100pct_match": 0,
+    "mean_abs_diff": 0.496065,
+    "median_abs_diff": 0.036325,
+    "p95_abs_diff": 1.022873,
+    "p99_abs_diff": 12.518364,
+    "max_abs_diff": 56.53125,
+    "mean_signed_diff": -0.319065,
+    "tis_clipped_high_frac": 0.032194,
+    "tis_outside_band_frac": 0.101666,
+    "verdict": "HIGH_DRIFT_REVIEW"
+  },
+  "cross_config_parity": {
+    "bf16_vs_fp8": {
+      "pair": "C1_vs_C4",
+      "turns_compared": 16,
+      "token_id_match_rate": 1.0,
+      "num_tokens": 3541,
+      "mean_abs_diff": 0.097852,
+      "median_abs_diff": 0.000372,
+      "p95_abs_diff": 0.32966,
+      "max_abs_diff": 21.343143,
+      "tis_clipped_high_frac": 0.011296,
+      "verdict": "PASS_WITH_TIS"
+    },
+    "within_precision_topology": {
+      "bf16_C2_vs_C3": {
+        "num_tokens": 3541,
+        "mean_abs_diff": 0.101266,
+        "median_abs_diff": 0.000294,
+        "p95_abs_diff": 0.241354,
+        "max_abs_diff": 12.673677,
+        "tis_clipped_high_frac": 0.014403,
+        "verdict": "PASS_WITH_TIS"
+      },
+      "bf16_C1_vs_C3": {
+        "num_tokens": 3541,
+        "mean_abs_diff": 0.084076,
+        "median_abs_diff": 0.000314,
+        "p95_abs_diff": 0.219155,
+        "max_abs_diff": 17.236177,
+        "tis_clipped_high_frac": 0.010449,
+        "verdict": "PASS_WITH_TIS"
+      },
+      "fp8_C4_vs_C5": {
+        "num_tokens": 3541,
+        "mean_abs_diff": 0.092011,
+        "median_abs_diff": 0.000265,
+        "p95_abs_diff": 0.263662,
+        "max_abs_diff": 15.0625,
+        "tis_clipped_high_frac": 0.012143,
+        "verdict": "PASS_WITH_TIS"
+      }
+    }
+  },
+  "r5_logprobs_forensics": {
+    "available": true,
+    "path": "output/qwen4-moe-eval64/r4-r5-20261206/r5-vllm-prompt-logprobs.json",
+    "configs_present": [
+      "C1",
+      "C2",
+      "C3",
+      "C4",
+      "C5"
+    ],
+    "reference_config_scanned": "C1",
+    "cross_config_token_id_identical": true,
+    "spurious_space_before_special_tokens": {
+      "total_turns": 16,
+      "turns_affected": 16,
+      "total_spurious_positions": 34,
+      "by_special_tag": {
+        "</think>": 13,
+        "</tool_call>": 16,
+        "<tool_call>": 5
+      },
+      "mean_logprob_at_spurious_space": -15.7321,
+      "min_logprob_at_spurious_space": -56.5312,
+      "extreme_neg_lp_lt_minus10_total": 53,
+      "extreme_neg_lp_near_spurious_space": 45,
+      "fraction_extreme_neg_lp_explained": 0.8491,
+      "sample_occurrences": [
+        {
+          "turn_id": "parity-000",
+          "pos": 62,
+          "prev_token_id": 13,
+          "token_id": 220,
+          "next_token_id": 248069,
+          "next_special_tag": "</think>",
+          "logprob": -18.8134
+        },
+        {
+          "turn_id": "parity-000",
+          "pos": 87,
+          "prev_token_id": 13,
+          "token_id": 220,
+          "next_token_id": 248058,
+          "next_special_tag": "<tool_call>",
+          "logprob": -11.375
+        },
+        {
+          "turn_id": "parity-000",
+          "pos": 135,
+          "prev_token_id": 198,
+          "token_id": 220,
+          "next_token_id": 248059,
+          "next_special_tag": "</tool_call>",
+          "logprob": -39.0625
+        },
+        {
+          "turn_id": "parity-001",
+          "pos": 66,
+          "prev_token_id": 13,
+          "token_id": 220,
+          "next_token_id": 248069,
+          "next_special_tag": "</think>",
+          "logprob": -12.6881
+        },
+        {
+          "turn_id": "parity-001",
+          "pos": 128,
+          "prev_token_id": 198,
+          "token_id": 220,
+          "next_token_id": 248059,
+          "next_special_tag": "</tool_call>",
+          "logprob": -18.5625
+        },
+        {
+          "turn_id": "parity-002",
+          "pos": 25,
+          "prev_token_id": 13,
+          "token_id": 220,
+          "next_token_id": 248069,
+          "next_special_tag": "</think>",
+          "logprob": -1.9349
+        },
+        {
+          "turn_id": "parity-002",
+          "pos": 27,
+          "prev_token_id": 248069,
+          "token_id": 220,
+          "next_token_id": 248058,
+          "next_special_tag": "<tool_call>",
+          "logprob": -9.2666
+        },
+        {
+          "turn_id": "parity-002",
+          "pos": 75,
+          "prev_token_id": 198,
+          "token_id": 220,
+          "next_token_id": 248059,
+          "next_special_tag": "</tool_call>",
+          "logprob": -14.625
+        }
+      ]
+    },
+    "clean_cross_config_parity_excluding_spurious_spaces": {
+      "C1_vs_C4": {
+        "num_tokens": 3473,
+        "mean_abs_diff": 0.059804,
+        "median_abs_diff": 0.000284,
+        "p95_abs_diff": 0.243729,
+        "max_abs_diff": 5.056344,
+        "tis_weight_max": 93.014199,
+        "tis_clipped_high_frac": 0.005471,
+        "verdict": "PASS_WITH_TIS"
+      },
+      "bf16_C2_vs_C3": {
+        "num_tokens": 3473,
+        "mean_abs_diff": 0.049088,
+        "median_abs_diff": 0.000227,
+        "p95_abs_diff": 0.181305,
+        "max_abs_diff": 8.171333,
+        "tis_weight_max": 38.743276,
+        "tis_clipped_high_frac": 0.006047,
+        "verdict": "PASS_TIGHT"
+      },
+      "bf16_C1_vs_C3": {
+        "num_tokens": 3473,
+        "mean_abs_diff": 0.048045,
+        "median_abs_diff": 0.000233,
+        "p95_abs_diff": 0.181209,
+        "max_abs_diff": 3.048539,
+        "tis_weight_max": 21.084511,
+        "tis_clipped_high_frac": 0.004895,
+        "verdict": "PASS_TIGHT"
+      },
+      "fp8_C4_vs_C5": {
+        "num_tokens": 3473,
+        "mean_abs_diff": 0.05466,
+        "median_abs_diff": 0.00021,
+        "p95_abs_diff": 0.205316,
+        "max_abs_diff": 3.992784,
+        "tis_weight_max": 42.23549,
+        "tis_clipped_high_frac": 0.00691,
+        "verdict": "PASS_WITH_TIS"
+      }
+    }
+  },
+  "by_arm_breakdown": {
+    "available": false,
+    "reason": "No per-turn arm/served_name metadata found in roofline-results.json (pass --parity-fixture with turn arm metadata to stratify R1 vs R2).",
+    "groups": {}
+  },
+  "pytorch_bf16_ref": {
+    "status": "skipped",
+    "transformers_version": "5.24.1",
+    "reason": "transformers 5.24.1 < 5.26.0 required for qwen4_moe HF reference",
+    "turns_scored": 0
+  },
+  "lora_smoke": {
+    "status": "PASS",
+    "base_config_id": "C1",
+    "config": {
+      "config_id": "R5_LORA",
+      "label": "BF16 DP=2 x TP=2 + S-LoRA (r=64, max=2)",
+      "precision": "bf16",
+      "dp": 2,
+      "tp": 2,
+      "ep": false,
+      "mtp": false,
+      "num_speculative_tokens": 0,
+      "enable_lora": true,
+      "base_config_id": "C1"
+    },
+    "model_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/models/Qwen4-35B-A3B",
+    "boot_time_s": 350.58,
+    "requests_total": 2,
+    "requests_ok": 2,
+    "samples": [
+      {
+        "turn_id": "replay-000",
+        "latency_s": 1.117,
+        "text_preview": "The task is to browse the natural products database on Drugs.com. I need to find where natural products are located. The \"More...\" menu in the navigation bar likely contains additional sections includ",
+        "usage": {
+          "request_id": "req-3f7717ff94cb47fc8738be1feb707ef6",
+          "finish_reason": {
+            "type": "length"
+          },
+          "prompt_tokens": 3278,
+          "completion_tokens": 64,
+          "served_name": "qwen4-lora-smoke",
+          "latency_s": 1.0682,
+          "ttft_s": 0.5918,
+          "tpot_ms": 7.561,
+          "inflight_at_start": 1,
+          "has_logprobs": false
+        }
+      },
+      {
+        "turn_id": "replay-001",
+        "latency_s": 1.224,
+        "text_preview": "I've selected A1:A36 (the Date Time column with header). Now I need to add the Quantity column (E) to the selection. I'll hold Ctrl and select E1:E36. First Ctrl+click E1, then Shift+Ctrl+click E36 to",
+        "usage": {
+          "request_id": "req-1e4ded52a59e4938b479c5e34cf085b6",
+          "finish_reason": {
+            "type": "length"
+          },
+          "prompt_tokens": 4270,
+          "completion_tokens": 64,
+          "served_name": "qwen4-lora-smoke",
+          "latency_s": 1.186,
+          "ttft_s": 0.7097,
+          "tpot_ms": 7.561,
+          "inflight_at_start": 1,
+          "has_logprobs": false
+        }
+      }
+    ],
+    "error": null,
+    "gpu_clear_after": {
+      "cleared": true,
+      "elapsed_s": 18.39,
+      "gpu_mems_mib": []
+    }
+  }
+}

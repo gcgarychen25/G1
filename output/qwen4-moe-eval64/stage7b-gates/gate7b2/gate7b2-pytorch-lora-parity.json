@@ -1,0 +1,293 @@
+{
+  "schema_version": "stage7b_pytorch_ref_parity_v1",
+  "created_at_utc": "2026-12-07T04:49:23Z",
+  "pytorch_model_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/models/Qwen4-35B-A3B",
+  "vllm_logprobs_json": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/stage7b-gates/gate7b2-fsdp2-v2/gate7b2-m1-lora-logprobs.json",
+  "status": "ok",
+  "transformers_version": "5.26.0",
+  "reason": null,
+  "turns_scored": 4,
+  "lora_gates": {
+    "shared_backbone": {
+      "comparison": {
+        "turns_compared": 4,
+        "token_id_match_rate": 1.0,
+        "aggregate": {
+          "num_tokens": 524,
+          "tis_cap": 2.0,
+          "mean_abs_diff": 0.112538,
+          "median_abs_diff": 0.000837,
+          "p95_abs_diff": 0.410002,
+          "p99_abs_diff": 0.883337,
+          "max_abs_diff": 15.267948,
+          "mean_signed_diff": 0.05767,
+          "tis_weight_mean": 8157.03783,
+          "tis_weight_median": 1.0,
+          "tis_weight_p95": 1.442649,
+          "tis_weight_p99": 2.373383,
+          "tis_weight_max": 4273516.8898,
+          "tis_weight_min": 0.423315,
+          "tis_clipped_high_frac": 0.015267,
+          "tis_clipped_low_frac": 0.005725,
+          "tis_outside_band_frac": 0.020992,
+          "tis_clipped_weight_mean": 1.031208,
+          "verdict": "PASS_WITH_TIS"
+        },
+        "per_turn": [
+          {
+            "turn_id": "parity-000",
+            "num_tokens": 138,
+            "token_id_match_rate": 1.0,
+            "mean_abs_diff": 0.212931,
+            "p95_abs_diff": 0.449166,
+            "max_abs_diff": 15.267948,
+            "tis_clipped_high_frac": 0.028986
+          },
+          {
+            "turn_id": "parity-001",
+            "num_tokens": 131,
+            "token_id_match_rate": 1.0,
+            "mean_abs_diff": 0.057878,
+            "p95_abs_diff": 0.373975,
+            "max_abs_diff": 0.893858,
+            "tis_clipped_high_frac": 0.007634
+          },
+          {
+            "turn_id": "parity-002",
+            "num_tokens": 78,
+            "token_id_match_rate": 1.0,
+            "mean_abs_diff": 0.057113,
+            "p95_abs_diff": 0.405159,
+            "max_abs_diff": 0.859639,
+            "tis_clipped_high_frac": 0.0
+          },
+          {
+            "turn_id": "parity-003",
+            "num_tokens": 177,
+            "token_id_match_rate": 1.0,
+            "mean_abs_diff": 0.099144,
+            "p95_abs_diff": 0.41059,
+            "max_abs_diff": 2.461952,
+            "tis_clipped_high_frac": 0.016949
+          }
+        ]
+      },
+      "gate": {
+        "passed": false,
+        "status": "FAIL",
+        "thresholds": {
+          "min_token_id_match_rate": 1.0,
+          "max_mean_abs_diff": 0.1,
+          "max_tis_clipped_high_frac": 0.05
+        },
+        "checks": {
+          "turns_compared_ok": true,
+          "token_id_match_rate_ok": true,
+          "mean_abs_diff_ok": false,
+          "tis_clipped_high_frac_ok": true
+        },
+        "reasons": [
+          "mean_abs_diff=0.112538 >= threshold 0.1"
+        ],
+        "metrics": {
+          "turns_compared": 4,
+          "num_tokens": 524,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.112538,
+          "median_abs_diff": 0.000837,
+          "p95_abs_diff": 0.410002,
+          "max_abs_diff": 15.267948,
+          "tis_clipped_high_frac": 0.015267,
+          "verdict": "PASS_WITH_TIS"
+        }
+      }
+    },
+    "all_linear_moe": {
+      "comparison": {
+        "turns_compared": 4,
+        "token_id_match_rate": 1.0,
+        "aggregate": {
+          "num_tokens": 524,
+          "tis_cap": 2.0,
+          "mean_abs_diff": 0.142497,
+          "median_abs_diff": 0.000876,
+          "p95_abs_diff": 0.473409,
+          "p99_abs_diff": 1.589556,
+          "max_abs_diff": 25.379205,
+          "mean_signed_diff": 0.086792,
+          "tis_weight_mean": 200778653.098306,
+          "tis_weight_median": 1.0,
+          "tis_weight_p95": 1.409745,
+          "tis_weight_p99": 4.551492,
+          "tis_weight_max": 105208013557.99855,
+          "tis_weight_min": 0.095375,
+          "tis_clipped_high_frac": 0.020992,
+          "tis_clipped_low_frac": 0.009542,
+          "tis_outside_band_frac": 0.030534,
+          "tis_clipped_weight_mean": 1.040835,
+          "verdict": "PASS_WITH_TIS"
+        },
+        "per_turn": [
+          {
+            "turn_id": "parity-000",
+            "num_tokens": 138,
+            "token_id_match_rate": 1.0,
+            "mean_abs_diff": 0.304415,
+            "p95_abs_diff": 0.522135,
+            "max_abs_diff": 25.379205,
+            "tis_clipped_high_frac": 0.036232
+          },
+          {
+            "turn_id": "parity-001",
+            "num_tokens": 131,
+            "token_id_match_rate": 1.0,
+            "mean_abs_diff": 0.071402,
+            "p95_abs_diff": 0.447792,
+            "max_abs_diff": 1.663096,
+            "tis_clipped_high_frac": 0.022901
+          },
+          {
+            "turn_id": "parity-002",
+            "num_tokens": 78,
+            "token_id_match_rate": 1.0,
+            "mean_abs_diff": 0.047538,
+            "p95_abs_diff": 0.337011,
+            "max_abs_diff": 0.943012,
+            "tis_clipped_high_frac": 0.0
+          },
+          {
+            "turn_id": "parity-003",
+            "num_tokens": 177,
+            "token_id_match_rate": 1.0,
+            "mean_abs_diff": 0.11072,
+            "p95_abs_diff": 0.462181,
+            "max_abs_diff": 2.060042,
+            "tis_clipped_high_frac": 0.016949
+          }
+        ]
+      },
+      "gate": {
+        "passed": false,
+        "status": "FAIL",
+        "thresholds": {
+          "min_token_id_match_rate": 1.0,
+          "max_mean_abs_diff": 0.1,
+          "max_tis_clipped_high_frac": 0.05
+        },
+        "checks": {
+          "turns_compared_ok": true,
+          "token_id_match_rate_ok": true,
+          "mean_abs_diff_ok": false,
+          "tis_clipped_high_frac_ok": true
+        },
+        "reasons": [
+          "mean_abs_diff=0.142497 >= threshold 0.1"
+        ],
+        "metrics": {
+          "turns_compared": 4,
+          "num_tokens": 524,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.142497,
+          "median_abs_diff": 0.000876,
+          "p95_abs_diff": 0.473409,
+          "max_abs_diff": 25.379205,
+          "tis_clipped_high_frac": 0.020992,
+          "verdict": "PASS_WITH_TIS"
+        }
+      }
+    }
+  },
+  "pytorch_bf16_vs_vllm_base": {
+    "turns_compared": 4,
+    "token_id_match_rate": 1.0,
+    "aggregate": {
+      "num_tokens": 524,
+      "tis_cap": 2.0,
+      "mean_abs_diff": 0.100665,
+      "median_abs_diff": 0.000844,
+      "p95_abs_diff": 0.393155,
+      "p99_abs_diff": 0.938583,
+      "max_abs_diff": 12.425519,
+      "mean_signed_diff": 0.054137,
+      "tis_weight_mean": 476.479539,
+      "tis_weight_median": 1.0,
+      "tis_weight_p95": 1.366106,
+      "tis_weight_p99": 2.558202,
+      "tis_weight_max": 249077.381082,
+      "tis_weight_min": 0.471387,
+      "tis_clipped_high_frac": 0.017176,
+      "tis_clipped_low_frac": 0.003817,
+      "tis_outside_band_frac": 0.020992,
+      "tis_clipped_weight_mean": 1.031871,
+      "verdict": "PASS_WITH_TIS"
+    },
+    "per_turn": [
+      {
+        "turn_id": "parity-000",
+        "num_tokens": 138,
+        "token_id_match_rate": 1.0,
+        "mean_abs_diff": 0.184256,
+        "p95_abs_diff": 0.319569,
+        "max_abs_diff": 12.425519,
+        "tis_clipped_high_frac": 0.021739
+      },
+      {
+        "turn_id": "parity-001",
+        "num_tokens": 131,
+        "token_id_match_rate": 1.0,
+        "mean_abs_diff": 0.063164,
+        "p95_abs_diff": 0.36441,
+        "max_abs_diff": 1.725573,
+        "tis_clipped_high_frac": 0.007634
+      },
+      {
+        "turn_id": "parity-002",
+        "num_tokens": 78,
+        "token_id_match_rate": 1.0,
+        "mean_abs_diff": 0.03164,
+        "p95_abs_diff": 0.138412,
+        "max_abs_diff": 0.756685,
+        "tis_clipped_high_frac": 0.012821
+      },
+      {
+        "turn_id": "parity-003",
+        "num_tokens": 177,
+        "token_id_match_rate": 1.0,
+        "mean_abs_diff": 0.093665,
+        "p95_abs_diff": 0.429227,
+        "max_abs_diff": 1.15304,
+        "tis_clipped_high_frac": 0.022599
+      }
+    ]
+  },
+  "gate": {
+    "passed": false,
+    "status": "FAIL",
+    "thresholds": {
+      "min_token_id_match_rate": 1.0,
+      "max_mean_abs_diff": 0.1,
+      "max_tis_clipped_high_frac": 0.05
+    },
+    "checks": {
+      "turns_compared_ok": true,
+      "token_id_match_rate_ok": true,
+      "mean_abs_diff_ok": false,
+      "tis_clipped_high_frac_ok": true
+    },
+    "reasons": [
+      "mean_abs_diff=0.100665 >= threshold 0.1"
+    ],
+    "metrics": {
+      "turns_compared": 4,
+      "num_tokens": 524,
+      "token_id_match_rate": 1.0,
+      "mean_abs_diff": 0.100665,
+      "median_abs_diff": 0.000844,
+      "p95_abs_diff": 0.393155,
+      "max_abs_diff": 12.425519,
+      "tis_clipped_high_frac": 0.017176,
+      "verdict": "PASS_WITH_TIS"
+    }
+  },
+  "overall_status": "FAIL"
+}

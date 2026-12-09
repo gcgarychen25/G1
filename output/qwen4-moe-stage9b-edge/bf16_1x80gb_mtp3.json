@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "profile_name": "bf16_1x80gb_mtp3",
+  "model_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/models/Qwen4-35B-A3B-SFT-ep025-Champion",
+  "tp": 1,
+  "mtp_tokens": 3,
+  "gpu_memory_utilization": 0.96,
+  "simulated_vram_cap_gib": 76.8,
+  "max_model_len": 16384,
+  "max_num_seqs": 32,
+  "max_tokens": 256,
+  "status": "PASS",
+  "boot_seconds": 185.42,
+  "gpu0_before": {
+    "gpu0_used_mib": 0.0,
+    "gpu0_total_mib": 81920.0,
+    "gpu0_used_gib": 0.0
+  },
+  "gpu0_loaded": {
+    "gpu0_used_mib": 76601.0,
+    "gpu0_total_mib": 81920.0,
+    "gpu0_used_gib": 74.81
+  },
+  "peak_gpu0_used_gib": 76.42,
+  "ram_before": {
+    "ram_total_gib": 251.21,
+    "ram_used_gib": 30.41
+  },
+  "ram_loaded": {
+    "ram_total_gib": 251.21,
+    "ram_used_gib": 92.41
+  },
+  "ram_delta_gib": 62.53,
+  "peak_ram_used_gib": 92.94,
+  "benchmarks": {
+    "B1": {
+      "batch_size": 1,
+      "num_turns": 12,
+      "total_prompt_tokens": 49219,
+      "total_output_tokens": 1273,
+      "mean_output_tokens": 106.1,
+      "mean_turn_latency_s": 0.875,
+      "p50_turn_latency_s": 0.879,
+      "p90_turn_latency_s": 0.954,
+      "interactive_e2e_tok_per_s": 121.25,
+      "mean_ms_per_output_token_incl_prefill": 8.25
+    },
+    "B4": {
+      "batch_size": 4,
+      "num_turns": 8,
+      "total_prompt_tokens": 31818,
+      "total_output_tokens": 866,
+      "total_seconds": 3.27,
+      "aggregate_tok_per_s": 264.54,
+      "turns_per_min": 146.6
+    },
+    "B8": {
+      "batch_size": 8,
+      "num_turns": 16,
+      "total_prompt_tokens": 68128,
+      "total_output_tokens": 1423,
+      "total_seconds": 6.18,
+      "aggregate_tok_per_s": 230.34,
+      "turns_per_min": 155.4
+    }
+  }
+}

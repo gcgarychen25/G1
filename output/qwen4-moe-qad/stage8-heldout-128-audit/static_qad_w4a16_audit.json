@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "model_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8_sft_ep025_static_qad_g64/export_w4a16_g64",
+  "source_jsonl": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/data/stage8_heldout_128.jsonl",
+  "out_jsonl": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8-heldout-128-audit/static_qad_w4a16_rollouts.jsonl",
+  "tp": 4,
+  "mtp_tokens": 3,
+  "temperature": 0.0,
+  "top_p": 1.0,
+  "max_tokens": 1024,
+  "boot_seconds": 126.86,
+  "gen_seconds": 27.78,
+  "num_turns_generated": 128,
+  "total_output_tokens": 13791,
+  "mean_output_tokens": 107.74,
+  "aggregate_tok_per_s": 496.44,
+  "closed_think_count": 128,
+  "closed_think_rate_pct": 100.0,
+  "valid_tool_call_count": 119,
+  "valid_tool_call_rate_pct": 92.97,
+  "loop_collapse_count": 3,
+  "loop_collapse_rate_pct": 2.34,
+  "mean_think_tokens": 41.44,
+  "mean_repeated_ngram_frac": 0.03055,
+  "per_domain": {
+    "chrome": {
+      "turns": 14,
+      "valid_tool": 14,
+      "loop_collapse": 0
+    },
+    "gimp": {
+      "turns": 13,
+      "valid_tool": 11,
+      "loop_collapse": 0
+    },
+    "libreoffice_calc": {
+      "turns": 12,
+      "valid_tool": 12,
+      "loop_collapse": 1
+    },
+    "libreoffice_impress": {
+      "turns": 12,
+      "valid_tool": 10,
+      "loop_collapse": 0
+    },
+    "libreoffice_writer": {
+      "turns": 13,
+      "valid_tool": 13,
+      "loop_collapse": 2
+    },
+    "multi_apps": {
+      "turns": 12,
+      "valid_tool": 12,
+      "loop_collapse": 0
+    },
+    "os": {
+      "turns": 13,
+      "valid_tool": 12,
+      "loop_collapse": 0
+    },
+    "thunderbird": {
+      "turns": 13,
+      "valid_tool": 13,
+      "loop_collapse": 0
+    },
+    "vlc": {
+      "turns": 13,
+      "valid_tool": 11,
+      "loop_collapse": 0
+    },
+    "vs_code": {
+      "turns": 13,
+      "valid_tool": 11,
+      "loop_collapse": 0
+    }
+  }
+}

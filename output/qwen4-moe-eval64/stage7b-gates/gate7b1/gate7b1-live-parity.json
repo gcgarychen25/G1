@@ -1,0 +1,280 @@
+{
+  "schema_version": "stage7b_live_parity_gate_v1",
+  "created_at_utc": "2026-12-07T02:50:25Z",
+  "endpoint": "http://127.0.0.1:18500",
+  "parity_fixture": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/r4_r5/fixtures/parity-fixture-16-exact.json",
+  "server_health": {
+    "status": "ok",
+    "served_name": "m1-7b1-rep0",
+    "model": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/models/Qwen4-35B-A3B",
+    "tp": 2,
+    "ep": false,
+    "mtp_tokens": 3,
+    "enable_lora": false,
+    "enable_return_routed_experts": false,
+    "active_adapter": "base",
+    "active_adapter_path": null,
+    "active_adapter_int_id": null,
+    "registered_adapters": [
+      "base"
+    ],
+    "inflight": 0
+  },
+  "overall_status": "PASS",
+  "gate_7b1_prefill_vs_live_decode": {
+    "gate": {
+      "passed": true,
+      "status": "PASS",
+      "thresholds": {
+        "min_token_id_match_rate": 1.0,
+        "max_mean_abs_diff": 0.1,
+        "max_tis_clipped_high_frac": 0.05
+      },
+      "checks": {
+        "turns_compared_ok": true,
+        "token_id_match_rate_ok": true,
+        "mean_abs_diff_ok": true,
+        "tis_clipped_high_frac_ok": true
+      },
+      "reasons": [],
+      "metrics": {
+        "turns_compared": 16,
+        "num_tokens": 3541,
+        "token_id_match_rate": 1.0,
+        "mean_abs_diff": 0.082082,
+        "median_abs_diff": 0.000372,
+        "p95_abs_diff": 0.310536,
+        "max_abs_diff": 23.273438,
+        "tis_clipped_high_frac": 0.000282,
+        "verdict": "PASS_WITH_TIS"
+      }
+    },
+    "scoring_meta": {
+      "turns_requested": 16,
+      "turns_scored": 16,
+      "used_exact_token_ids": 16,
+      "fallback_text_count": 0,
+      "routed_experts_captured_turns": 0,
+      "errors": []
+    },
+    "comparison": {
+      "turns_compared": 16,
+      "token_id_match_rate": 1.0,
+      "aggregate": {
+        "num_tokens": 3541,
+        "tis_cap": 2.0,
+        "mean_abs_diff": 0.082082,
+        "median_abs_diff": 0.000372,
+        "p95_abs_diff": 0.310536,
+        "p99_abs_diff": 1.097555,
+        "max_abs_diff": 23.273438,
+        "mean_signed_diff": -0.047553,
+        "tis_weight_mean": 0.984383,
+        "tis_weight_median": 1.0,
+        "tis_weight_p95": 1.124615,
+        "tis_weight_p99": 1.369035,
+        "tis_weight_max": 2.035401,
+        "tis_weight_min": 0.0,
+        "tis_clipped_high_frac": 0.000282,
+        "tis_clipped_low_frac": 0.01638,
+        "tis_outside_band_frac": 0.016662,
+        "tis_clipped_weight_mean": 0.984373,
+        "verdict": "PASS_WITH_TIS"
+      },
+      "per_turn": [
+        {
+          "turn_id": "parity-000",
+          "num_tokens": 138,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.27665,
+          "p95_abs_diff": 0.377532,
+          "max_abs_diff": 23.273438,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-001",
+          "num_tokens": 131,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.062751,
+          "p95_abs_diff": 0.298712,
+          "max_abs_diff": 1.206205,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-002",
+          "num_tokens": 78,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.049894,
+          "p95_abs_diff": 0.315482,
+          "max_abs_diff": 1.055413,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-003",
+          "num_tokens": 177,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.113352,
+          "p95_abs_diff": 0.531468,
+          "max_abs_diff": 2.028206,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-004",
+          "num_tokens": 62,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.025829,
+          "p95_abs_diff": 0.218342,
+          "max_abs_diff": 0.461394,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-005",
+          "num_tokens": 99,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.107399,
+          "p95_abs_diff": 0.345519,
+          "max_abs_diff": 2.664134,
+          "tis_clipped_high_frac": 0.010101
+        },
+        {
+          "turn_id": "parity-006",
+          "num_tokens": 129,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.117652,
+          "p95_abs_diff": 0.490068,
+          "max_abs_diff": 5.393525,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-007",
+          "num_tokens": 246,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.038387,
+          "p95_abs_diff": 0.211604,
+          "max_abs_diff": 2.774279,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-008",
+          "num_tokens": 647,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.082424,
+          "p95_abs_diff": 0.332703,
+          "max_abs_diff": 1.904228,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-009",
+          "num_tokens": 105,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.086315,
+          "p95_abs_diff": 0.402278,
+          "max_abs_diff": 0.865133,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-010",
+          "num_tokens": 588,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.082073,
+          "p95_abs_diff": 0.30696,
+          "max_abs_diff": 3.646752,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-011",
+          "num_tokens": 70,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.071849,
+          "p95_abs_diff": 0.040069,
+          "max_abs_diff": 3.515455,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-012",
+          "num_tokens": 139,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.04545,
+          "p95_abs_diff": 0.200333,
+          "max_abs_diff": 2.203407,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-013",
+          "num_tokens": 352,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.045378,
+          "p95_abs_diff": 0.175725,
+          "max_abs_diff": 6.054564,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-014",
+          "num_tokens": 508,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.069975,
+          "p95_abs_diff": 0.180473,
+          "max_abs_diff": 18.831191,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-015",
+          "num_tokens": 72,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.137894,
+          "p95_abs_diff": 0.288168,
+          "max_abs_diff": 3.808513,
+          "tis_clipped_high_frac": 0.0
+        }
+      ]
+    },
+    "by_arm_breakdown": {
+      "available": true,
+      "reason": null,
+      "groups": {
+        "R1": {
+          "turns": 7,
+          "turn_ids": [
+            "parity-000",
+            "parity-002",
+            "parity-004",
+            "parity-006",
+            "parity-010",
+            "parity-011",
+            "parity-015"
+          ],
+          "num_tokens": 1137,
+          "weighted_token_id_match_rate": 1.0,
+          "weighted_mean_abs_diff": 0.107357,
+          "max_abs_diff": 23.273438,
+          "weighted_tis_clipped_high_frac": 0.0
+        },
+        "R2": {
+          "turns": 9,
+          "turn_ids": [
+            "parity-001",
+            "parity-003",
+            "parity-005",
+            "parity-007",
+            "parity-008",
+            "parity-009",
+            "parity-012",
+            "parity-013",
+            "parity-014"
+          ],
+          "num_tokens": 2404,
+          "weighted_token_id_match_rate": 1.0,
+          "weighted_mean_abs_diff": 0.070128,
+          "max_abs_diff": 18.831191,
+          "weighted_tis_clipped_high_frac": 0.000416
+        }
+      }
+    }
+  },
+  "routed_experts_r3_check": null,
+  "pytorch_bf16_ref": null,
+  "gate_7b2_lora_parity": {
+    "adapters": {},
+    "shared_backbone_vs_all_linear_moe": null
+  }
+}

@@ -1,0 +1,19 @@
+# Qwen4-35B-A3B desktop.use — native 1920x1080 screenshot, image_max=1, fold_size=1, <think> ON.
+# Uses `agent_id: "qwen3_5"` + `extra_tools: ["response", "terminate"]` for strict apples-to-apples
+# protocol & parser parity with G1's Stage 1-6 Qwen3.5-4B eval64/eval328 benchmarks and Stage 4A
+# Qwen3.8-Flash-Next runs (same XML <tool_call><function=...><parameter=...>...</parameter></function></tool_call>
+# wire format; Qwen4 reasoning_effort="high" header is injected server-side by serve_qwen4_vllm.py).
+agent_id: "qwen3_5"
+agent_kwargs:
+  sampling_kwargs:
+    temperature: 0.0
+  enable_thinking: true
+  protocol_kwargs:
+    history_n: 100
+    image_max: 1
+    fold_size: 1
+
+env_kwargs:
+  max_steps: 30
+  loop_detect: 5
+  extra_tools: ["response", "terminate"]

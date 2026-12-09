@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2026-12-09T09:35:41Z",
+  "backend": "llama_cpp_gguf",
+  "model_id": "Qwen/Qwen4-35B-A3B",
+  "source_export_dir": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8_sft_ep025_static_qad_g64/export_w4a16_g64",
+  "source_grid": {
+    "bits": 4,
+    "group_size": 64,
+    "mode": "affine"
+  },
+  "recommended_gguf_quant": "Q4_K_M",
+  "tensor_type_overrides": [
+    {
+      "pattern": "blk\\.\\d+\\.ffn_gate_inp\\.weight",
+      "dtype": "bf16",
+      "reason": "MoE router gate (HARD BF16 invariant)"
+    },
+    {
+      "pattern": "blk\\.\\d+\\.attn_.*",
+      "dtype": "bf16",
+      "reason": "Full QSA attention projections"
+    },
+    {
+      "pattern": "blk\\.\\d+\\.ssm_.*",
+      "dtype": "bf16",
+      "reason": "Gated DeltaNet linear attention layers"
+    },
+    {
+      "pattern": "blk\\.\\d+\\.ffn_.*_shexp\\.weight",
+      "dtype": "bf16",
+      "reason": "Always-on MoE shared expert"
+    },
+    {
+      "pattern": "output\\.weight",
+      "dtype": "bf16",
+      "reason": "LM head output projection"
+    },
+    {
+      "pattern": "mmproj\\..*",
+      "dtype": "bf16",
+      "reason": "Vision encoder / mmproj (HARD BF16 invariant)"
+    }
+  ],
+  "outputs": {
+    "intermediate_bf16_gguf": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8-heldout-128-audit/edge_bundles/static_qad_w4a16/qwen4-35b-a3b-bf16-stage8-g64.gguf",
+    "quantized_gguf": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8-heldout-128-audit/edge_bundles/static_qad_w4a16/qwen4-35b-a3b-qad-w4a16-g64.Q4_K_M.gguf"
+  },
+  "conversion_steps": [
+    {
+      "step": "1_convert_dequantized_hf_to_bf16_gguf",
+      "command": "python convert_hf_to_gguf.py /pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8_sft_ep025_static_qad_g64/export_w4a16_g64 --outfile /pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8-heldout-128-audit/edge_bundles/static_qad_w4a16/qwen4-35b-a3b-bf16-stage8-g64.gguf --outtype bf16",
+      "notes": "First materialize Stage 8 QAD weights in HF layout (or unpack W4A16 routed experts to BF16 before GGUF conversion if llama.cpp lacks direct Marlin-packed import)."
+    },
+    {
+      "step": "2_mixed_precision_gguf_quantize",
+      "command": "llama-quantize --tensor-type 'blk\\.\\d+\\.ffn_gate_inp\\.weight=bf16' --tensor-type 'blk\\.\\d+\\.attn_.*=bf16' --tensor-type 'blk\\.\\d+\\.ssm_.*=bf16' --tensor-type 'blk\\.\\d+\\.ffn_.*_shexp\\.weight=bf16' --tensor-type 'output\\.weight=bf16' --tensor-type 'mmproj\\..*=bf16' /pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8-heldout-128-audit/edge_bundles/static_qad_w4a16/qwen4-35b-a3b-bf16-stage8-g64.gguf /pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8-heldout-128-audit/edge_bundles/static_qad_w4a16/qwen4-35b-a3b-qad-w4a16-g64.Q4_K_M.gguf Q4_K_M",
+      "notes": "Quantizes routed MoE experts to Q4_K_M while keeping Vision, Router, DeltaNet, QSA, Shared Expert, and LM Head in BF16."
+    },
+    {
+      "step": "3_special_token_and_think_smoke_verify",
+      "command": "llama-cli -m /pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8-heldout-128-audit/edge_bundles/static_qad_w4a16/qwen4-35b-a3b-qad-w4a16-g64.Q4_K_M.gguf -ngl 99 -c 32768 --temp 0.0 --special -n 256 -p '<|im_start|>system\\nReasoning effort is set to high.<|im_end|>\\n<|im_start|>user\\nPing.<|im_end|>\\n<|im_start|>assistant\\n<think>'",
+      "notes": "Verify --special preserves <think>, </think>, <tool_call>, and </tool_call> without EOS leakage."
+    }
+  ],
+  "parity_notes": [
+    "Stage 8 QAD locks an affine W4A16 group_size=64 grid with 0-ULP forward parity to vLLM Marlin (compressed-tensors) and Apple Silicon MLX mx.quantize (biases = -zeros * scales).",
+    "GGUF Q4_K_M uses super-block quantization (256-element super-blocks with 6-bit sub-block scales); after converting to GGUF, re-verify <think> loop-collapse rate and eval64 >= 95% BF16 retention before shipping."
+  ],
+  "footprint_qwen4_full_scale": {
+    "gpu_gib": 24.6,
+    "ple_ram_gib": 10.74
+  }
+}

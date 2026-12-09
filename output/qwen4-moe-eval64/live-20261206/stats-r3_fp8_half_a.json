@@ -1,0 +1,1 @@
+{"served_name":"r3_fp8_half_a","gpu":"all","inflight":0,"peak_inflight":32,"mean_inflight_at_start":9.205,"total_reqs":410,"total_prompt_tok":2604100,"total_gen_tok":139817,"mean_ttft_s":0.6771,"mean_tpot_ms":21.256,"recorded_turns":410,"uptime_s":782.5}

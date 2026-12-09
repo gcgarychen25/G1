@@ -1,0 +1,386 @@
+{
+  "schema_version": 1,
+  "reference": "bf16_champion",
+  "models": [
+    {
+      "name": "bf16_champion",
+      "num_turns": 128,
+      "loop_collapse_count": 2,
+      "loop_collapse_rate_pct": 1.56,
+      "closed_think_rate_pct": 99.22,
+      "valid_tool_call_count": 118,
+      "valid_tool_call_rate_pct": 92.19,
+      "action_match_vs_bf16_count": 118,
+      "action_match_vs_bf16_pct": 100.0,
+      "exact_call_match_vs_bf16_count": 118,
+      "exact_call_match_vs_bf16_pct": 100.0,
+      "coord_pairs_evaluated": 72,
+      "coord_median_l2": 0.0,
+      "coord_mean_l2": 0.0,
+      "coord_within_25_pct": 100.0,
+      "coord_within_50_pct": 100.0,
+      "mean_output_tokens": 110.11,
+      "per_domain": {
+        "chrome": {
+          "turns": 14,
+          "loop_collapse": 0,
+          "valid_tool": 14,
+          "action_match": 14,
+          "exact_match": 14
+        },
+        "gimp": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 11,
+          "action_match": 11,
+          "exact_match": 11
+        },
+        "libreoffice_calc": {
+          "turns": 12,
+          "loop_collapse": 1,
+          "valid_tool": 12,
+          "action_match": 12,
+          "exact_match": 12
+        },
+        "libreoffice_impress": {
+          "turns": 12,
+          "loop_collapse": 0,
+          "valid_tool": 10,
+          "action_match": 10,
+          "exact_match": 10
+        },
+        "libreoffice_writer": {
+          "turns": 13,
+          "loop_collapse": 1,
+          "valid_tool": 13,
+          "action_match": 13,
+          "exact_match": 13
+        },
+        "multi_apps": {
+          "turns": 12,
+          "loop_collapse": 0,
+          "valid_tool": 12,
+          "action_match": 12,
+          "exact_match": 12
+        },
+        "os": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 11,
+          "action_match": 11,
+          "exact_match": 11
+        },
+        "thunderbird": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 13,
+          "action_match": 13,
+          "exact_match": 13
+        },
+        "vlc": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 9,
+          "action_match": 9,
+          "exact_match": 9
+        },
+        "vs_code": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 13,
+          "action_match": 13,
+          "exact_match": 13
+        }
+      },
+      "aggregate_tok_per_s": 472.32,
+      "mean_think_tokens": 42.14,
+      "boot_seconds": 274.19,
+      "gen_seconds": 29.84
+    },
+    {
+      "name": "ptq_w4a16",
+      "num_turns": 128,
+      "loop_collapse_count": 5,
+      "loop_collapse_rate_pct": 3.91,
+      "closed_think_rate_pct": 100.0,
+      "valid_tool_call_count": 117,
+      "valid_tool_call_rate_pct": 91.41,
+      "action_match_vs_bf16_count": 108,
+      "action_match_vs_bf16_pct": 91.53,
+      "exact_call_match_vs_bf16_count": 67,
+      "exact_call_match_vs_bf16_pct": 56.78,
+      "coord_pairs_evaluated": 67,
+      "coord_median_l2": 0.0,
+      "coord_mean_l2": 11.06,
+      "coord_within_25_pct": 92.54,
+      "coord_within_50_pct": 92.54,
+      "mean_output_tokens": 110.73,
+      "per_domain": {
+        "chrome": {
+          "turns": 14,
+          "loop_collapse": 0,
+          "valid_tool": 14,
+          "action_match": 14,
+          "exact_match": 7
+        },
+        "gimp": {
+          "turns": 13,
+          "loop_collapse": 1,
+          "valid_tool": 11,
+          "action_match": 10,
+          "exact_match": 6
+        },
+        "libreoffice_calc": {
+          "turns": 12,
+          "loop_collapse": 2,
+          "valid_tool": 12,
+          "action_match": 11,
+          "exact_match": 8
+        },
+        "libreoffice_impress": {
+          "turns": 12,
+          "loop_collapse": 1,
+          "valid_tool": 10,
+          "action_match": 9,
+          "exact_match": 7
+        },
+        "libreoffice_writer": {
+          "turns": 13,
+          "loop_collapse": 1,
+          "valid_tool": 13,
+          "action_match": 11,
+          "exact_match": 7
+        },
+        "multi_apps": {
+          "turns": 12,
+          "loop_collapse": 0,
+          "valid_tool": 12,
+          "action_match": 11,
+          "exact_match": 7
+        },
+        "os": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 10,
+          "action_match": 9,
+          "exact_match": 5
+        },
+        "thunderbird": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 13,
+          "action_match": 11,
+          "exact_match": 5
+        },
+        "vlc": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 9,
+          "action_match": 9,
+          "exact_match": 8
+        },
+        "vs_code": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 13,
+          "action_match": 13,
+          "exact_match": 7
+        }
+      },
+      "aggregate_tok_per_s": 498.17,
+      "mean_think_tokens": 41.42,
+      "boot_seconds": 112.45,
+      "gen_seconds": 28.45
+    },
+    {
+      "name": "static_qad_w4a16",
+      "num_turns": 128,
+      "loop_collapse_count": 3,
+      "loop_collapse_rate_pct": 2.34,
+      "closed_think_rate_pct": 100.0,
+      "valid_tool_call_count": 119,
+      "valid_tool_call_rate_pct": 92.97,
+      "action_match_vs_bf16_count": 105,
+      "action_match_vs_bf16_pct": 88.98,
+      "exact_call_match_vs_bf16_count": 66,
+      "exact_call_match_vs_bf16_pct": 55.93,
+      "coord_pairs_evaluated": 68,
+      "coord_median_l2": 0.0,
+      "coord_mean_l2": 23.64,
+      "coord_within_25_pct": 94.12,
+      "coord_within_50_pct": 94.12,
+      "mean_output_tokens": 107.74,
+      "per_domain": {
+        "chrome": {
+          "turns": 14,
+          "loop_collapse": 0,
+          "valid_tool": 14,
+          "action_match": 14,
+          "exact_match": 11
+        },
+        "gimp": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 11,
+          "action_match": 9,
+          "exact_match": 5
+        },
+        "libreoffice_calc": {
+          "turns": 12,
+          "loop_collapse": 1,
+          "valid_tool": 12,
+          "action_match": 11,
+          "exact_match": 6
+        },
+        "libreoffice_impress": {
+          "turns": 12,
+          "loop_collapse": 0,
+          "valid_tool": 10,
+          "action_match": 10,
+          "exact_match": 8
+        },
+        "libreoffice_writer": {
+          "turns": 13,
+          "loop_collapse": 2,
+          "valid_tool": 13,
+          "action_match": 10,
+          "exact_match": 6
+        },
+        "multi_apps": {
+          "turns": 12,
+          "loop_collapse": 0,
+          "valid_tool": 12,
+          "action_match": 10,
+          "exact_match": 6
+        },
+        "os": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 12,
+          "action_match": 9,
+          "exact_match": 6
+        },
+        "thunderbird": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 13,
+          "action_match": 12,
+          "exact_match": 6
+        },
+        "vlc": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 11,
+          "action_match": 9,
+          "exact_match": 6
+        },
+        "vs_code": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 11,
+          "action_match": 11,
+          "exact_match": 6
+        }
+      },
+      "aggregate_tok_per_s": 496.44,
+      "mean_think_tokens": 41.44,
+      "boot_seconds": 126.86,
+      "gen_seconds": 27.78
+    },
+    {
+      "name": "onpolicy_qad_w4a16",
+      "num_turns": 128,
+      "loop_collapse_count": 2,
+      "loop_collapse_rate_pct": 1.56,
+      "closed_think_rate_pct": 99.22,
+      "valid_tool_call_count": 118,
+      "valid_tool_call_rate_pct": 92.19,
+      "action_match_vs_bf16_count": 107,
+      "action_match_vs_bf16_pct": 90.68,
+      "exact_call_match_vs_bf16_count": 72,
+      "exact_call_match_vs_bf16_pct": 61.02,
+      "coord_pairs_evaluated": 67,
+      "coord_median_l2": 0.0,
+      "coord_mean_l2": 6.58,
+      "coord_within_25_pct": 94.03,
+      "coord_within_50_pct": 94.03,
+      "mean_output_tokens": 109.32,
+      "per_domain": {
+        "chrome": {
+          "turns": 14,
+          "loop_collapse": 0,
+          "valid_tool": 14,
+          "action_match": 13,
+          "exact_match": 11
+        },
+        "gimp": {
+          "turns": 13,
+          "loop_collapse": 1,
+          "valid_tool": 11,
+          "action_match": 10,
+          "exact_match": 5
+        },
+        "libreoffice_calc": {
+          "turns": 12,
+          "loop_collapse": 1,
+          "valid_tool": 12,
+          "action_match": 11,
+          "exact_match": 7
+        },
+        "libreoffice_impress": {
+          "turns": 12,
+          "loop_collapse": 0,
+          "valid_tool": 10,
+          "action_match": 10,
+          "exact_match": 8
+        },
+        "libreoffice_writer": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 13,
+          "action_match": 10,
+          "exact_match": 6
+        },
+        "multi_apps": {
+          "turns": 12,
+          "loop_collapse": 0,
+          "valid_tool": 12,
+          "action_match": 10,
+          "exact_match": 9
+        },
+        "os": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 12,
+          "action_match": 10,
+          "exact_match": 6
+        },
+        "thunderbird": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 13,
+          "action_match": 12,
+          "exact_match": 7
+        },
+        "vlc": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 9,
+          "action_match": 9,
+          "exact_match": 7
+        },
+        "vs_code": {
+          "turns": 13,
+          "loop_collapse": 0,
+          "valid_tool": 12,
+          "action_match": 12,
+          "exact_match": 6
+        }
+      },
+      "aggregate_tok_per_s": 492.02,
+      "mean_think_tokens": 42.47,
+      "boot_seconds": 132.66,
+      "gen_seconds": 28.44
+    }
+  ]
+}

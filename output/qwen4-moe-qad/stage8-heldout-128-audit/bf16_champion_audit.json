@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "model_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/models/Qwen4-35B-A3B-SFT-ep025-Champion",
+  "source_jsonl": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/data/stage8_heldout_128.jsonl",
+  "out_jsonl": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8-heldout-128-audit/bf16_champion_rollouts.jsonl",
+  "tp": 4,
+  "mtp_tokens": 3,
+  "temperature": 0.0,
+  "top_p": 1.0,
+  "max_tokens": 1024,
+  "boot_seconds": 274.19,
+  "gen_seconds": 29.84,
+  "num_turns_generated": 128,
+  "total_output_tokens": 14094,
+  "mean_output_tokens": 110.11,
+  "aggregate_tok_per_s": 472.32,
+  "closed_think_count": 127,
+  "closed_think_rate_pct": 99.22,
+  "valid_tool_call_count": 118,
+  "valid_tool_call_rate_pct": 92.19,
+  "loop_collapse_count": 2,
+  "loop_collapse_rate_pct": 1.56,
+  "mean_think_tokens": 42.14,
+  "mean_repeated_ngram_frac": 0.02911,
+  "per_domain": {
+    "chrome": {
+      "turns": 14,
+      "valid_tool": 14,
+      "loop_collapse": 0
+    },
+    "gimp": {
+      "turns": 13,
+      "valid_tool": 11,
+      "loop_collapse": 0
+    },
+    "libreoffice_calc": {
+      "turns": 12,
+      "valid_tool": 12,
+      "loop_collapse": 1
+    },
+    "libreoffice_impress": {
+      "turns": 12,
+      "valid_tool": 10,
+      "loop_collapse": 0
+    },
+    "libreoffice_writer": {
+      "turns": 13,
+      "valid_tool": 13,
+      "loop_collapse": 1
+    },
+    "multi_apps": {
+      "turns": 12,
+      "valid_tool": 12,
+      "loop_collapse": 0
+    },
+    "os": {
+      "turns": 13,
+      "valid_tool": 11,
+      "loop_collapse": 0
+    },
+    "thunderbird": {
+      "turns": 13,
+      "valid_tool": 13,
+      "loop_collapse": 0
+    },
+    "vlc": {
+      "turns": 13,
+      "valid_tool": 9,
+      "loop_collapse": 0
+    },
+    "vs_code": {
+      "turns": 13,
+      "valid_tool": 13,
+      "loop_collapse": 0
+    }
+  }
+}

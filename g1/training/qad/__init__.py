@@ -1,0 +1,56 @@
+"""Stage 8 Mixed-Precision 4-Bit On-Policy QAD quantization grid and distillation objectives."""
+from __future__ import annotations
+
+from .qad_objective import (
+    VALID_QAD_ARMS,
+    VALID_QAD_LOSSES,
+    HybridRKLJSDLoss,
+    QADConfig,
+    ReverseKLLoss,
+    TeacherTopKTargets,
+    TopKTailJSDLoss,
+    TurnLossOutput,
+    aggregate_episode_then_turn,
+    build_distill_loss,
+    build_qad_distill_loss,
+    compute_qad_turn_loss,
+    compute_repetition_loop_metrics,
+    pack_teacher_topk,
+)
+from .quant_grid import (
+    ALLOWED_GROUP_SIZES,
+    FakeQuantW4A16Linear,
+    MixedPrecisionGridConfig,
+    QuantLayerClass,
+    classify_qwen4_quant_layer,
+    dequantize_w4a16_affine,
+    estimate_mixed_precision_footprint,
+    fake_quantize_w4a16_ste,
+    pack_w4a16_affine,
+)
+
+__all__ = [
+    "ALLOWED_GROUP_SIZES",
+    "VALID_QAD_ARMS",
+    "VALID_QAD_LOSSES",
+    "MixedPrecisionGridConfig",
+    "QuantLayerClass",
+    "classify_qwen4_quant_layer",
+    "pack_w4a16_affine",
+    "dequantize_w4a16_affine",
+    "fake_quantize_w4a16_ste",
+    "FakeQuantW4A16Linear",
+    "estimate_mixed_precision_footprint",
+    "QADConfig",
+    "HybridRKLJSDLoss",
+    "build_qad_distill_loss",
+    "compute_qad_turn_loss",
+    "compute_repetition_loop_metrics",
+    "TeacherTopKTargets",
+    "TurnLossOutput",
+    "TopKTailJSDLoss",
+    "ReverseKLLoss",
+    "build_distill_loss",
+    "pack_teacher_topk",
+    "aggregate_episode_then_turn",
+]

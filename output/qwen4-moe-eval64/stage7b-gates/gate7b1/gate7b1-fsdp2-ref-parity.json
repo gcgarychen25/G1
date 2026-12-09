@@ -1,0 +1,138 @@
+{
+  "schema_version": "stage7b_pytorch_ref_parity_v1",
+  "created_at_utc": "2026-12-07T03:17:39Z",
+  "pytorch_model_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/models/Qwen4-35B-A3B",
+  "vllm_logprobs_json": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/stage7b-gates/gate7b1-exact/gate7b1-m1-logprobs.json",
+  "status": "ok",
+  "transformers_version": "5.26.0",
+  "reason": null,
+  "turns_scored": 8,
+  "lora_gates": {},
+  "pytorch_bf16_vs_vllm_base": {
+    "turns_compared": 8,
+    "token_id_match_rate": 1.0,
+    "aggregate": {
+      "num_tokens": 1060,
+      "tis_cap": 2.0,
+      "mean_abs_diff": 0.098033,
+      "median_abs_diff": 0.000141,
+      "p95_abs_diff": 0.403527,
+      "p99_abs_diff": 1.212311,
+      "max_abs_diff": 23.291102,
+      "mean_signed_diff": 0.042168,
+      "tis_weight_mean": 12299606.167813,
+      "tis_weight_median": 1.0,
+      "tis_weight_p95": 1.290099,
+      "tis_weight_p99": 2.944432,
+      "tis_weight_max": 13037581309.957937,
+      "tis_weight_min": 0.174253,
+      "tis_clipped_high_frac": 0.018868,
+      "tis_clipped_low_frac": 0.003774,
+      "tis_outside_band_frac": 0.022642,
+      "tis_clipped_weight_mean": 1.021886,
+      "verdict": "PASS_WITH_TIS"
+    },
+    "per_turn": [
+      {
+        "turn_id": "parity-000",
+        "num_tokens": 138,
+        "token_id_match_rate": 1.0,
+        "mean_abs_diff": 0.261677,
+        "p95_abs_diff": 0.366313,
+        "max_abs_diff": 23.291102,
+        "tis_clipped_high_frac": 0.021739
+      },
+      {
+        "turn_id": "parity-001",
+        "num_tokens": 131,
+        "token_id_match_rate": 1.0,
+        "mean_abs_diff": 0.066659,
+        "p95_abs_diff": 0.319996,
+        "max_abs_diff": 1.301576,
+        "tis_clipped_high_frac": 0.015267
+      },
+      {
+        "turn_id": "parity-002",
+        "num_tokens": 78,
+        "token_id_match_rate": 1.0,
+        "mean_abs_diff": 0.044767,
+        "p95_abs_diff": 0.268665,
+        "max_abs_diff": 0.963995,
+        "tis_clipped_high_frac": 0.012821
+      },
+      {
+        "turn_id": "parity-003",
+        "num_tokens": 177,
+        "token_id_match_rate": 1.0,
+        "mean_abs_diff": 0.126908,
+        "p95_abs_diff": 0.533825,
+        "max_abs_diff": 1.995497,
+        "tis_clipped_high_frac": 0.039548
+      },
+      {
+        "turn_id": "parity-004",
+        "num_tokens": 62,
+        "token_id_match_rate": 1.0,
+        "mean_abs_diff": 0.025727,
+        "p95_abs_diff": 0.21757,
+        "max_abs_diff": 0.395221,
+        "tis_clipped_high_frac": 0.0
+      },
+      {
+        "turn_id": "parity-005",
+        "num_tokens": 99,
+        "token_id_match_rate": 1.0,
+        "mean_abs_diff": 0.11573,
+        "p95_abs_diff": 0.413217,
+        "max_abs_diff": 2.794742,
+        "tis_clipped_high_frac": 0.040404
+      },
+      {
+        "turn_id": "parity-006",
+        "num_tokens": 129,
+        "token_id_match_rate": 1.0,
+        "mean_abs_diff": 0.096471,
+        "p95_abs_diff": 0.48493,
+        "max_abs_diff": 2.162303,
+        "tis_clipped_high_frac": 0.015504
+      },
+      {
+        "turn_id": "parity-007",
+        "num_tokens": 246,
+        "token_id_match_rate": 1.0,
+        "mean_abs_diff": 0.030972,
+        "p95_abs_diff": 0.189095,
+        "max_abs_diff": 0.975026,
+        "tis_clipped_high_frac": 0.004065
+      }
+    ]
+  },
+  "gate": {
+    "passed": true,
+    "status": "PASS",
+    "thresholds": {
+      "min_token_id_match_rate": 1.0,
+      "max_mean_abs_diff": 0.1,
+      "max_tis_clipped_high_frac": 0.05
+    },
+    "checks": {
+      "turns_compared_ok": true,
+      "token_id_match_rate_ok": true,
+      "mean_abs_diff_ok": true,
+      "tis_clipped_high_frac_ok": true
+    },
+    "reasons": [],
+    "metrics": {
+      "turns_compared": 8,
+      "num_tokens": 1060,
+      "token_id_match_rate": 1.0,
+      "mean_abs_diff": 0.098033,
+      "median_abs_diff": 0.000141,
+      "p95_abs_diff": 0.403527,
+      "max_abs_diff": 23.291102,
+      "tis_clipped_high_frac": 0.018868,
+      "verdict": "PASS_WITH_TIS"
+    }
+  },
+  "overall_status": "PASS"
+}

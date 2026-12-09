@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "updated_at_utc": "2026-12-09T04:01:23Z",
+  "num_tracked_tasks": 51,
+  "history": {
+    "g1_ma_bridge_calc_csv_merge_warehouse_append_0001": [
+      0.25
+    ],
+    "g1_ma_bridge_chrome_html_csv_bakery_menu_0001": [
+      0.5,
+      0.5,
+      0.25,
+      0.0
+    ],
+    "g1_ma_bridge_chrome_html_csv_observatory_log_0001": [
+      0.0
+    ],
+    "g1_ma_bridge_writer_json_docx_fleet_json_0001": [
+      0.25,
+      0.5,
+      0.25,
+      0.5
+    ],
+    "g1_ma_bridge_writer_merge_txt_concert_notes_0001": [
+      0.0
+    ],
+    "g1_ma_bridge_writer_merge_txt_field_notes_0001": [
+      0.25
+    ],
+    "g1_ma_bridge_writer_merge_txt_museum_tour_0001": [
+      0.0
+    ],
+    "synth_apps_multi_check_list_uniq_users_0001": [
+      0.75,
+      1.0
+    ],
+    "synth_apps_multi_compare_pdfs_extract_first_page_pix2pix_0001": [
+      1.0
+    ],
+    "synth_apps_multi_topic_energy_photo_to_pptx_0002": [
+      1.0
+    ],
+    "synth_apps_multi_topic_food_photo_to_docx_0001": [
+      0.75,
+      1.0,
+      0.75
+    ],
+    "synth_apps_multi_topic_space_photo_gallery_4_0002": [
+      0.5,
+      0.75,
+      0.75,
+      0.5
+    ],
+    "synth_apps_shell_wc_lines_0001": [
+      0.75,
+      1.0
+    ],
+    "synth_apps_xlsx_to_csv_employees_0001": [
+      0.5,
+      0.5
+    ],
+    "synth_calc_f_calc_33__derived_thousand_units_0002": [
+      0.25,
+      0.0,
+      0.25,
+      0.25
+    ],
+    "synth_calc_f_calc_42__groupby_region_avg_rating_0002": [
+      0.0
+    ],
+    "synth_calc_f_calc_44__derived_speed_0002": [
+      0.25,
+      0.25,
+      0.5,
+      0.0
+    ],
+    "synth_calc_f_calc_46__groupby_recipe_qty_0001": [
+      0.0
+    ],
+    "synth_calc_f_calc_54__string_clean_author_upper_0001": [
+      0.25,
+      0.5
+    ],
+    "synth_calc_f_calc_64__string_clean_title_lower_0001": [
+      0.0
+    ],
+    "synth_chrome_f_chrome_127__transit_pass_appt_url_plus_html_compound_0001": [
+      0.5,
+      0.75,
+      1.0,
+      1.0
+    ],
+    "synth_chrome_f_chrome_2__add_folder_alongside_0002": [
+      1.0
+    ],
+    "synth_chrome_f_chrome_33__navigate_to_gov_topic_0002": [
+      1.0
+    ],
+    "synth_chrome_f_chrome_42__navigate_to_united_baggage_0001": [
+      1.0
+    ],
+    "synth_chrome_f_chrome_43__navigate_to_irs_form_0001": [
+      0.5,
+      1.0,
+      1.0
+    ],
+    "synth_chrome_f_chrome_48__save_page_as_pdf_bert_0001": [
+      1.0
+    ],
+    "synth_chrome_f_chrome_77__compare_apple_iphone_0001": [
+      0.75,
+      0.5,
+      0.5
+    ],
+    "synth_code_settings_minimap_multi_0001": [
+      0.5,
+      0.75,
+      0.75,
+      1.0
+    ],
+    "synth_code_vs_code_install_ext_python_0001": [
+      1.0
+    ],
+    "synth_gimp_f_gimp_26__mirror_horizontal_0001": [
+      1.0
+    ],
+    "synth_gimp_f_gimp_2__contrast_increase_0001": [
+      0.75,
+      0.75
+    ],
+    "synth_gimp_f_gimp_4__grayscale_0002": [
+      0.5,
+      0.0,
+      0.0
+    ],
+    "synth_gimp_gimp_config_hide_docks_0001": [
+      1.0
+    ],
+    "synth_gimp_gimp_config_layer_new_name_circle_0002": [
+      1.0
+    ],
+    "synth_impress_d_imp_12__swap_slides_strip_0001": [
+      0.25,
+      0.25,
+      0.5,
+      0.0
+    ],
+    "synth_impress_d_imp_12__title_underline_strip_0001": [
+      1.0
+    ],
+    "synth_impress_d_imp_18__body_bold_portrait_0001": [
+      0.0
+    ],
+    "synth_impress_d_imp_47__title_color_g2x2_5_0002": [
+      1.0,
+      0.75,
+      1.0,
+      0.5
+    ],
+    "synth_impress_d_imp_49__insert_table_footer_4x3_0001": [
+      1.0
+    ],
+    "synth_impress_d_imp_51__insert_table_3x2_slide3_0001": [
+      1.0
+    ],
+    "synth_impress_d_imp_80__three_textbox_colors_rbg_0002": [
+      0.0
+    ],
+    "synth_os_f_os_04__harden_ssh_directive_0002": [
+      0.75,
+      1.0,
+      0.75
+    ],
+    "synth_os_f_os_15__set_restart_no_0002": [
+      0.75,
+      0.75,
+      0.75,
+      0.5
+    ],
+    "synth_thunderbird_f_tb_01__subject_discount_to_promotions_0001": [
+      0.25,
+      0.0,
+      0.0
+    ],
+    "synth_thunderbird_f_tb_27__set_pref_id_html_0001": [
+      1.0,
+      1.0,
+      1.0,
+      0.75
+    ],
+    "synth_vlc_f_vlc_18__play_local_video_demo_0001": [
+      0.25,
+      0.75
+    ],
+    "synth_vlc_f_vlc_2__set_max_volume_0001": [
+      0.5,
+      0.0,
+      0.5,
+      0.75
+    ],
+    "synth_writer_f_writer_26__pdf_export_0001": [
+      1.0
+    ],
+    "synth_writer_f_writer_52__insert_image_0001": [
+      0.0
+    ],
+    "synth_writer_f_writer_58__compound_append_three_paragraphs_0001": [
+      0.0
+    ],
+    "synth_writer_f_writer_9__fill_release_summary_table_0001": [
+      0.25,
+      0.25,
+      0.0,
+      0.25
+    ]
+  },
+  "metadata": {
+    "rl_algo": "cispo",
+    "serve_mode": "m1_mtp",
+    "regime": "sft_to_rl",
+    "waves_completed": 2
+  }
+}

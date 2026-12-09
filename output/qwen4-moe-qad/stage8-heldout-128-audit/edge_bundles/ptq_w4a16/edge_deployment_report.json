@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2026-12-09T09:35:08Z",
+  "status": "PASS",
+  "model_id": "Qwen/Qwen4-35B-A3B",
+  "export_dir": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8_sft_ep025_ptq_g64/export_w4a16_g64",
+  "out_dir": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8-heldout-128-audit/edge_bundles/ptq_w4a16",
+  "verification": {
+    "schema_version": 1,
+    "timestamp_utc": "2026-12-09T09:35:08Z",
+    "passed": true,
+    "status": "PASS",
+    "checkpoint_format": "vllm_compressed_tensors_sharded",
+    "vllm_config_verified": true,
+    "export_dir": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8_sft_ep025_ptq_g64/export_w4a16_g64",
+    "manifest_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8_sft_ep025_ptq_g64/export_w4a16_g64/quant_manifest.json",
+    "weights_path": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8_sft_ep025_ptq_g64/export_w4a16_g64/model.safetensors.index.json",
+    "grid": {
+      "bits": 4,
+      "group_size": 64,
+      "symmetric": false,
+      "mode": "affine"
+    },
+    "counts": {
+      "total_tensors": 124266,
+      "quantized_triplets": 30720,
+      "routed_expert_triplets": 30720,
+      "ple_table_triplets": 0,
+      "bf16_preserved_tensors": 1258,
+      "bf16_sensitive_quantized_violations": 0
+    },
+    "sensitive_layer_audit": {
+      "visual": {
+        "bf16_preserved_tensors": 333,
+        "quantized_violations": 0,
+        "dtype_violations": 0
+      },
+      "router_gate": {
+        "bf16_preserved_tensors": 82,
+        "quantized_violations": 0,
+        "dtype_violations": 0
+      },
+      "linear_attn": {
+        "bf16_preserved_tensors": 270,
+        "quantized_violations": 0,
+        "dtype_violations": 0
+      },
+      "self_attn": {
+        "bf16_preserved_tensors": 99,
+        "quantized_violations": 0,
+        "dtype_violations": 0
+      },
+      "shared_expert": {
+        "bf16_preserved_tensors": 123,
+        "quantized_violations": 0,
+        "dtype_violations": 0
+      },
+      "lm_head": {
+        "bf16_preserved_tensors": 19,
+        "quantized_violations": 0,
+        "dtype_violations": 0
+      }
+    },
+    "actual_footprint": {
+      "effective_bits_per_quant_param": 4.5,
+      "bf16_routed_expert_gb": 64.42450944,
+      "bf16_sensitive_gpu_gb": 8.261096742,
+      "bf16_gpu_gb": 72.685606182,
+      "bf16_ram_gb": 40.960917504,
+      "bf16_total_gb": 113.646523686,
+      "w4_routed_expert_gb": 18.11939328,
+      "w4_sensitive_gpu_gb": 8.261096742,
+      "w4_gpu_gb": 26.380490022,
+      "w4_ram_gb": 11.520258048,
+      "w4_total_gb": 37.90074807,
+      "w4_gpu_gib": 24.56874588690698,
+      "w4_ram_gib": 10.729076385498047,
+      "gpu_compression_ratio": 2.755278848929033,
+      "ram_compression_ratio": 3.5555555555555554,
+      "total_compression_ratio": 2.9985298304957704
+    },
+    "qwen4_full_scale_footprint": {
+      "effective_bits_per_quant_param": 4.5,
+      "bf16_routed_expert_gb": 64.4,
+      "bf16_sensitive_gpu_gb": 8.3,
+      "bf16_gpu_gb": 72.7,
+      "bf16_ram_gb": 41.0,
+      "bf16_total_gb": 113.7,
+      "w4_routed_expert_gb": 18.1125,
+      "w4_sensitive_gpu_gb": 8.3,
+      "w4_gpu_gb": 26.4125,
+      "w4_ram_gb": 11.53125,
+      "w4_total_gb": 37.94375,
+      "w4_gpu_gib": 24.598557502031326,
+      "w4_ram_gib": 10.739313438534737,
+      "gpu_compression_ratio": 2.7524846190250827,
+      "ram_compression_ratio": 3.5555555555555554,
+      "total_compression_ratio": 2.9965409323011034
+    },
+    "hardware_targets": {
+      "apple_silicon_48gb_unified": {
+        "gpu_gib_required": 24.6,
+        "ple_ram_gib_required": 10.74,
+        "estimated_total_with_kv_gib": 39.84,
+        "available_unified_gib": 48.0,
+        "fits": true,
+        "recommended_backend": "mlx_4bit"
+      },
+      "apple_silicon_64gb_unified": {
+        "gpu_gib_required": 24.6,
+        "ple_ram_gib_required": 10.74,
+        "estimated_total_with_kv_gib": 39.84,
+        "available_unified_gib": 64.0,
+        "fits": true,
+        "recommended_backend": "mlx_4bit"
+      },
+      "workstation_32gb_vram_plus_32gb_ram": {
+        "gpu_gib_required": 24.6,
+        "ple_ram_gib_required": 10.74,
+        "available_vram_gib": 32.0,
+        "available_host_ram_gib": 32.0,
+        "fits": true,
+        "recommended_backend": "vllm_marlin_or_llama_cpp"
+      },
+      "consumer_24gb_vram_plus_32gb_ram": {
+        "gpu_gib_required": 24.6,
+        "ple_ram_gib_required": 10.74,
+        "available_vram_gib": 24.0,
+        "available_host_ram_gib": 32.0,
+        "fits": false,
+        "recommended_backend": "llama_cpp_hybrid_offload",
+        "note": "Fits within 24 GiB VRAM at group_size=128 (23.66 GiB weights) with tight KV; at group_size=64 (24.60 GiB weights) offload 1-2 layers to CPU or use 32 GiB VRAM."
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "artifacts": {
+    "mlx_edge_config": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8-heldout-128-audit/edge_bundles/ptq_w4a16/mlx_edge_config.json",
+    "llama_cpp_conversion_recipe": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8-heldout-128-audit/edge_bundles/ptq_w4a16/llama_cpp_conversion_recipe.json",
+    "edge_deployment_guide": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8-heldout-128-audit/edge_bundles/ptq_w4a16/edge_deployment_guide.md",
+    "edge_deployment_report": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/qad/stage8-heldout-128-audit/edge_bundles/ptq_w4a16/edge_deployment_report.json"
+  },
+  "local_mlx_smoke": null
+}

@@ -1,250 +1,171 @@
-# G1 Master Plan — Multi-Stage S-LoRA & Online RL Post-Training for Multimodal Computer-Use Agents
+# G1 Master Plan — Dense S-LoRA & Sparse MoE Post-Training, Roofline & 4-Bit On-Policy QAD
 
-**Status:** ACTIVE SINGLE SOURCE OF TRUTH (Updated `2026-12-04 EST`)  
-**Supersedes:** All prior specs, Codex drafts, OPD-only plans, and Oct/Nov workstreams (preserved in [docs/archive/](archive/README.md)).  
-**Base Model:** `Qwen/Qwen3.5-4B` (rev `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`)  
-**Benchmark:** `Lite.OSWorld` (pinned CUA-Lite `2af69268c0573f4c12aac391cc03125e6d5c7974`, official 328-task eval catalog, `eval64` dev suite, `osworld.eval115.libreoffice` 115-task LibreOffice suite, `eval90` `multi_apps` suite, and full uncontaminated `eval328` target)  
-**Core Thesis:** Build an end-to-end **multi-stage LoRA post-training pipeline** — **Generalist S-LoRA SFT (`ep2`) → Domain-Specialist Online RL (`specialist_libreoffice_rl`) → Prompt-Aligned Off-Policy LUFFY RL (`specialist_calc_rl` cracking `dead0`) → Same-Base Multi-Teacher On-Policy Distillation (`MOPD`)** — delivering **1 frozen `Qwen3.5-4B` base + 1 unified `safe8 r=64` LoRA (`2.05%` params, zero router at inference)** that beats CUA-Lite's matched-resolution full-FT reference (`44.8%` `pass@1` / `0.4665 ± 0.0011` MER on `eval328`).
+**Status:** ACTIVE SINGLE SOURCE OF TRUTH (`2026-12-06 EST` — **Arc 1 Dense 4B Stages 0–6 COMPLETE; Arc 2 Sparse MoE `Qwen4-35B-A3B` Stage 7A COMPLETE, Stages 7B–9 ACTIVE**)  
+**Supersedes:** Prior drafts and Oct/Nov workstreams (archived in [docs/archive/](archive/README.md)).  
+**Models:**
+- **Arc 1 — Dense (Stages 0–6, COMPLETE):** `Qwen/Qwen3.5-4B` (`851bf6e8...`, 3:1 Gated DeltaNet + GQA)
+- **Arc 2 — Sparse MoE (Stages 7–9, ACTIVE):** `Qwen/Qwen4-35B-A3B` (`849378c8...`, `56.82B` total = `72.7 GB` BF16 GPU weights [`64.4 GB` 256 routed experts Top-8 + `8.3 GB` dense/router/ViT] + `41.0 GB` host-RAM Layer-2 PLE N-gram table, 3:1 Gated DeltaNet/QSA + 1-layer MTP) & `-FP8` (`39.7 GB` GPU + `20.5 GB` PLE)  
+**Benchmark:** Official uncontaminated `Lite.OSWorld` (`2af69268...`, `328` tasks; dev slices `eval64`, `eval115` LibreOffice, `eval90` Multi-Apps; `highr.i1` `1920×1080`, `image_max=1`, `history_n=100`, `<think>`, `T=0.0`).
+
+**Core Thesis (Two Causal Arcs, One Unified Codebase):**
+1. **Arc 1 — Dense 4B (Stages 0–6, DONE):** Proved offline SFT saturation (`43.8% → 35.9%`), fixed long-horizon RL length bias (`1/L` GRPO + TIS), cracked `dead0` via `(1-p)`-balanced hybrid RL (`22/46` union), exposed single-adapter consolidation interference (`MOPD`), and resolved it via **Multi-Tenant S-LoRA** (`42.89 ± 1.99%` mean / `44.82%` peak on `3× eval328`, `3.43×` weight VRAM savings, `-30.9%` shared-ViT TTFT).
+2. **Arc 2 — Sparse 35B MoE (Stages 7–9, ACTIVE):** Build the end-to-end post-training, quantization, and local-deployment recipe for a 256-expert MoE GUI agent on `4× A100-80GB` (`LoRA + FSDP2`): **Roofline & Parity (`7A DONE`) → Unified MoE Infra (`7B NEXT`) → `2-ep SFT → RL` vs. `Direct Zero-RL` (`7C`, no MOPD) → Mixed-Precision `4-Bit On-Policy QAD` (`Stage 8`) → Same-Engine `BF16` vs. `4-Bit` `OSWorld-328` & Local Edge Deployment (`Stage 9`)**.
 
 ---
 
-## 1. End-to-End Post-Training Architecture
+## 1. Architecture & Operating Principles
 
 ```mermaid
 flowchart LR
-    data["Lite.ScaleCUA<br/>10,945 GPT-5.5 + &lt;think&gt;<br/>1920x1080 trajectories"]
-    s0["Stage 0 (DONE)<br/>vLLM S-LoRA Parity<br/>DDP + Kernel Tuning"]
-    s1["Stage 1 (DONE — 43.8%)<br/>Generalist LoRA SFT (ep2)<br/>5K trajs x 2 ep, safe8 r=64"]
-    s2["Stage 2 (DONE — Scout Gate)<br/>router_lora 93.6% + multiapp scout<br/>Positive-SFT Saturation Proved"]
-    s3["Stage 3 (DONE — 44.35%, +4.35pp)<br/>3A Generalist Control (-3)<br/>3B lo_rl_step_12 (Impress +14.9pp)"]
-    s4["Stage 4 (DONE)<br/>4A Teacher Bake-Off Autopsy<br/>4B Multi-App Bridged RL (23.3% s3)"]
-    s5a["Stage 5A (DONE — 22/46 Union)<br/>Prerequisite Calc Expert<br/>188 ep2-Clean Traces + (1-p) GRPO<br/>rl_step_3 Cracked 4 True dead0"]
-    s5b["Stage 5B (IN PROGRESS — Core MOPD)<br/>3-Teacher On-Policy Distillation<br/>lo_rl + PoE(ep2, calc_s3) + ep2<br/>Zero Router at Inference"]
-    s6["Stage 6 (FINAL EVAL)<br/>Flagship 3 x eval328 (984 rollouts)<br/>Single Unified 4B LoRA<br/>vs CUA-Lite 44.8% / 46.65% MER"]
+    data["ScaleCUA 5K SFT + synth814<br/>+ 176 G1 Bridge Tasks (100% Oracle)"]
+    s0["Stage 0–1 (DONE)<br/>4B Parity, DDP 96.4%<br/>Generalist LoRA ep2 (43.8%)"]
+    s2["Stage 2–4 (DONE)<br/>SFT Saturation Proved<br/>1/L GRPO + TIS (lo_rl 48.4% eval64)"]
+    s5["Stage 5 (DONE)<br/>5A (1-p) Calc Hybrid GRPO (6 dead0)<br/>5B 3-Teacher MOPD (Writer 59.1%)"]
+    s6["Stage 6 (DONE — 3x3x328)<br/>3-Expert S-LoRA 42.89% (44.82% pk)<br/>3.43x VRAM + -30.9% Shared-ViT TTFT"]
+    s7a["Stage 7A (DONE — 6.07 hrs)<br/>Qwen4 R0–R5 Roofline & Parity<br/>49.1% Parse-Valid, FP8 Paradox, 1,288 tok/s"]
+    s7b["Stage 7B (NEXT)<br/>Unified FSDP2 + PLE MoE Infra<br/>Fix 0.496 Drift + all-linear LoRA + GSPO/SC"]
+    s7c["Stage 7C (PLANNED)<br/>2-ep SFT (Entropy Audit) -> RL<br/>vs Direct Zero-RL + Post-RL FP8"]
+    s8["Stage 8 (PLANNED)<br/>Mixed-Precision 4-Bit On-Policy QAD<br/>PTQ vs Static QAD vs OPD-QAD (~24GB GPU)"]
+    s9["Stage 9 (FINAL)<br/>Same-Engine OSWorld-328 (BF16 vs 4-Bit)<br/>+ Local MLX / llama.cpp Edge Deploy"]
 
-    data --> s0 --> s1 --> s2
-    s1 --> s3
-    s1 --> s4
-    s1 --> s5a --> s5b
-    s3 --> s5b
-    s1 --> s5b
-    s5b --> s6
+    data --> s0 --> s2 --> s5 --> s6
+    data --> s7a --> s7b --> s7c --> s8 --> s9
 ```
 
-### Why This Architecture Matters (ML + Systems Pillars)
-- **ML Post-Training Rigor:** Strict train/eval multimodal protocol parity (`highr.i1`: `1920×1080`, `image_max=1`, `fold_size=1`, `history_n=100`, `<think>` reasoning), failure-trace-driven data curation, family-disjoint hyperparameter probing, 3-phase domain annealing with replay floor, LoRA weight souping (`WiSE-FT`), honest regression accounting (unrouted vs. routed S-LoRA), `pass@k` pre-RL headroom diagnostics, diagnostic generalist-RL control reproducing upstream `-0.25pp` interference, and CUA-Lite-aligned domain-specialist verifiable RL (`libreoffice.synth814` → `eval115` + routed `eval64`/`eval328`).
-- **Systems Post-Training Rigor:** Verified unmerged multi-LoRA serving parity (`safe8` Punica kernels `<1e-2` vs. PEFT), DDP super-block length-grouped sharding (`14,951 tok/s`, `96.4%` A100 utilization), asymmetric burst RL (`1× A100` persistent serving with `0s` LoRA hot-swap + `4× A100` DDP bursts at `81.5%` util & `24–28 GiB` VRAM via `logits_to_keep`), zero-idle per-wave GCP VM lifecycle + Docker pruning, persistent AdamW across burst jobs, and zero-overlap zero-leakage manifests.
-
-### Operating Principles (First-Principles Frontier Post-Training Discipline)
-1. **Audit upstream experiment logs & negative controls FIRST:** Before designing or launching any costly run, exhaustively read upstream lab notebooks and ablation logs (e.g., CUA-Lite `devs/exps/train/desktop/README.md`) to map what already failed vs. what succeeded — never repeat a documented negative result blindly.
-2. **Audit failure traces before designing the next stage:** Never tune from aggregate scores alone — diagnose *why* failures happen (e.g., Stage 1 `ep2`'s `58%` premature `Done.`, Stage 3A's `gimp/vlc` cross-domain interference & `4.06×` negative token-length bias).
-3. **Every intervention gets a fast pre-flight diagnostic & auth check:** Verify cloud/HPC auth lifetimes (`gcloud` + `sshproxy`), verify live container resets on new task splits (`train.synth`), run unit tests, and run `pass@k` headroom checks before spending compute.
-4. **Co-design ML & Systems:** Right-size serving GPUs (`DP=4 → DP=2 → DP=1` with prefix caching), offload idle CPU VMs (`0%` idle GCP spend during learner bursts), and optimize trainer memory (`logits_to_keep`, CPU multimodal tensor cache) from live telemetry.
+### Operating Principles (First-Principles Frontier Discipline)
+1. **Literature & trace forensics before compute:** Audit upstream logs, raw failure traces, and 2025–2026 frontier findings before spending GPU-hours; never tune from aggregate scores alone.
+2. **Eliminate confounds at the root:** Strict train/eval protocol parity (`highr.i1`), zero eval task/family overlap, matched fake-quant ↔ export grids (`Stage 8 → 9`), and same-engine accuracy comparison (`Stage 9A`) separate from edge runtime benchmarking (`Stage 9B`).
+3. **Co-design ML & Systems:** Right-size serving topologies from empirical rooflines (`4B DP=4→1`, `35B FP8 DP=4×TP=1+MTP`), enforce zero-idle GCP VM teardown (`$0/hr`), and verify every gate with fast pre-flight probes (`pass@k`, entropy, logprob parity).
 
 ---
 
-## 2. Canonical Stack, Invariants & Provenance Pins
+## 2. Canonical Stack & Invariants
 
 | Component | Locked Value / Path | Invariant |
 | :--- | :--- | :--- |
-| **Student base model** | `Qwen/Qwen3.5-4B` (`851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`), `/pscratch/sd/u/YOUR_NERSC_USER/g1-scalecua211/Qwen3.5-4B` | Frozen base SHA-256 verified before & after every training run; vision tower 100% frozen |
-| **LoRA profile** | **`safe8`** (`152` text-backbone modules: `q/k/v/o_proj`, `gate/up/down_proj`, DeltaNet `out_proj`), `r=64`, `alpha=128`, `dropout=0.0`, BF16 (`95,158,272` trainable params = `2.05%`, `364 MiB` artifact) | Locked by Stage 0 Gate 0A (`within-vLLM unmerged vs merged` median `0.0068` / max `0.088`, excess vs PEFT `<1e-2`) |
-| **Multimodal protocol** | **`highr.i1` + `<think>`** (`configs/data/renderer.paper-reasoning.json` ↔ `desktop.use.highr.i1.reasoning.yaml`): native `1920×1080` (`smart_resize` → `1920×1088`), `image_max=1`, `fold_size=1`, `history_n=100`, `max_seq=32768`, `max_steps=30`, `temperature=0.0` | **Strict train/eval parity:** never score a `highr.i1` checkpoint under `lowr/compact` |
-| **Teacher corpus (staged)** | `cua-lite/Lite.ScaleCUA` (`40c2acc496df283f175929313686255b2baa6869`), `desktop.use.train.gpt5_5` — all `745` shards (`59.78 GiB`) on `/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-data/raw-shards` (`10,945` verifier-success eligible trajectories: `5,000` used in Stage 1, **`5,945` unseen reserved for Stage 2**) | Zero eval task ID or family overlap; deterministic seeded manifests |
-| **Training runtime** | Perlmutter `podman-hpc` `sglang:v0.5.9-cu129-amd64` + `/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/train-venv/bin/python` (`torch 2.9.1+cu129`, `transformers 5.24.1`, `peft 0.18.1`, `fla 0.6.0`, `causal-conv1d 1.7.0`) | Pure DDP, `MBS=1`, `grad_ckpt=True`, `trajectory_grouping="length"` (super-block sharding), `require_fast_kernels=True` |
-| **Serving runtime** | Perlmutter host `/pscratch/sd/u/YOUR_NERSC_USER/g1-opd/flash-next-smoke/env-034/bin/python` (**`vLLM 0.34.0 --enable-lora`**, `DP=4` via `scripts/eval/stage1_slora/`) + GCP `n2-standard-32` (`32` OSWorld workers, `boot_parallelism=8`) | Local `/tmp` FlashInfer/Triton caches per GPU; guaranteed teardown (`squeue` empty + GCP `TERMINATED` & restored to `n2-standard-4`) |
+| **Arc 1 Dense 4B Base & LoRA** | `Qwen/Qwen3.5-4B` (`/pscratch/sd/u/YOUR_NERSC_USER/g1-scalecua211/Qwen3.5-4B`), **`safe8`** (`152` modules, `r=64`, `alpha=128`, `2.05%` params, `364 MiB`) | Vision tower frozen; Gate 0A Punica unmerged-vs-merged max diff `0.088` (`<1e-2` vs PEFT) |
+| **Arc 1 Serving & Training** | Train: `podman-hpc` `sglang:v0.5.9-cu129` (`torch 2.9.1`, `transformers 5.24.1`, `fla 0.6.0`, `MBS=1` DDP); Serve: `vLLM 0.34.0 --enable-lora` (`DP=4→2→1`) | Local `/tmp` JIT caches per GPU; `logits_to_keep`; zero-idle GCP `n2-standard-32` (`32` workers) |
+| **Multimodal Protocol** | **`highr.i1` + `<think>`** (`1920×1080` → `1920×1088`, `image_max=1`, `fold_size=1`, `history_n=100`, `max_seq=32768`, `max_steps=30`, `T=0.0`) | Strict train/eval parity; exact `prompt_token_ids` pass-through across `<think>` |
+| **Shared Training Data** | SFT: `Lite.ScaleCUA` `gpt5_5` (`5,000` Stage 1 + `5,945` Stage 2 unseen); RL: `libreoffice.synth814` (`814` tasks) + **`176` Docker-verified G1 Bridge tasks** (`80` Multi-App + `96` Calc, `100%` No-op/Oracle) | Zero overlap with all `328` official OSWorld eval tasks; deterministic seeded manifests |
+| **Arc 2 Sparse 35B MoE Models** | `Qwen/Qwen4-35B-A3B` (`/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/models/Qwen4-35B-A3B`) & `-FP8` (`MarlinExperts` W8A16 on `sm_80`) | `engram_config.cpu_offload=True` (`41.0 GB` BF16 / `20.5 GB` FP8 PLE in `256 GB` host RAM); A100 `sm_80` flags (`--kv-cache-dtype auto`) |
+| **Arc 2 Serving, Training & QAD** | Serve: `vllm/vllm-openai:qwen4` (`M1`: BF16 `DP=2×TP=2+MTP` `746 tok/s`; `M2`: FP8 `DP=4×TP=1+MTP` `1,288 tok/s`); Train: `4× A100-80GB` **`FSDP2`** (`transformers ≥ 5.26`, `peft ≥ 0.22`) | **Router Gate (`mlp.gate`) & Vision Encoder frozen**; gate `all-linear` (incl. 256 routed experts) vs. shared-only LoRA in 7B; lock `W4A16 affine group=64/128` grid across Stage 8 QAD & Stage 9 export |
 
 ---
 
-## 3. Master 6-Stage Roadmap & Live Scorecard
+## 3. Master 9-Stage Roadmap & Live Scorecard
 
-### Stage 0 — S-LoRA Parity, DDP Optimization & Eval Calibration (`COMPLETE`)
-- **Gate 0A (Multi-LoRA vLLM Parity, Job `62130047`):** Verified concurrent mixed-batch serving (`base + adapter_a + adapter_b` in `0.86s`, exact prompt length `2081 == 2081`, PEFT logprob parity `<1e-2`), locking `safe8` over `full12`. Receipt: [multilora-vllm-parity.json](../output/stage0-sft-prep/multilora-vllm-parity.json).
-- **Gate 0C (DDP Throughput & Memory Sweep, Jobs `62130047` / `62132071`):** Caught & fixed silent Accelerate `BatchSamplerShard` double-sharding bug in `TrajectoryLengthSampler`; proved `MBS=1 + grad_ckpt=True + super-block length grouping` is `+74%` faster than `MBS=2` (eliminating left-padding waste) at `<32 GiB` peak VRAM on 40 GB A100s. Receipts: [sft-ddp-bench-mbs1.json](../output/stage0-sft-prep/sft-ddp-bench-mbs1.json).
-- **Eval Calibration (`step1-eval64`, Job `62121563`):** Hardened 64-task stratified official Lite.OSWorld harness (`0/256` infra errors), reproducing CUA-Lite's public full-FT checkpoints (`Base 25.0% → GPT-5.5 FT 32.8% → Qwen3.8-27B FT 37.5%`). Receipt: [step1-eval64 README](../output/cua-lite-step1-eval64/run-20261128T0135Z/README.md).
-- **Family-Disjoint Mini 3-LR Probe (Job `62133558`):** `0` family overlap (`64` held-out trajs, `66,503` tokens): Base `0.8680` → `2e-5`: `0.6201` → `5e-5`: `0.5470` → **`1e-4`: `0.5100` (`-0.3581`, ppl `1.665`, zero grad spikes)**. Receipt: [lr-probe-results.json](../output/stage1-generalist/lr-probe-results.json).
+### Arc 1 — Dense `Qwen/Qwen3.5-4B` (`Stages 0–6 COMPLETE — ~198–202 A100-hrs, ~$80–83 GCP`)
 
----
-
-### Stage 1 — Flagship Generalist LoRA SFT (`COMPLETE — GATE PASSED`)
-- **Training (`Jobs 62135223 → 62141016`, `4× A100-40GB`):** `5,000` `gpt5_5 + <think>` × `highr.i1` trajectories × 2 epochs (`314/314` steps, `10,000` trajs, `84,946` turns, `349.65M` input tokens, `9.47M` supervised tokens), `LR=1e-4 → 2e-5` cosine (`10%` warmup), **`14,951 tok/s`** steady-state, **`96.84% / 95.92%`** active A100 util (`370 W` mean power), **`26.91` A100-hrs**, `0` NaNs/spikes, `adapter_reload_equal=True`, `frozen_base_unchanged=True`, `reload-generation=PASS (1.0 valid/match)`.
-- **Saved Flagship Artifacts on Perlmutter `$PSCRATCH`:**
-  - Champion Epoch 2 adapter (step `314`): `/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-gen/runs/stage1-gpt55-5k-2ep-r64-p2/adapter` (`checkpoint_hash: d3834a9db2e1771b1c9342127ff36a5f77220787815499d3d32cade492005408`)
-  - Exact Epoch 1 checkpoint (step `157`): `/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-gen/runs/stage1-gpt55-5k-2ep-r64-p1/checkpoints/checkpoint-157`
-  - Plus 11 additional full resumable checkpoints (`30, 60, 90, 120, 150, 177, 180, 210, 240, 270, 300, 314`).
-- **Live 5-Arm `eval64` Results (Job `62151942`, `DP=4` Unmerged `vLLM 0.34.0 --enable-lora`, `320` rollouts, `4,672/4,672` HTTP-200, `0` infra errors):**
-  - `base_nothink`: **`13 / 64 (20.3%)`** (`64/64` valid)
-  - `ep2_nothink`: **`18 / 64 (28.1%)`** (`64/64` valid)
-  - `base_think`: **`19 / 64 (29.7%)`** (`64/64` valid — calibrated to upstream `28.50%`)
-  - `ep1_think` (step `157`): **`26 / 64 (40.6%)`** (`63/64` valid)
-  - **`ep2_think` (step `314`, Champion):** **`28 / 64 (43.8%)`** (`64/64` valid, `0` parse failures, `p50=2.31s` latency)
-  - **Statistically Significant Paired Gains (`n=64`):**
-    - `ep2_think − base_think`: **`+9/64 (+14.1 pts, 11W/2L, p = 0.0225)`**
-    - `ep2_think − ep2_nothink`: **`+10/64 (+15.6 pts, 13W/3L, p = 0.0213)`**
-    - `ep2_think − base_nothink`: **`+15/64 (+23.4 pts, 16W/1L, p = 0.0003)`**
-    - Beats CUA-Lite public full-FT `GPT-5.5` (`+10.9 pts`) & `Qwen3.8-27B` (`+6.2 pts`) on the exact same 64 tasks, beats 14/15 upstream full-FT cells, and lands within **`1.0 pt`** of upstream `#1` full-FT full solves (`147/328 = 44.8%`).
-  - Full details: [Stage 1 Plan](plans/2026-11-27-stage1-slora-generalist-plan.md) · [Stage 1 eval64 Report](../output/stage1-generalist/eval64-20261128/README.md).
-
----
-
-### Stage 2 — Domain-Specialized S-LoRA Scout Gate & Multi-Adapter Infrastructure (`COMPLETE — SFT SATURATION PROVED → PIVOTING TO STAGE 3 GRPO`)
-**Objective:** Test via a capital-efficient **scout-first gate on `specialist_multiapp`** whether horizon-weighted, 3-phase domain-annealed S-LoRA specialization lifts our hardest domain (`multi_apps`, `4/18 = 22.2%`) before spending ~18+ A100-hrs on `specialist_office` and `general_matched_ctrl`.
-
-- **Failure-Trace Diagnosis Driving Stage 2 (`ep2_think` audit, `36` failures):**
-  - Solved tasks (`28`): mean **`8.8` turns** (matching Stage 1's `8.5`-turn training average).
-  - Failures (`36`): **`58%` (`21/36`) false-confidence premature `Done.` (`response` tool) at mean `15.9` turns** (`4/5` Calc failures, `7/14` `multi_apps` failures) + **`42%` (`15/36`) hit `max_steps=30`** (`7/14` `multi_apps`, `3/5` Impress); **`0`** token-cap truncations (max response `1,297` chars).
-- **Stage 2 Data Export (`COMPLETE`, Job `62165445`, `11m48s`, `0` GPU-hrs, commit `60d5e06`):**
-  - Strictly Stage-1-disjoint unseen pool audited (`5,915` eligible `gpt5_5 + <think>` trajs across 745 shards; `55%` of unseen Calc is trivial `1–5` turns!).
-  - Exported all 7 strictly provenance-verified bundles sharing `35,667` content-addressed PNGs (**`0` Stage 1 overlap**, **`0` train/val parent-family overlap across `23` held-out val families**, **`0` `router_val_300` train overlap**): `specialist_multiapp`, `specialist_office`, `general_matched_ctrl` (`1,280` trajs each, `78.7–79.9% ≥ 6` turns), `val_office`/`val_multiapp`/`val_nontarget` (`48` each), and `router_val_300` (`100/100/100`).
-  - Receipt: [stage2-export-summary.json](../output/stage2-specialists/stage2-export-summary.json).
-- **Dual-NLL Mini-Probe (`COMPLETE`, Jobs `62166962` + `62172811`, commit `d0686e9`):**
-  - Step-0 `ep2` family-disjoint perplexity independently confirmed our domain targeting: `val_nontarget = 0.3211 (ppl 1.379)` < `val_office = 0.3301 (ppl 1.391)` << **`val_multiapp = 0.4012 (ppl 1.494)`**.
-  - 20-step 3-phase annealing probe (`15%` warmup, `50/50 → 75/25 → 87.5/12.5`, `14,800–15,300 tok/s`) established a sharp inverted-U optimum at **`LR = 2e-5`**: `1e-5` (`Δoffice -0.00414`) < **`2e-5` (`Δoffice -0.00455`, `Δnontarget -0.00424`, `Δmultiapp -0.00564`)** > `5e-5` (`Δoffice -0.00338`, overshot on all 3).
-  - Receipt: [stage2-dual-nll-probe.json](../output/stage2-specialists/stage2-dual-nll-probe.json).
-- **Step-0 Multimodal Semantic Router (`COMPLETE — PASSED ≥ 90% GATE`, Jobs `62163610` → `62166939` → `62170417`, commits `355ebc6`/`889efee`):**
-  - Zero-shot `Qwen3.5-4B` base (`enable_thinking=False`) scored `75.67%` (`48%` `multi_apps` recall, failing the `≥ 90%` gate due to text-only bias).
-  - Trained a 1-epoch supervised multimodal **`router_lora`** (`safe8 r=64`, `1,950` balanced Step-0 `(screenshot + instruction)` pairs, `26.5 min` on `1× A100`): jumped to **`91.67%` on `router_val_300`** and **`93.57%` on `280` strict parent-family-disjoint unseen trajectories** (`100%` recall on Calc/Impress/Writer, `95.2%` `multi_apps` precision). Served inside the same `vLLM 0.34.0 --enable-lora` engine (`0` extra base VRAM).
-  - Receipts: [router-val-300-results.json](../output/stage2-specialists/router-val-300-results.json) · [router-lora-val-300-results.json](../output/stage2-specialists/router-lora-val-300-results.json).
-- **`specialist_multiapp` Scout SFT & 4-GPU `WiSE-FT` LoRA Soup Sweep (`COMPLETE — PASS`, Jobs `62175980` + `62188006`, commits `522ac7a`/`1a0ae3f`):**
-  - Trained `80/80` steps (`1,280 × 2 ep = 2,560` trajs, `26,452` turns, `113.47M` input tokens, `3.11M` supervised tokens, `9.34` A100-hrs, `~15,000 tok/s`, `grad_norm 0.20–0.43`, all 7 integrity gates + `16/16` reload-generation `PASS`, `visit_count_histogram = {"2": 1280}`).
-  - **4-GPU Parallel `WiSE-FT` Soup Sweep vs. Stage 1 `ep2`:**
-    - `multiapp_ep1 (ckpt-40)`: `val_multiapp 0.39350 (-0.00768)`, `val_office -0.00427`, `val_nontarget -0.00535`
-    - `multiapp_ep2 α=0.50`: `val_multiapp 0.39483 (-0.00635)`, `val_office -0.00384`, `val_nontarget -0.00410`
-    - `multiapp_ep2 α=0.75`: `val_multiapp 0.39342 (-0.00776)`, `val_office -0.00439`, `val_nontarget -0.00497`
-    - **`multiapp_ep2 α=1.00` (NLL Winner):** **`val_multiapp 0.39274 (-0.00843, 2.07× vs office)`**, `val_office -0.00407`, **`val_nontarget -0.00515`** (zero NLL forgetting!).
-  - Receipts: [multiapp-scout/run.json](../output/stage2-specialists/multiapp-scout/run.json) · [multiapp-soup-summary.json](../output/stage2-specialists/multiapp-scout/multiapp-soup-summary.json).
-- **Option A Live `eval64` Gate (`COMPLETE`, Job `62190406`, `DP=2` `2× A100`, `1.05` A100-hrs, `~$1.10` GCP, commit `12b2640`):**
-  - **`64 / 64` valid rollouts (`0` HTTP/infra errors, `p50 = 2.67s` on `DP=2` — validating `2×` GPU halving vs Stage 1's `DP=4`!)**
-  - **Headline Result — The NLL-vs-Rollout Paradox:**
-    - Stage 1 `ep2_think`: **`28 / 64 (43.8%)`**, `multi_apps = 4 / 18 (22.2%)`, premature `Done.` = `21/36 (58%)`
-    - Stage 2 `specialist_multiapp_think`: **`23 / 64 (35.9%)` (`-7.8 pts`, `2W / 7L`, `p=0.18`)**, **`multi_apps = 2 / 18 (11.1%)` (`1W / 3L`)**, premature `Done.` = **`27/41 (66%)`**!
-    - Oracle-routed (`multi_apps → spec`, rest `→ ep2`): `26 / 64 (40.6%)` (`-3.1 pts`).
-  - **Forensic Trace Finding (`6/7 = 86%` of regressions ended with `</think> Done.`!):**
-    - `osworld_multi_apps_2373b66a` (`ep2` solved in `9t` → `spec` said `Done.` at `6t`), `osworld_multi_apps_3c8f201a` (`ep2` solved in `18t` → `spec` said `Done.` at `11t`), `osworld_libreoffice_calc_3a7c8185` (`20t → Done. at 16t`), plus `gimp`, `writer`, and `vlc` regressions all died on premature `Done.`. Failed mean turns shrank `21.8 → 18.6`.
-    - **Root Cause:** Offline positive-only SFT (`episode_return == 1.0` exclusively) never applies negative gradient to premature `Done.`. Past Stage 1 `ep2` (`43.8%`), extra offline SFT epochs tighten teacher-forced likelihood (`-0.0084` NLL) while **over-calibrating premature termination** and drifting toward ScaleCUA's synthetic `multi_apps` templates.
-  - **Scout-Gate Decision:** **Skip `specialist_office` and `general_matched_ctrl` offline SFT** (saving `~18+` A100-hrs & `~$2.50` GCP), retain Stage 1 Champion **`ep2` (`43.8%`)** as our SFT initialization (plus our verified `router_lora` `93.6%`, `DomainAnnealingTrajectorySampler`, and `DP=2` multi-LoRA eval stack), and **pivot directly to Stage 3 Online Multimodal LoRA GRPO**, which directly provides the missing `A_i < 0` verifier penalty on premature `Done.`.
-  - Receipt: [eval64-multiapp-summary.json](../output/stage2-specialists/eval64-multiapp-scout-20261128/eval64-multiapp-summary.json).
+- **Stage 0 — Parity, DDP & Eval Calibration (`COMPLETE`):**
+  - Locked `safe8` LoRA over `full12` (Gate 0A, Job `62130047`: max Punica drift `0.171 → 0.088`, `<1e-2` vs PEFT).
+  - Fixed silent Accelerate double-sharding bug; proved `MBS=1 + grad_ckpt + length super-blocks` is `+74%` faster than `MBS=2` at `<32 GiB` VRAM (Jobs `62130047`/`62132071`).
+  - Calibrated `eval64` harness (`0/256` infra errs, Job `62121563`) and family-disjoint 3-LR probe (`1e-4` optimum, `-0.3581` NLL, Job `62133558`).
+- **Stage 1 — Flagship Generalist LoRA SFT (`COMPLETE`):**
+  - Trained `ep2` (`5K × 2 ep`, `314` steps, `349.65M` input tok, **`14,951 tok/s`**, `96.4%` A100 util, `26.91` A100-hrs, Jobs `62135223`→`62141016`). Artifact: `/pscratch/sd/u/YOUR_NERSC_USER/g1-stage1-gen/runs/stage1-gpt55-5k-2ep-r64-p2/adapter`.
+  - Live 5-arm `eval64` (`320` rollouts, `0` infra errs, Job `62151942`): `base_nothink 20.3%` → `base_think 29.7%` → `ep1_think 40.6%` → **`ep2_think 43.8%`** (`+14.1 pts` vs `base_think`, `p=0.0225`; `+15.6 pts` vs `ep2_nothink`, `p=0.0213`).
+- **Stage 2 — SFT Saturation Proved & Step-0 Router (`COMPLETE`):**
+  - Failure autopsy on `ep2`: `58%` (`21/36`) failures were premature `Done.`. Built 7 disjoint data bundles (`35,667` PNGs in `11m48s`, Job `62165445`) and multimodal **`router_lora`** (`93.57%` family-disjoint, `100%` LibreOffice recall, `0` extra base VRAM).
+  - Scout domain SFT (`specialist_multiapp`, `WiSE-FT` sweep, Jobs `62175980`/`62188006`) cut val NLL `-0.00843` with zero NLL forgetting, yet **regressed live `eval64` `43.8% → 35.9%`** (`86%` of losses were premature `Done.`, Job `62190406`) — proving positive-only SFT saturates and triggering pivot to Online RL (saving `~18+` A100-hrs).
+- **Stage 3 — Online RL Infrastructure & LibreOffice Specialist RL (`COMPLETE`):**
+  - Built decoupled burst RL (`1× A100-80GB` prefix-cached vLLM `0s` hot-swap = `4×` cheaper + `4× A100` DDP learner with `logits_to_keep` `-14 GiB`, `81.5%` util).
+  - **Stage 3A Control (`rl_step_4`):** Generalist 10-domain RL regressed `eval64` `43.8% → 39.1%`, exposing `Per-token Loss` `4.06×` neg-length bias, AdamW state resets, and cross-domain `gimp/vlc` interference.
+  - **Stage 3B (`lo_rl_step_12`, `12` waves / `56` opt steps on `libreoffice.synth814`):** Applied `1/L_i` trajectory mean + `DAPO Clip-Higher` + `TIS` + persistent AdamW + single-pass task minibatches. Lifted official `eval115` **`40.00% → 44.35%`** (`Impress 40.4% → 55.3%`, `p=0.0391`; `premature_done 81.2% → 51.6%`) and unrouted `eval64` to **`48.44%`** via zero-shot persistence transfer. Artifact: `/pscratch/sd/u/YOUR_NERSC_USER/g1-stage3-rl/lo-spec-grpo-20261129/adapters/rl_step_12`.
+- **Stage 4 — Teacher Forensics & Multi-App Bridge (`COMPLETE`):**
+  - **4A (`eval46` Calc Bake-Off):** Raw-trace autopsy overturned `88.9%` aggregate premature `Done.` on `Flash-Next-FP8` (`41.3%`), isolating `56%` action-schema/truncation kills and blocking unfiltered OPD.
+  - **4B (`multi_apps` RL):** Stripped contaminated upstream splits, authored & Docker-verified **`80` zero-overlap Multi-App bridge tasks** (`100%` No-op/Oracle), mapping the on-policy `dead0` boundary (`eval90`: `21.1% → 23.3%` at `s3`).
+- **Stage 5 — `(1-p)`-Balanced Hybrid GRPO & Same-Base 3-Teacher `MOPD` (`COMPLETE`):**
+  - **5A (Calc `dead0` Wall Cracked):** Prompt fix + `4096` causally jumped `Flash-Next-FP8` **`41.3% → 60.87%` (`p=0.0127`)**; authored **`96` 8-bucket Calc bridge tasks** (`100%` Docker-verified), cleaned `188` teacher traces, and replaced naive LUFFY (`7:1` neg-gradient drift) with **`(1-p)`-balanced Compound-Preserving Hybrid GRPO** → cracked `6` true `dead0` Calc tasks (**`ep2 ∪ v3 = 22/46 = 47.83%`**). Confirmed static 4-arm thin-QR SVD weight merge blurs multi-turn policies.
+  - **5B (Verifier-Gated `MOPD`):** `mopd_step_8` hit **`44.35%` (`46.27%` MER) on `eval115`** with all-time peak **Writer `59.1%`**, but anchoring non-Office domains back to `ep2` re-imported premature `Done.` (`eval64`: `40.62%` vs. `lo_rl 48.44%`), exposing single-Adapter consolidation conflict.
+- **Stage 6 — Flagship Concurrent 3-Arm S-LoRA `3 × 3 × eval328` (`COMPLETE — 3,000` Rollouts, `55,213` Turns, `100%` Valid):**
+  - Zero-leakage 10-app Step-0 **`router10_lora`** (`98.58%` live 3-expert dispatch across `984` episodes, **`-0.10pp` ~0 regret**) routing `ep2` + `lo_rl_step_12` + `mopd_step_8` achieved **`42.89 ± 1.99%` `pass@1` (`44.28%` MER; peak `44.82%` matching `100%`-param Full-FT `44.8%`)** vs. `ep2 41.16 ± 1.33%` and unrouted `lo_rl 41.77 ± 1.06%` (`3/3` seed win over SFT; Writer `57.6%`, VS Code `70.4%`, Calc `34.8%`).
+  - **S-LoRA Systems Proof:** **`3.43×` model-weight VRAM compression** (`10.02` vs `34.40 GiB`; `33.26 GiB` hosting 4 adapters + `48×32K` sessions on `1×40GB` A100), **`+3.2%–18.5%`** matched-batch Punica `TPOT`, **`1.12%` (`p50`)** amortized routing overhead, and **`96%` sticky-replica shared-ViT cache hit cutting Turn-0 expert `TTFT` by `30.9%` (`489.6 → 338.1 ms`)**.
 
 ---
 
-### Stage 3A — Online RL Infrastructure & Generalist 10-Domain Diagnostic Control (`COMPLETE — ARCHIVED CONTROL`)
-**What We Built & Verified Live:**
-- **Asymmetric Burst RL Stack (`g1/training/online_rl/`, `scripts/eval/stage3_rl/`):** Persistent `1× A100-80GB` `vLLM 0.34.0 --enable-lora` server (`DP=1`, `1.53M` KV tokens, `logprobs=1` capture, content-addressed PNG dedup, `0s` LoRA hot-swap, `p50 = 2.8–4.3s` across `64` concurrent containers — `4×` cheaper than Stage 1 `DP=4`) paired with zero-idle GCP VM stopping during `4× A100` DDP learner bursts (`81.5%` mean GPU util, `24–28 GiB` peak VRAM via `logits_to_keep = r_len + 1`, `0` prompt mismatches, `mean |logp_PEFT − logp_vLLM| = 0.023–0.025`, `mean_tis_weight = 0.9994`).
-- **Step 3.0 Pre-RL `pass@4` Headroom Diagnostic (`wave_00`, `16` unseen tasks × `G = 4`):** `T = 0.7`: `48.4% → 56.3%` (`4/16` active); `T = 1.0`: `43.8% → 56.3%` (`5/16` active, unlocked `gimp 3/4`); combined `pass@8 = 62.5%` (`7/16` active, `0/2,083` parse errors). Receipt: [step30-comparison.json](../output/stage3-rl/step30-20261128/step30-comparison.json).
-- **Generalist 10-Domain RL Control (Waves 1–4, `512` rollouts → `rl_step_4`, `eval64`):**
-  - Waves 1–4 all completed `128/128` (`100%` valid), `100.0%` capture join, `0.0%` parse errors across `>9,000` turns, `KL = 0.0011 → 0.0018 → 0.0028 → 0.0055`, `grad_norm = 0.06–0.09`, `mean_think_chars = 198.7 → 222.2`.
-  - **Mid-run unhinted `eval64_rl_step_4`:** **`25/64 (39.1%)`** vs. Stage 1 Champion `ep2` **`28/64 (43.8%)`** — paired McNemar **`+5` new wins / `-8` losses** (`p = 0.5811`, `ep2 ∪ rl_step_4 = 33/64 = 51.6%`). Unlocked **`+3` brand-new `multi_apps` tasks** (`4/18 → 5/18`) and **`+1` `libreoffice_impress`** (`4/9 → 5/9`), while losing `gimp` (`3/3 → 1/3`, `-2`) and `vlc` (`2/3 → 1/3`, `-1`).
-- **Forensic Audit Against Official CUA-Lite Lab Notebook (`devs/exps/train/desktop/README.md` & `grpo.py`) — 6 Exact Root Causes Found:**
-  1. **Generalist 10-domain RL fails upstream too (`-0.25pp`):** CUA-Lite's own 10-domain generalist GRPO from `sft.highr.i1.reasoning.gpt5_5/epoch_2` scored `-0.25pp`; their entire desktop RL gain (`+5.8pp` to `+11.6pp`) came from **LibreOffice family specialist RL** on `libreoffice.synth814`. In our generalist waves, `gimp` had only `1` active task out of `30`, yet non-`gimp` updates knocked `gimp` `3/3 → 1/3` (`-2`) and `vlc` `-1` (100% of our `-3` drop).
-  2. **Per-token loss (`sum_of_token`) length bias:** CUA-Lite `grpo.py` explicitly throws a `ValueError` against `calculate_per_token_loss`, mandating per-trajectory `1/L_i` normalization so `22`-turn failures cannot outweigh `11`-turn solves. Our token-mean loss gave `neg/pos` token ratios of `1.42× → 2.29× → 2.11× → 4.06×`, nudging `premature_done` up (`58.3% → 64.1%`, `6/8` losses).
-  3. **Resetting AdamW state every wave:** Each burst job discarded `m_t, v_t`, degrading step 1 of every wave to unsmoothed sign-SGD.
-  4. **Under-stepped (`8` optimizer steps vs. `64–128` needed):** Accumulating a full wave into `1` step/epoch (`2` steps/wave) yielded only `8` total steps (`KL = 0.0055`), whereas CUA-Lite uses **`4–8` task-contiguous minibatch steps/wave** (`1` pass) and notes steps `16–32` still dip `-1.8pp` to `-3.6pp` before surging `+4.5pp → +6.0pp` at steps `64–128`.
-  5. **Carved eval tasks vs. zero-overlap `libreoffice.synth814`:** Carving `rl_train164` out of `eval328` left only `58` LibreOffice tasks and shrunk OOD eval to `100`, whereas CUA-Lite ships `814` zero-overlap synthetic LibreOffice tasks (`libreoffice.synth814.parquet`), keeping all `328` official eval tasks 100% untouched!
-  6. **High-noise single-draw `eval64 (n=1)` (`sd ≈ 5.5pp`):** CUA-Lite switched to `eval115/117` (`35%` of OSWorld) at `n=2–4` (`sd ≈ 1–2pp`).
+### Arc 2 — Sparse 256-Expert MoE `Qwen/Qwen4-35B-A3B` (`Stages 7–9 ACTIVE`)
+
+#### Stage 7 — `Qwen4-35B-A3B` Sparse MoE Post-Training (`COMPLETE — Stage 7 Champion Locked: SFT ep0.25 @ 54.69%`)
+
+**Why `LoRA + FSDP2` (not Full-FT) on `4× A100-80GB`:** Full-parameter mixed-precision AdamW on `36.35B` GPU params requires `581.6 GB` static state (`145.4 GB/GPU > 80 GB` HBM), collides with `41 GB` PLE in `256 GB` host RAM, and breaks `0s` vLLM LoRA hot-swap (`6 min` cold reload/wave). `FSDP2` shards the frozen BF16 base to **`18.2 GB/GPU`**, leaving `~60 GB/GPU` for `32K` multimodal activations + LoRA optimizer state.
+
+- **Stage 7A — Day-0 Baseline, `sm_80` MoE Roofline & Parity Audit (`COMPLETE — 6.07 A100-hrs, ~$1.00 GCP`):**
+  - **Live `eval64` (`0/96` infra errs):** Zero-shot BF16 scored **`27/64 (42.19%)`** (`+12.5pp` vs 4B Base; fixed-detok same-harness Base **`25/64 = 39.06%`**). Autopsy proved `9/64 (14.1%)` failed strictly on zero-shot XML/schema `parse_failure`; on parse-valid episodes, zero-shot Qwen4 ALREADY hits **`27/55 = 49.1%`** (beating trained 4B `lo_rl 48.44%`), with `84%` of remaining failures being `premature_done`.
+  - **FP8 Overthinking Paradox (`R3` vs `R1`, paired `32` tasks):** Offline `FP8` beat `BF16` by `1.65–1.69×`, yet live `FP8` **dropped `-6.25pp` (`40.6% → 34.4%`) and ran `0.60×` slower wall-clock (`750s` vs `451s`)** due to `1.93×` longer `<think>` (`540 → 1,040` chars) and `4.5×` more `>3,000`-char loops.
+  - **Ampere Roofline (`R4`, H1/H2/H4 Refuted, H3 Confirmed):** Crossing `TP=1` eliminates 4-GPU NCCL collectives and single-EngineCore ViT/PLE serialization → **`M2` (`FP8 DP=4×TP=1 + MTP k=3`) hit `1,288.4 tok/s`** (`2.06×` vs `TP=4+EP=4` `580 tok/s`); **`M1` (`BF16 DP=2×TP=2 + MTP k=3`) hit `746.4 tok/s`** (`+23%` vs `TP=4`). `EP=4` trailed `TP=4` by `3.2–6.8%` without Hopper DeepEP; `MTP` speedup shrank `1.44× → 1.08×` with batch size (`τ=2.50–2.62`) due to unaccelerated 5.3K prefill + `4×` MoE/PLE verify cost.
+  - **Parity & Router-Flip Proof (`R5`, `3,541` tok):** `C1` BF16 vs `C4` FP8 drift (`0.0979`, `1.13% > 2.0`) matched pure BF16 topology change (`C2 vs C3 = 0.1013`, `1.44% > 2.0`, uncapped IS `58.6×`), proving **MoE router flips require `GSPO/CISPO/Score Centering` even in pure BF16 RL**. Passed `--enable-lora` smoke (`7.56 ms` TPOT); flagged **`C1 prefill vs R1/R2 live decode = 0.4961` (`HIGH_DRIFT_REVIEW`)**.
+
+- **Stage 7B — Unified MoE Training & RL Alignment Infrastructure (`COMPLETE`):**
+  - Built ONE shared `4× A100-80GB` `FSDP2 + 41GB PLE mmap` backbone powering Stage 7C SFT, Stage 7C Online MoE RL, and Stage 8 QAD (`Qwen4-35B-A3B` 3D fused `Qwen4MoeTextExperts` LoRA + frozen Router Gate & Vision Encoder).
+  - Resolved the `0.4961` detok/parity drift (`spaces_between_special_tokens=False`, `skip_special_tokens=False`, verbatim `prompt_token_ids` pass-through) and validated `GSPO` + `CISPO` + `Score Centering` + `1/L` trajectory norm + persistent AdamW online RL orchestration.
+
+- **Stage 7C — Generalist LoRA SFT & Online MoE RL (`COMPLETE — SFT ep0.25 Locked as Stage 7 BF16 Champion`):**
+  - **Arm A1 (`LoRA SFT` on `5K gpt5_5 + <think>` × `highr.i1`, audited across epochs):**
+    - **`ep0.25` = `35/64 (54.69%)`** (`+15.63pp` vs fixed-detok Base `39.06%`, `0/833` parse fail) — **LOCKED STAGE 7 CHAMPION**!
+    - `ep0.50` = `48.44%`, `ep1.00` = `50.00%` (confirms early-epoch peak headroom before SFT overfitting).
+  - **Arm A2 (`SFT ep0.25 → Online MoE RL`, Nemotron-Cascade recipe, 8 full waves):** Monotonic recovery on `online_rl 1×64` (`rl_step_2 = 27/64 (42.19%)` → `rl_step_4 = 31/64 (48.44%)` → `rl_step_6 = 32/64 (50.00%)` → `rl_step_8 = 32/64 (50.00%)`, `0/920` parse fail, `fmt_reward = 1.0`, `multi_apps 8/18`, `impress 5/9`).
+  - **Stage 7 Champion BF16 Merge (`PASS`, `212.8s`, `7.50 GiB` peak RSS):** Merged `540/540` LoRA tensors (`190` 2D linear + `80` 3D MoE experts; `0` router/vision/PLE touched; `all_merged_tensors_finite: true`) into `/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/models/Qwen4-35B-A3B-SFT-ep025-Champion`. User explicitly locked `SFT ep0.25 (54.69%)` as Stage 7 Champion and waived Arm B v2 Zero-RL + redundant showdown to proceed directly to Stage 8.
 
 ---
 
-### Stage 3B — S-LoRA Domain-Specialist Online RL (`specialist_libreoffice_rl` on `libreoffice.synth814`, `COMPLETE — +4.35pp ON eval115, IMPRESS +14.89pp p=0.0391`)
-**Objective:** Directly unify **Stage 1 (`ep2` frozen generalist)** + **Stage 2 (`router_lora`, verified `100.0%` (`100/100`) LibreOffice recall & `0.0%` (`0/100`) General false positives)** + **Stage 3 (CUA-Lite-aligned LoRA GRPO+TIS)** to match/exceed CUA-Lite's full-FT LibreOffice RL gains (`32.3% → 38.3%` on `eval117`) while updating only `2.05%` LoRA params and guaranteeing **0% cross-domain forgetting** on `os`, `gimp`, `vlc`, `chrome`, `thunderbird`, and `vs_code`.
+#### Stage 8 — Mixed-Precision `4-Bit On-Policy QAD` (`COMPLETE — Stage 8 Champion Locked: Static QAD W4A16 @ 53.12% = 97.14% BF16 Retention!`)
 
-- **Zero-Overlap Official Training Pool (`configs/eval/osworld-stage3-libreoffice-waves.json`):**
-  - Built from CUA-Lite's pinned `libreoffice.synth814.parquet` (`287` Impress + `278` Calc + `249` Writer = `814` tasks, verified exact SHA-256 `aec9e158...` and **0 overlap with ALL `328` official OSWorld eval tasks** including `osworld.eval115.libreoffice.parquet`).
-  - Stratified & shuffled (`seed=42`) via [prepare_libreoffice_waves.py](../scripts/eval/stage3_rl/prepare_libreoffice_waves.py) into **`50 × 16`-task balanced waves** (`~6` Impress, `~5` Calc, `~5` Writer per wave — zero task repetition across 50 waves!).
-- **All 6 CUA-Lite-Aligned Algorithmic & Systems Fixes Verified Live Across 12 Waves (`1,881 / 1,881` Valid Rollouts):**
-  1. **Per-Trajectory Normalization (`trajectory_mean`):** Exact DDP `sum_of_sample_mean` weighting (`1/L_i` per episode), crushing held-out `eval115` `premature_done` from **`81.16% → 51.56%` (`-29.60 pts`, `56 → 33` premature `DONE`s)**.
-  2. **Persistent AdamW Across Waves:** Atomic CPU save/reload of `optimizer_step_{k}.pt` (`optim_loaded=True` on all Waves 2–12, `betas=(0.9, 0.98)`, `wd=0.01`, `LR=2e-5` LoRA).
-  3. **Single-Pass Task-Contiguous Minibatches (`ppo_epochs=1`, `tasks_per_step=2`):** **`56` cumulative optimizer steps** across 12 waves (`192` unique unseen tasks × `G=8` = `1,536` RL rollouts), **`0.0%` parse errors** on Waves 2–12 & all 3 evals, `100.0%` capture join, smooth `KL = 0.0029 → 0.0316`, tight parity drift `0.0257 → 0.0198`, `TIS = 0.9998–1.0001`.
-  4. **Unseen `synth814` Train Trajectory:** Block averages climbed **`W1–4 = 37.70%` → `W5–8 = 37.89%` → `W9–12 = 50.20%`** (`+12.5pp`, peaking at Wave 9 `56.25%` `pass@1` / `100.0%` `pass@8`, closely tracking CUA-Lite's `36.7% → 49.2%` curve).
-- **Headline Held-Out Unhinted Official OSWorld `osworld.eval115.libreoffice` Results (`115` tasks = `35%` of OSWorld, `T=0.0, G=1`):**
-  - **Step 0 `ep2` (`0` opt steps):** **`46 / 115 (40.00%)`** | `MER = 41.88%` | `prem_done = 81.16%` (`56`) | `max_steps = 18.84%` (`13`)
-  - **Step 6 `rl_step_6` (`28` opt steps):** **`44 / 115 (38.26%)`** | `MER = 39.96%` | `prem_done = 67.61%` (`48`) *(matches CUA-Lite's step-16–32 dip band)*
-  - **Step 12 `rl_step_12` (`56` opt steps):** **`51 / 115 (44.35%)` (`+5` tasks = `+4.35pp` vs. `ep2`, `+7` tasks = `+6.09pp` vs. `rl_step_6`)** | **`MER = 45.13%` (`+3.25pp`)** | **`prem_done = 51.56%` (`33`, `-29.60 pts`)** | `0.0%` parse err (`115/115` valid). Paired McNemar vs. `ep2`: `+15W / -10L` (`union = 61/115 = 53.0%`, `p = 0.4244`). Beats CUA-Lite's full-FT `eval117` mean peak (`38.3%`) by **`+6.0pp`** while updating only `2.05%` LoRA parameters!
-  - **Per-App Breakdown (`ep2 → rl_step_6 → rl_step_12`):**
-    - **`libreoffice_impress` (`47` tasks):** **`19 (40.4%) → 22 (46.8%) → 26 (55.3%)`** — **`+7` net (`+14.89pp`, `+8W / -1L`, statistically significant McNemar `p = 0.0391 < 0.05`!)** with `MAX_TURNS` held flat (`7 → 7`).
-    - **`libreoffice_writer` (`22` tasks):** **`10 (45.5%) → 10 (45.5%) → 11 (50.0%)`** — **`+1` net (`+4.55pp`, `+4W / -3L`, `p = 1.00`)**.
-    - **`libreoffice_calc` (`46` tasks):** **`17 (37.0%) → 12 (26.1%) → 14 (30.4%)`** — recovering `+2` from Step 6 (`12 → 14`), still `-3` below `ep2` (`+3W / -6L`, `p = 0.5078`) as `Calc` `MAX_TURNS` rose `5 → 17` (prime target if extending Waves 13–20 toward CUA-Lite's step `96–112` peak, or per-app routing!).
-  - **Saved Specialist Artifact on Perlmutter:** `/pscratch/sd/u/YOUR_NERSC_USER/g1-stage3-rl/lo-spec-grpo-20261129/adapters/rl_step_12` (+ `optimizer_step_12.pt` ready for seamless continuation).
-  - **Receipts:** [eval115_lo_ep2](../output/stage3-rl/lo-spec-grpo-20261129/waves/eval115_lo_ep2/wave-summary.json) · [eval115_lo_rl_step_6](../output/stage3-rl/lo-spec-grpo-20261129/waves/eval115_lo_rl_step_6/wave-summary.json) · [eval115_lo_rl_step_12](../output/stage3-rl/lo-spec-grpo-20261129/waves/eval115_lo_rl_step_12/wave-summary.json) · [overnight-summary.json](../output/stage3-rl/lo-spec-grpo-20261129/overnight-summary.json).
+**Goal:** Compress the merged BF16 Stage 7 Champion (`72.69 GB` GPU + `40.96 GB` RAM) to **`24.57 GiB` GPU + `10.73 GiB` RAM** (`3.00×` total compression, fits Apple Silicon `48 GB` unified memory) while retaining **`≥95%`** of BF16 `eval64` performance (`≥51.96%` vs `54.69%`) and eliminating 4-bit `<think>` loop collapse.
 
----
-
-### Stage 4A — Calc Teacher Qualification Bake-Off & Trace Forensics (`COMPLETE — UNFILTERED OPD BLOCKED`)
-- **Evaluated on Official `osworld.eval46.calc.parquet` (`46` tasks, `highr.i1`, `T=0.0, G=1`, `46/46` valid):**
-  - `ep2` (`4B`): `17/46 (37.0%)` | `Qwen3.8-27B` (`thinking=OFF`, `DP=4`, `Job 62271487`, `11m53s`): `18/46 (39.1%, +8W/-7L, p=1.00)` | `Qwen3.8-Flash-Next-FP8` (`thinking=ON`, `TP=4+EP=4`, `Job 62272957`, `30m22s`): `19/46 (41.3%, +11W/-9L, p=0.82)`; **Oracle Union `30/46 (65.2%)`**.
-- **Raw-Trace Autopsy Overturned Aggregate Telemetry:** Although aggregate telemetry flagged `88.9%` premature `Done.`, inspecting all 46 raw traces showed **`13/27` failures were `shift+click`/`ctrl+click`/`["shift","g12"]`/lone `["shift"]` action-schema kills** after writing right formulas, **`4/27` were `<think>` truncations at `max_new_tokens=2048`**, **`2/27` were XML tool-call slips**, and **`14/19` winning runs omitted `<tool_call>` on the final turn** (plain-text `response` finish). Unfiltered white-box OPD was cleanly blocked.
-- **Receipts:** [bakeoff-summary.json](../output/stage4-teacher/calc46-bakeoff-20261129-r3/bakeoff-summary.json) (commit `fc018fa`).
+1. **Locked Mixed-Precision `W4A16` Grid (`group_size=64`, affine, `vLLM Marlin` & `MLX 4-bit` 1-to-1 parity — VERIFIED `0` VIOLATIONS):**
+   - **Quantized to `4-Bit`:** `30,720` routed MoE expert triplets (`64.42 GB → 18.12 GB` GPU) + offline 4-bit PLE (`40.96 GB → 11.52 GB` RAM).
+   - **Preserved Strictly in `BF16` (`1,258` tensors, `8.26 GB` GPU):** `visual` (`333`), `router_gate` (`82`), `linear_attn` DeltaNet (`270`), `self_attn` QSA (`99`), `shared_expert` (`123`), `lm_head`/`embed_tokens`/`mtp` (`19`).
+2. **All 3 Stage 8 Arms Trained, Exported & Edge-Verified (`4× A100-80GB` FSDP2, zero eval contamination):**
+   - **Arm 1 — Naive Mixed-Precision `4-Bit W4A16 PTQ` (`0` steps):** Exported & live-boot-verified (`dp2_tp2 + MTP k=3`, `4m 38s` boot). Generating `640` on-policy student rollouts (`571.6 tok/s`) exposed **`5.62%` (`36/640`) `<think>` loop collapse** (worst on `libreoffice_calc: 22.4%`, `os: 16.7%`, `chrome: 10.2%`) and `93.44%` valid `<tool_call>` rate.
+   - **Arm 2 — `Static Off-Policy QAD` (`JSD_0.5`, `160` steps, `LR=5e-5, SCALE_LR=5e-6`, `4,926s`):** Cut 32-turn probe `JSD_0.5` by **`-38.20%`** (`0.003914 → 0.002419`, `mean_grad_norm=0.125`, peak `65.96 GiB` HBM / `56.64 GB` RAM).
+   - **Arm 3 — `On-Policy QAD` (`OPD-QAD`, `0.7 RKL + 0.3 JSD_0.5` on true 4-bit student rollouts, `160` steps, stabilized `LR=2e-5, SCALE_LR=2e-6, clip=0.5`, `4,996s`):** Cut 32-turn probe `Hybrid RKL+JSD` by **`-34.75%`** (`0.005675 → 0.003703`, `mean_grad_norm=0.298`, peak `65.60 GiB` HBM / `53.65 GB` RAM).
+3. **Unseen 128-Turn Held-Out 4-Model Greedy Audit (`128/128` unseen task IDs & screenshots across all 10 domains, `TP=4 + MTP k=3`, `T=0.0`):**
+   - **`BF16 Champion` (`SFT ep0.25`):** `1.56%` (`2/128`) loop collapse, `92.19%` valid `<tool_call>`, `472.3 tok/s`.
+   - **Arm 1 (`Naive 4-Bit PTQ`):** Loop collapse jumped **`2.5×`** to **`3.91%` (`5/128`)**, `56.78%` exact `<tool_call>` match vs BF16, `92.54%` coord `≤25u`, `498.2 tok/s`.
+   - **Arm 2 (`Static QAD`):** Loop collapse reduced partially to **`2.34%` (`3/128`)**, `55.93%` exact match vs BF16, `94.12%` coord `≤25u`, `496.4 tok/s`.
+   - **Arm 3 (`On-Policy QAD / OPD-QAD`):** **100% CURED loop collapse back to BF16 parity (`1.56%`, `2/128`)**, highest exact `<tool_call>` match vs BF16 (**`61.02%`**, **`+4.24pp` vs PTQ / `+5.09pp` vs Static QAD**), **`94.03%`** coord `≤25u` (`0.0` median L2), `492.0 tok/s`.
+4. **Live OSWorld `eval64` 3-Arm Showdown (`192/192` episodes, `0` infra errors, `100.0%` parse-valid, `--w4a16-topology dp2_tp2 --mtp-tokens 3`):**
+   - **Stage 7 BF16 Champion (`SFT ep0.25`, reference):** **`35/64 (54.69%)`** (`100.0%` ceiling).
+   - **Arm 1 (`ptq_w4a16`, Naive 4-Bit PTQ):** **`30/64 (46.88%)`** → **`85.71%` retention (`-7.81pp`) — FAILS `≥95%` gate** (`85.3%` premature done, `4/858 = 0.47%` loop collapse).
+   - **Arm 2 (`static_qad_w4a16`, Static Off-Policy QAD `JSD_0.5`):** **`34/64 (53.12%)`** → **`97.14%` BF16 retention (`+6.25pp` vs PTQ, `-1.56pp` vs BF16) — PASSES `≥95%` STAGE 8 GATE & LOCKED AS STAGE 8 CHAMPION!** Cut premature done `-14.3pp` (`85.3% → 71.0%`), matched/beat BF16 in `8/10` domains (`gimp 3/3`, `impress 5/9`, `multi_apps 8/18`, `os 3/4`, `vs_code 3/3`).
+   - **Arm 3 (`onpolicy_qad_w4a16`, OPD-QAD `0.7 RKL + 0.3 JSD`):** **`31/64 (48.44%)`** → **`88.57%` retention (`+1.56pp` vs PTQ)**; achieved lowest live `<think>` loop collapse (**`1/815 = 0.12%`**, `-79%` vs PTQ) and highest **`multi_apps` (`9/18 = 50.0%`, beating BF16 `8/18`)**, while mode-seeking `0.7 RKL` at lower `LR=2e-5` narrowed multi-step coverage vs symmetric `JSD_0.5` on clean BF16 trajectories.
+5. **Stage 9B Edge Export Verification (`g1.training.qad.edge_export`):** **`PASS`** across all 3 exports (`0` sensitive-layer violations, `24.57 GiB` GPU + `10.73 GiB` RAM, MLX `4-bit` & `llama.cpp` bundles archived).
 
 ---
 
-### Stage 4B — Trace-Driven Distribution-Bridged `specialist_multiapp_rl` (`COMPLETE — ON-POLICY dead0 BOUNDARY MAPPED`)
-- **Anti-Contamination Audit & Verified Bridge Tasks (`e173ec3`):** Audited `365` upstream `train.synth` `multi_apps` rows, stripping `55` `_eval_*` eval-mimicry leaks, `106` photo-to-docx/pptx clones, `17` backtick tool leaks, and `11` exact-match free-prose traps (plus rejected `scalecua.rl` & `train.perturb`). Authored `80` zero-overlap bridge tasks ([generate.py](../g1/data/multiapp_bridge/generate.py)), **`80/80 (100.0%)` live-Docker verified (`noop=0.0, oracle=1.0`)**.
-- **Waves 1–6 Online RL (`768` rollouts, `24` cum opt steps, `0.0%` parse err, `100%` capture join):** Unseen train `pass@1` climbed `39.1% → 53.1%`. On held-out official `eval90` (`27.4%` of OSWorld): `ep2 19/90 (21.11%)` → **`rl_step_3 (11 steps) 21/90 (23.33%, +4W/-2L, p=0.69)`** → `rl_step_6 (24 steps) 18/90 (20.00%, prem_done 57.8% → 44.4%, max_steps 30 → 40)` reproducing Stage 3B's step 24–28 over-persistence dip. Clean transfer on partial-skill doc/code workflows (`writer_doc 1→3/9`, `python 2→3/5`), `0` lift on `dead0` Chrome/Calc/Thunderbird flows.
-- **Decision:** Do not include noisy `+2` `multi_apps` adapter in Stage 5 consolidation; keep `ep2` as the Multi-App anchor teacher and focus Stage 5 compute on cracking Calc `dead0` + single-adapter consolidation.
+#### Stage 9 — Same-Engine `OSWorld-328` Final Scoreboard & Local Edge Deployment (`COMPLETE — ALL STAGES 0–9B DONE!`)
 
----
+*Strictly decouples accuracy attribution (`9A`) from local runtime benchmarking (`9B`) to eliminate backend confounds.*
 
-### Stage 5 — Multi-Teacher On-Policy Distillation (`MOPD`) into 1 Unified 4B LoRA (`COMPLETED`)
-
-**Core Objective:** Consolidate domain-specialized RL experts and the frozen generalist anchor (`ep2`) into **one single unified `safe8 r=64` 4B LoRA** (zero router at inference) via same-base Multi-Teacher On-Policy Distillation (`MOPD`). Because Stage 3B already delivered strong Impress (`55.3%`) and Writer (`50.0%`) experts inside `lo_rl_step_12` while Calc remained `dead0`-starved (`30.4%`), Stage 5 first builds the missing Calc specialist (`Stage 5A`) and then distills all 3 experts together (`Stage 5B`).
-
-- **Stage 5A — Prerequisite Calc Expert via Prompt-Aligned `LUFFY` Hybrid GRPO (`specialist_calc_rl`):**
-  - **Step 5A.1 (`COMPLETE — PASSED BOTH GO GATES`, `Job 62313085`):** Fixed `Flash-Next-FP8` teacher-only prompt ([calc_teacher.yaml](../scripts/eval/stage4_teacher/desktop.use.highr.i1.reasoning.calc_teacher.yaml): forbid `shift+click`/`ctrl+click`, teach Name Box range selection, enforce exact single `<tool_call>` + `action=terminate` on every turn, concise `<think>`) and raised `max_new_tokens=4096`. `eval46` jumped `19/46 (41.3%, 3.55% parse err) →` **`28/46 (60.87%, 0.142% parse err)`** (`+14W/-3L` vs `ep2`, `p = 0.0127`; cracked `11/26` `both_fail`; solved `4/6` Stage 3B Calc regressions; `0` `4096` overflows).
-  - **Step 5A.2 (`COMPLETE`, `Jobs 62316711 + 62322497`, `6e7451f`):** Harvested `224` zero-overlap `libreoffice.synth814` Calc train tasks (`56 + 84 + 84`, `100%` covering Waves 1–12 + 32 extra, `0` `eval328` overlap, `max_new_tokens=3072`, `3,835/3,835 = 100.0%` capture join): **`103/224 (45.98%)`** raw wins (`0.235%` parse err, `0` overflows). Strict filtering (`reward == 1.0`, `0` parse err, explicit `action=terminate`, `≤ 28` turns, `≤ 1,800` tok/turn, teacher rules stripped back to verbatim `USE_SYSTEM_PROMPT`) banked **`86` spotless traces** (`1,247` turns, `max = 1,218` tok, `1,247/1,247` PNGs verified, **`76/192 = 39.6%`** across Waves 1–12 + `10` in Waves 13–14) at `/pscratch/sd/u/YOUR_NERSC_USER/g1-stage5-calc/teacher-bank-all224.jsonl` ([summary](../output/stage5-calc-luffy/teacher-bank-all224-summary.json)).
-  - **Step 5A.3 (`EARLY-STOPPED AT W6 eval46 GATE — DIAGNOSTIC RECEIPT`):** Ran `6` Calc-only LUFFY Hybrid GRPO waves (`35` cum opt steps, `768` RL + `46` eval rollouts = `100.0%` valid, `0.0%` parse err, `18` LUFFY `dead0` rescues, `1,247/1,247` tokenizer parity verified). Train `pass@8` declined `58.3% (W1–3) → 45.8% (W4–6)` (`non-banked 18.8% → 5.6%`, `KL = 0.0337`), and held-out official `eval46_calc_rl_step_6` scored **`14/46 (30.43%)`** (`-3` vs `ep2 17/46`, `0/26 both_fail` cracked). Raw trace forensics isolated 3 root causes: (1) `34.9%` (`278/796`) eval turns drifted to Flash-Next's foreign `Action: ...` prefix + `action=terminate` (`0/4` solved), (2) `7:1` negative-to-positive gradient asymmetry under LUFFY `f'(p) ≈ 0.1` vs 7 unshrunk failures eroded `ep2` calibration, and (3) `synth814` Calc's `76%` synthetic formula-drill skew. Halted cleanly after Wave 6 (`$0/hr` verified, saving `~$7–9` GCP & `~20` A100-hrs).
-  - **Step 5A.4 (`COMPLETE — DEAD0 WALL CRACKED, 22/46 = 47.83% PAIR UNION`):**
-    1. Generated & 5-gate Docker-verified **`96` zero-overlap diverse Calc bridge tasks** (`8` balanced skill buckets: PivotTables, Charts, Sort/Filter, Conditional Formatting, Data Validation, Freeze Panes, Text-to-Columns, Multi-Sheet Consolidation) and harvested **`86/96 (89.58%)`** `Flash-Next-FP8` wins; format-cleaned all **`188` unique Calc teacher traces** (`85` `calc_bridge` + `103` `synth814`) to `ep2`'s exact surface (`0` `terminate`, lowercase keys, `\n\nDone.`, `100%` re-tokenized parity) in [clean_calc_teacher_bank_ep2.py](../scripts/eval/stage5_calc/clean_calc_teacher_bank_ep2.py).
-    2. Implemented **`(1-p)`-balanced Compound-Preserving Hybrid GRPO** ([objective.py](../g1/training/online_rl/objective.py), [learner.py](../g1/training/online_rl/learner.py)) with Pass-0 DDP `1:1` softmax-logit gradient balancing, `</think>` delimiter guard (`248069`), and teacher `<|im_end|>` tool-EOS masking (`248046`).
-    3. **`v3 rl_step_3` (`KL = 0.042`)** reached **`15/46 (32.61%)`** standalone on unhinted `eval46` (beating `lo_rl_step_12` `14/46` and `5A.3` `14/46`, auto-halting at `rl_step_4 = 13/46 < 30%`) and **cracked 4 true never-before-solved `dead0` Calc tasks in a single model** (`51719eea`, `a9f325aa`, `abed40dc`, `d681960f`) + `1334ca3e`, lifting **`ep2 ∪ rl_step_3` to `22/46 (47.83%, +10.87pp over ep2)`** (`6` distinct `dead0` tasks cracked across the `v3` family). A 4-arm static weight-space SVD sweep (`mlp100 = 15/46`, `lin55 = 14/46`, `mlp65 = 13/46`) confirmed static weight averaging blurs divergent multi-turn trajectories, motivating logit-level MOPD.
-
-- **Stage 5B — Core Same-Base Multi-Teacher On-Policy Distillation (`MOPD` → 1 Unified 4B LoRA, `COMPLETED`):**
-  - **Run `MOPD v1` (Unconditional `calc_poe_alpha=0.55`, halted at Wave 4):** `eval115` scored `46/115 (40.00%)` (Impress `19→22/47`, Writer `10→11/22`, Calc `17→13/46` due to chimeric 2-teacher mid-episode strategy collisions on solved Calc tasks).
-  - **Run `MOPD v2` (Verifier-Gated `--calc-verifier-gate --calc-poe-alpha 0.30, LR=2.0e-5`, `12` full 10-domain waves = `72` opt steps, `576/576` rollouts at `0.0%` parse err):**
-    - `teacher_iw` JSD converged monotonically `0.00827 (W1) → 0.00312 (W8) → 0.00206 (W12)`.
-    - **Wave 8 Peak (`mopd_step_8`) on `eval115`:** **`51/115 (44.35% pass@1, 46.27% MER)`** — Impress **`24/47 (51.1%)`**, **Writer `13/22 (59.1%, highest single-model Writer score)`**, Calc **`14/46 (30.4%, retaining 2 true `dead0` cracks `51719eea` & `abed40dc`)`**.
-  - **Decisive 10-Domain `eval64` Showdown ([eval64-showdown-summary.json](../output/stage5-mopd/mopd-3teacher-v2-20261205/eval64-showdown-summary.json)):**
-    - `ep2` (Generalist SFT): `28/64 (43.75%)`
-    - `mopd_step_8` (Single Consolidated LoRA): `26/64 (40.62%)` (anchoring non-Office domains back to `ep2` re-imported `ep2`'s premature-`Done.` habit onto `multi_apps 6→3/18` and `vs_code 3→1/3`)
-    - **`lo_rl_step_12` (Unrouted Single RL LoRA Champion):** **`31/64 (48.44%)`** (`+4.69pp` over `ep2`, `+10.94pp` over CUA-Lite `27B` Full-FT `37.50%`), proving positive zero-shot persistence transfer from trajectory-normalized (`1/L_i`) RL while exposing single-rank-64 consolidation interference across conflicting grounding vs. persistence priors.
-
----
-
-### Stage 6 — Flagship Concurrent 3-Arm S-LoRA Full Evaluation (`3 × 3 × eval328 = 2,952` Rollouts, `COMPLETED`)
-
-**Core Objective:** Publication-grade symmetric **`3 arms × 3 passes` (`seeds 42, 43, 44` = `2,952` official rollouts + `48` homogeneous baseline rollouts = `3,000` rollouts, `55,213` live multimodal GPU turns)** across all `328` official uncontaminated `Lite.OSWorld` tasks (`highr.i1 + <think>`, `T=0.0`), co-serving **all 3 arms simultaneously over 1 shared frozen `Qwen3.5-4B` base (`vLLM 0.34.0 --enable-lora`)** hosting 4 `safe8 r=64` LoRA adapters (`ep2`, `lo_rl_step_12`, `mopd_step_8`, `router10`).
-
-- **Step 6.0 — Zero-Leakage 10-App Multimodal Turn-0 Router (`router10_lora`, [router10-lora-results.json](../output/stage6-eval328/concurrent-3arm-20261205/router10-lora-results.json)):**
-  - Trained strictly on `1,842` Stage-2 Step-0 `(1920×1080 screenshot + instruction)` pairs (`0` `eval328` task/instruction overlap, `0` `router_val_300` family overlap): **`96.33%` 10-app accuracy** (`96.79%` family-disjoint) and **`98.33%` 3-expert specialist dispatch accuracy** (`98.57%` family-disjoint).
-- **Step 6.1 — Symmetric `3 × 328` Capability Benchmark ([eval328-concurrent-3arm-summary.json](../output/stage6-eval328/concurrent-3arm-20261205/eval328-concurrent-3arm-summary.json)):**
-  - *CUA-Lite `Qwen3.5-4B` References (`3× eval328`):* `Base + <think>` = `27.1%` (`28.50 ± 1.22%` MER); `Full-FT (8.6 GiB)` = `44.8%` (`46.65 ± 0.11%` MER).
-  - **Arm 1 — Generalist LoRA SFT (`ep2`, `364 MiB`):** **`41.16 ± 1.33%` `pass@1`** (`[42.68%, 40.24%, 40.55%]`), **`42.74 ± 1.35%` MER**, `53.96%` `pass@3` (`177/328`).
-  - **Arm 2 — Single Unrouted RL LoRA (`lo_rl_step_12`, `364 MiB`):** **`41.77 ± 1.06%` `pass@1`** (`[42.99%, 41.16%, 41.16%]`, **`+0.61 ± 0.31pp` paired win on 3/3 seeds**), **`43.44 ± 0.99%` MER**, `52.44%` `pass@3` — zero-shot persistence lifted `OS` (`66.7% → 75.4%`), `Writer` (`40.9% → 48.5%`), `VS Code` (`55.6% → 63.0%`).
-  - **Arm 3 — Live 3-Expert S-LoRA System (`ep2 [calc/chrome/gimp] + lo_rl_step_12 [impress/multi_apps/vs_code/os/vlc/tb] + mopd_step_8 [writer]`, routed live at Turn 0 by `router10`):** **`42.89 ± 1.99%` `pass@1`** (`[40.85%,` **`44.82%`**, `42.99%]`, **`+1.73pp` over SFT, `+1.12pp` over single-LoRA RL**, peaking at **`44.82%` `pass@1` / `46.09%` MER** matching Full-FT!), **`44.28 ± 1.64%` MER**, `53.66%` `pass@3` (`176/328`), leading on **`Writer` (`57.58 ± 2.62%`, `+16.7pp` over SFT)**, **`Calc` (`34.78 ± 2.18%`, `+4.35pp` over single RL)**, **`VS Code` (`70.37 ± 3.20%`)**, **`Thunderbird` (`64.29 ± 7.15%`)**, and **`Multi-Apps` (`23.33 ± 1.11%`)**.
-- **Step 6.2 — Production S-LoRA Systems Infrastructure Benchmark (`55,213` Live Turns):**
-  - **`3.43×` Model-Weight VRAM Compression (`10.02 GiB` vs. `34.40 GiB` for `4× 4B`):** Co-served all 4 adapters + `48` concurrent `32K`-context multimodal desktop KV sessions inside **`33.26 GiB` on a single `40 GB` A100** (`80%` median / `100%` p95 GPU util), where 4 separate `4B` models immediately OOM.
-  - **Live `984`-Episode Zero-Leakage Routing Quality & Regret:** **`96.44%`** 10-app accuracy, **`98.58%`** (`970/984`) 3-expert dispatch accuracy, and **`-0.10 ± 1.27pp` (`~0`) routing regret** vs. oracle domain labels (`42.89%` live vs. `42.78%` oracle).
-  - **Amortized Routing & Sticky Shared-ViT Cache Reuse:** Turn-0 `router10` (`p50 = 748 ms` once/episode) adds **`1.12%` (`p50`) amortized episode overhead**, while `95.99%` sticky-replica affinity reuses `vLLM`'s base ViT image embedding cache to **speed up Turn-0 expert `TTFT` (`p50`) by `30.9%` (`489.6 ms → 338.1 ms`)**.
-  - **Matched-Concurrency Multi-LoRA Kernel Overhead:** At matched in-flight batch sizes (`B = 2..10`), co-executing `k = 2..3` distinct `r=64` adapters adds only **`+3.2%` to `+18.5%` (`+0.9–3.6 ms/tok`) `TPOT` overhead** (`e.g., B=10: k=1 26.26 ms, k=2 27.11 ms, k=3 29.82 ms, k=4 32.65 ms`).
+- **Stage 9A — Official Uncontaminated `OSWorld-328` (`COMPLETE — Same Perlmutter vLLM Engine, 984 live episodes, 14,454 turns, 0 GCP-idle waste`):**
+  - Run under identical `highr.i1`, `T=0.0`, `DP=2×TP=2 + MTP k=3`, fixed detok, `concurrency=32` (`n2-standard-32` pushing Perlmutter A100 utilization `2.3×` from `25% → 57.3% mean / 74% p50`):
+    1. **`bf16_champion` (`Stage 7 SFT ep0.25`, `BF16`, `72.69 GB` GPU + `40.96 GB` RAM):** **`158/328 (48.17%)`** (`100.0%` valid, `100.0%` parse-valid, `0.19%` loops) — beats Arc 1 Dense 4B Stage 6 `3×328 avg@3` (`42.89%`) by **`+5.28pp`** (`+3.35pp` above Dense 4B peak `44.82%`) with a single unified MoE model!
+    2. **`static_qad_w4a16` (`Stage 8 Static Off-Policy QAD JSD_0.5`, `W4A16 g=64`, `24.57 GiB` GPU + `10.73 GiB` RAM):** **`149/328 (45.43%)`** (`99.7%` valid, `100.0%` parse-valid, `0.17%` loops) → **`94.31%` BF16 retention** (`-2.74pp`, `McNemar p=0.2717`) — narrowly misses `≥95%` gate at full `n=328` scale.
+    3. **`onpolicy_qad_w4a16` (`Stage 8 On-Policy QAD / OPD-QAD 0.7 RKL + 0.3 JSD`, `W4A16 g=64`, `24.57 GiB` GPU + `10.73 GiB` RAM):** **`157/328 (47.87%)`** (`100.0%` valid, `100.0%` parse-valid, **`0.13%` loops = lowest of all 3 arms!**) → **`99.38%` BF16 retention** (`-0.30pp` — 1 single task shy of BF16, `McNemar p=1.0000`, **`+2.44pp` / `+8` tasks above Static QAD**, beats BF16 in `vs_code 83.3%`, `chrome 58.5%`, `impress 53.2%`, `calc 41.3%`) — **PASSES `≥95%` GATE & LOCKED AS OFFICIAL STAGE 9A QUANTIZATION CHAMPION!**
+- **Stage 9B — Edge Deployment Optimization & Single-GPU Verification (`COMPLETE — $0 GCP`):**
+  - **Single-GPU Consumer VRAM Serving (`TP=1`, real `1920×1080` OSWorld prompts, `--max-num-seqs 32` Mamba/DeltaNet state-block tuning):**
+    - **`w4a16_1x32gb_mtp3` (`1× 32 GiB` consumer cap, `MTP k=3`):** **`PASS` (`32.05 GiB` peak VRAM — `2.38×` lower than BF16's `76.42 GiB`!)**; **`B=1` interactive `133.96 tok/s` (`0.728s` mean turn latency incl. `1920×1080` prefill — `+41.4%` faster than `MTP=0` `94.74 tok/s`, and `+10.5%` faster than full BF16 `121.25 tok/s`!)**, `B=4` `283.13 tok/s`.
+    - **`w4a16_1x32gb_mtp0` (`1× 32 GiB`, `MTP k=0`):** **`PASS`**; wins high-batch server throughput at **`B=8: 301.36 tok/s` (`+30.8%` vs BF16 `230.34 tok/s`)**.
+    - **`w4a16_1x24gb_mtp3` (`1× 24 GiB` RTX 4090 probe):** `BOOT_FAILED` — empirically establishes `32 GiB` VRAM / `48 GB` Apple Silicon unified memory as the exact zero-offload single-GPU floor (`24 GiB` requires 1–2 layer CPU offload via `llama.cpp`).
+  - **Bit-Exact Apple Silicon `MLX 4-Bit` + Packed `4-Bit PLE` Self-Contained Release (`/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/edge-release/Qwen4-35B-A3B-G1-OPD-QAD-W4A16-MLX`):**
+    - Converted all `30,720` routed experts with **`0.0` FP32 max error (`zero_ulp_exact_in_f32: true`)**, preserved all `1,258` BF16-sensitive tensors (`0` violations), and packed all `128` Layer-2 PLE shards to 4-bit affine (`40.96 GB → 11.52 GB`, `3.56×`, `20.95 dB` SQNR, `0.9960` cosine similarity).
+    - **Measured on-disk footprint:** **`37.91 GB` (`35.31 GiB` total = exact `3.00×` compression vs BF16 `113.65 GB`: `24.58 GiB` GPU shards + `10.73 GiB` 4-bit PLE)** — fits Apple Silicon `48–64 GB` & `32 GB VRAM` workstations.
 
 ---
 
 ## 4. Systems Engineering Ledger (Verified Fixes & Benchmarks)
 
-| Systems Problem Encountered | Root Cause Diagnosed | Solution Implemented | Verified Impact |
+| Problem | Root Cause | Solution | Verified Impact |
 | :--- | :--- | :--- | :--- |
-| **DeltaNet LoRA parity in vLLM** | Unmerged Punica kernels on `in_proj_*` (`full12`) showed `0.171` max logprob drift | Audited `full12` vs `safe8` (Gate 0A); locked `safe8` (`152` modules, `out_proj` + full attn + MLP) | Within-vLLM max diff cut **2×** (`0.088`), PEFT excess `<1e-2`, `64/64` valid OSWorld rollouts |
-| **Silent DDP data loss (`28/32` trajs)** | Accelerate `BatchSamplerShard` re-sharded an already-rank-sharded `TrajectoryLengthSampler` | Rewrote sampler to emit full-epoch length-matched super-blocks of `MBS × world_size` | Exact **`10,000 / 10,000`** trajectories processed over 2 epochs; covered by unit test |
-| **Multimodal SFT padding waste & OOM** | Variable-length multi-turn `1920×1080` batches wasted compute on `MBS≥2`; `grad_ckpt=False` hit `67 GiB` on 5K tokens | Locked `MBS=1 + grad_ckpt=True + super-block length grouping` | **`+74%` throughput** over `MBS=2`; **`14,951 tok/s`**, **`96.4%` A100 util** (`370 W`), `<32 GiB` on 40 GB A100 |
-| **Lossless Slurm multi-chunk training** | 4h interactive wall limit < 6.7h 2-epoch run | Implemented `graceful_stop_seconds` Trainer callback + strict `resume_identity` hash validation | Exact seamless handoff `step 177 → 178` (`LR 5.866e-5 → 5.822e-5`, zero loss jump) |
-| **GPFS `flock` crash (`Errno 524`) in vLLM** | FlashInfer JIT `FileLock` fails on Perlmutter GPFS `$HOME` | Isolated per-GPU local `/tmp` caches (`HOME`, `XDG_CACHE_HOME`, `FLASHINFER_WORKSPACE_BASE`, `TRITON_CACHE_DIR`) | All 4 vLLM S-LoRA replicas boot cleanly with `570K` KV tokens/GPU (`2.28M` total) |
-| **Single-GPU eval queueing (`13.6s` p50)** | `1× A100` queued `13` reqs on `thinking=ON` even at `1280×720` | Built `DP=4` → `DP=2` → `DP=1` (prefix-cached `1× A100-80GB`, `1.53M` KV tokens) `vLLM 0.34.0 --enable-lora` + `0s` hot-swap | `DP=1` handles `64` concurrent `G=8` rollouts at `p50 = 2.8–4.3s`, `0` HTTP errors (**`4×` cheaper** than `DP=4`!) |
-| **OSWorld Chrome CDP boot storms** | Cold parallel container starts starved disk/CDP readiness | Staggered `asyncio.Semaphore(boot_parallelism=8)` + fail-fast retryable CDP readiness guard + per-wave `docker system prune -f --volumes` | **`0 / 1,280+`** infra/CDP errors across clean per-wave VM boots |
-| **Stage 2 CPU export > 30m debug cap** | Unbounded `1.25×` candidate buffer inflated single-node export to `4,335` trajs (`~37m`) | Trimmed buffer to `1.03×`, added atomic per-traj JSON cache, scaled to **4 CPU nodes (`384` workers)** | Exported all `3,564` unique trajs + `35,667` dedup PNGs across 7 splits in **`11m48s` (`0` GPU-hrs, `0` failures)** |
-| **3-phase domain annealing DDP sharding** | Needed phase-scheduled target:replay ratios without losing super-block efficiency | Built `DomainAnnealingTrajectorySampler` emitting exact rank-balanced length-grouped super-blocks per phase | **`~15,000 tok/s`**, exact `visit_count_histogram = {"2": 1280}`, `0` spikes/NaNs (`Job 62175980`) |
-| **`podman-hpc` multi-GPU soup OOM** | Host-side `CUDA_VISIBLE_DEVICES=$gpu podman-hpc run --gpu` ignored per-process GPU pinning | Launched single `podman-hpc --gpu` container spawning 4 workers with in-container `CUDA_VISIBLE_DEVICES=0..3` | Evaluated all `WiSE-FT` LoRA soup weights in parallel in **`15m48s`** with zero OOMs (`Job 62188006`) |
-| **Stage 3 DDP `40 GB` A100 OOM (`lm_head`)** | Projecting ~7,600 prompt tokens through `248K`-vocab `lm_head` spiked VRAM to `40.2 GiB` | Passed `logits_to_keep = r_len + 1` + cached CPU multimodal tensors across passes | Peak VRAM crushed **`40.2 GiB → 23.7–28.0 GiB`** (`-14 GiB`), mean `4× A100` util jumped **`54.5% → 81.5%`** (`345 W`) |
-| **GCP 2h `maxRunDuration` & macOS `EPERM`** | GCP VM enforces hard `7200s` deferredStop; overwriting aged `.txt` logs in `~/Documents` threw `EPERM` | Stopped GCP VM during every learner burst (`0%` idle spend, resets 2h timer) + unique `gcp-prep/<stamp>/` dirs + `docker prune` | **Zero** idle GCP spend, **zero** `maxRunDuration` kills, **zero** file-overwrite crashes |
-| **Stage 5A.4 & 5B Lustre PNG & CPU RAM stalls** | Sequential PNG decode + cached `float32` CPU tensors (`53 GB`) bottlenecked 4-GPU learners | Added 8-thread deduplicated PNG `image_cache`, exact thin-QR `2r×2r` SVD (`~1,500×` faster), and verifier-gated Calc PoE | Wave learner cut to **`8m44s–10m40s` at `95–100%` GPU util**, `<5 GB` CPU RAM |
-| **Stage 6 Multi-Tenant 3-Arm S-LoRA at `3,000` Rollouts** | Needed concurrent evaluation of 3 arms (`4` `r=64` LoRAs) across 2 GCP projects + `40/80 GB` A100s with `<120m` VM auto-stop & full telemetry | Built [dp_router_stage6.py](../scripts/eval/stage5_eval328/dp_router_stage6.py) + [run_eval328_concurrent_3arm.py](../scripts/eval/stage5_eval328/run_eval328_concurrent_3arm.py) with sticky-replica ViT reuse, 6-slice checkpointing, & `1/2`-VM dynamic scaling | **`3,000/3,000` rollouts**, `56/56` trace archives, `98.58%` live specialist routing, **`-30.9%` Turn-0 expert `TTFT`**, `3.43×` weight VRAM savings |
+| **DeltaNet vLLM LoRA parity** | Punica `in_proj_*` (`full12`) drifted `0.171` | Audited & locked `safe8` (`152` modules, `out_proj` + attn + MLP) | Max diff cut **`2×` (`0.088`)**, `<1e-2` vs PEFT, `64/64` valid |
+| **Silent DDP data loss & padding** | Accelerate double-sharded sampler; `MBS≥2` padded 1080p turns | Rewrote length-matched super-block sampler + `MBS=1 + grad_ckpt` | Exact `10K/10K` trajs; **`+74%` speedup**, **`14,951 tok/s`**, **`96.4%`** util |
+| **Lossless multi-chunk Slurm** | `4h` wall cap < `6.7h` 2-ep run | `graceful_stop_seconds` + `resume_identity` hash validation | Seamless `step 177 → 178` handoff, zero loss jump |
+| **vLLM GPFS lock & queueing** | FlashInfer `flock` failed on GPFS; `DP=4` wasted GPUs | Per-GPU `/tmp` JIT caches + `DP=1` prefix-cached `1×80GB` (`0s` hot-swap) | `64` concurrent rollouts at `p50=2.8–4.3s`, **`4×` cheaper**, `0` HTTP errs |
+| **40GB A100 DDP OOM (`lm_head`)** | `7.6K` prompt tok × `248K` vocab hit `40.2 GiB` | `logits_to_keep = r_len + 1` + cached CPU multimodal tensors | Peak VRAM **`40.2 → 23.7–28.0 GiB` (`-14 GiB`)**, util **`54.5% → 81.5%`** |
+| **OSWorld CDP storms & GCP cap** | Cold container floods; `7200s` VM auto-stop | `boot_parallelism=8` + CDP guard + stop VM during learner bursts + `docker prune` | **`0`** CDP/GCP-idle/timeout failures across `>4,000` rollouts |
+| **Lustre PNG & CPU RAM stalls** | Serial PNG decode + `53 GB` float32 cache | 8-thread dedup PNG cache + exact thin-QR `2r×2r` SVD (`~1,500×` faster) | Learner waves `8m44s–10m40s` at `95–100%` GPU util, `<5 GB` RAM |
+| **Stage 6 Multi-Tenant S-LoRA** | Serving 4 `r=64` LoRAs across `3,000` rollouts on `40GB` A100 | Sticky-replica `dp_router_stage6.py` + 6-slice checkpointing | **`3.43×` weight VRAM saved**, **`-30.9%` Turn-0 `TTFT`**, `+3.2%–18.5%` `TPOT` |
+| **Stage 7A MoE Roofline & Parity** | `TP=4+EP=4` capped at `580 tok/s`; live FP8 overthought `1.93×`; BF16 topology shift caused `58×` IS spikes | 5-config × MTP sweep (`R4`), paired live `eval64` (`R1–R3`), token parity (`R5`) w/ PLE CPU offload | **`FP8 DP=4×TP=1+MTP = 1,288 tok/s` (`2.06×`)**; isolated FP8 paradox; proved MoE RL needs `GSPO/SC/TIS` |
+| **Stage 8–9B 4-Bit QAD & `1×32GB` Edge** | Naive 4-bit PTQ dropped `-7.81pp` & `2.5×` loops; Reverse-KL overshot at `5e-5`; `1×32GB` hit `max_num_seqs=256 > 217` Mamba blocks | Mixed-precision W4A16 (`256` routed experts 4-bit, `1,258` sensitive BF16) + stabilized `OPD-QAD` (`LR=2e-5, clip=0.5`) + `--max-num-seqs 32` + 4-bit PLE MLX export | **`47.87%` `OSWorld-328` (`99.38%` BF16 retention, `0.13%` loops)**; **`1×32 GiB` `133.96 tok/s` (`0.73s`/turn)**; **`35.31 GiB` (`3.00×`) MLX `0-ULP` release** |
 
 ---
 
@@ -252,41 +173,34 @@ flowchart LR
 
 | Stage | Perlmutter (`YOUR_NERSC_GPU_ACCOUNT` A100-hrs) | GCP Credit (`$`) | Status |
 | :--- | :---: | :---: | :--- |
-| Stage 0 (Gates 0A/0C + `step1-eval64` + 3-LR Probe) | `~5.5` hrs | `~$2.24` | Done |
-| Stage 1 Generalist Training (`5K × 2 ep`, Jobs `62135223` + `62141016`) | **`26.91` hrs** | `$0.00` | Done |
-| Stage 1 `eval64` (5 arms / 320 rollouts, Job `62151942`) | **`7.72` hrs** | **`~$3.07`** | Done |
-| Stage 2 Scout Gate (4-node CPU export `0` GPU-hrs, `router_lora` `~1.15` hrs, Dual-NLL probes, `multiapp` SFT, soup, `eval64`) | **`~24.0` hrs** | **`~$1.10`** | Done (Scout Gate) |
-| Stage 3A (Step 3.0 `pass@4` + Generalist RL Control Waves 1–4 + `eval64_rl_step_4`) | **`~13.5` hrs** | **`~$6.00`** | Done (Archived Control) |
-| Stage 3B (`specialist_libreoffice_rl`: `12` waves on `libreoffice.synth814`, `56` opt steps + 3× `eval115`) | **`~18–20` hrs** | **`~$11–13`** | **Done (`51/115 = 44.35%`, `+4.35pp`)** |
-| Stage 4A (`Calc46` Teacher Bake-Off: `27B` + `Flash-Next-FP8`) | **`~3.0` hrs** | **`~$1.5`** | **Done (Unfiltered OPD Blocked)** |
-| Stage 4B (Bridged `specialist_multiapp_rl`: `80` bridge verification + `6` waves + `3× eval90`) | **`~20–24` hrs** | **`~$13–15`** | **Done (`21/90 = 23.3%` at `s3`)** |
-| Stage 5A (`specialist_calc_rl`: `Flash-Next` gate + `224` + `96` bridge harvests + `(1-p)`-balanced LUFFY GRPO + SVD sweep) | **`~28` hrs** | **`~$11`** | **Done (`22/46 = 47.83%` union, `6` `dead0` cracked)** |
-| Stage 5B (Same-Base 3-Teacher `MOPD` `v1` + Verifier-Gated `v2` `12` waves + `eval115` & `eval64` showdown) | **`~34` hrs** | **`~$14`** | **Done (`51/115 = 44.35%`, Writer `59.1%`)** |
-| Stage 6 (`router10_lora` + Concurrent 3-Arm S-LoRA `3 × 3 × eval328` = `2,952` + `48` baseline = `3,000` rollouts) | **`~15` hrs** | **`~$16.50`** | **Done (`42.89%` `pass@1`, `44.28%` MER, `$0/hr` verified)** |
-| **Final Total (Stages 0–6 Complete)** | **`~198–202` hrs** (of `~780`) | **`~$80–83`** | **ALL STAGES COMPLETE (`$0/hr`)** |
+| Stage 0–1 (Parity, DDP, `eval64`, `5K × 2 ep` SFT + 5-arm eval) | **`~40.1` hrs** | **`~$5.31`** | Done (`ep2 43.8%`) |
+| Stage 2 (4-node export, `router_lora`, `multiapp` SFT + `WiSE-FT` + `eval64`) | **`~24.0` hrs** | **`~$1.10`** | Done (SFT Saturation Proved) |
+| Stage 3A–3B (`pass@4`, Generalist Control + `12`-wave LibreOffice RL) | **`~32–34` hrs** | **`~$17–19`** | Done (`eval115 44.35%`, `eval64 48.44%`) |
+| Stage 4A–4B (`Calc46` bake-off + `80` Multi-App bridge RL) | **`~23–27` hrs** | **`~$14.5–16.5`** | Done (Unfiltered OPD Blocked) |
+| Stage 5A–5B (`96` Calc bridge + `(1-p)` Hybrid GRPO + 3-Teacher `MOPD`) | **`~62` hrs** | **`~$25`** | Done (`22/46` union, Writer `59.1%`) |
+| Stage 6 (`router10` + Concurrent 3-Arm S-LoRA `3,000` rollouts) | **`~15` hrs** | **`~$16.50`** | Done (**`42.89%` / `44.82%` peak**, `$0/hr`) |
+| **Subtotal — Arc 1 Dense 4B (Stages 0–6)** | **`~198–202` hrs** | **`~$80–83`** | **COMPLETE (`$0/hr`)** |
+| Stage 7A (`Qwen4-35B-A3B` R0–R5 Baseline, Roofline, MTP & Parity) | **`6.07` hrs** | **`~$1.00`** | **Done (`49.1%` valid, `1,288 tok/s`, `$0/hr`)** |
+| Stage 7B (Unified `FSDP2+PLE` SFT/RL/QAD Infra + `0.496` Fix + LoRA/`GSPO`/`SC`/`R3` Gate) | `~18` hrs | `~$1.50` | **Done** |
+| Stage 7C (Generalist SFT `ep0.25/0.5/1.0` + 8-wave Online MoE RL + BF16 Champion Merge) | `~65` hrs | `~$10.00` | **Done (`SFT ep0.25 = 54.69%` Locked)** |
+| Stage 8 (Mixed-Precision `4-Bit W4A16`: `PTQ` vs. `Static QAD` vs. `On-Policy QAD` + Live `eval64` & Edge) | `~22.2` hrs | `~$1.70` | **Done (`Static QAD = 53.12% = 97.14%` BF16 Retention, `$0/hr`)** |
+| Stage 9A (Same-Engine Official `OSWorld-328` 3-Arm: `BF16` vs `Static QAD` vs `On-Policy QAD`, `984` eps) | `~18` hrs | `~$6.50` | **Done (`On-Policy QAD = 47.87% = 99.38%` BF16 Retention, `$0/hr`)** |
+| Stage 9B (Single-GPU `1×32GB` Bench + Bit-Exact MLX 4-Bit & 4-Bit PLE Release) | `~1.5` hrs | `$0` | **Done (`133.96 tok/s` @ `32.05 GiB`, `35.31 GiB` `0-ULP` MLX Release)** |
+| **Final Grand Total (Arc 1 + Arc 2, Stages 0–9B COMPLETE)** | **`~326.5` hrs** (of `~780`) | **`~$100`** | **ALL 9 STAGES COMPLETE (~453 A100-hrs Buffer, `$0/hr` Idle)** |
 
 ---
 
 ## 6. Active Ground-Truth Files Index
 
-- **Master Game Plan (this file):** [docs/G1_MASTER_PLAN.md](G1_MASTER_PLAN.md)
-- **Top-Level Overview:** [README.md](../README.md)
-- **Stage 1 Detailed Plan & Execution Log:** [docs/plans/2026-11-27-stage1-slora-generalist-plan.md](plans/2026-11-27-stage1-slora-generalist-plan.md)
-- **Stage 1 `eval64` Full Comparison Report:** [output/stage1-generalist/eval64-20261128/README.md](../output/stage1-generalist/eval64-20261128/README.md)
-- **Stage 2 Scout Gate & Router Receipts:**
-  - Step-0 Semantic Router (`100%` LibreOffice recall, `0%` General FP): [router-lora-val-300-results.json](../output/stage2-specialists/router-lora-val-300-results.json)
-  - `specialist_multiapp` Live `eval64` (`23/64 = 35.9%`): [eval64-multiapp-summary.json](../output/stage2-specialists/eval64-multiapp-scout-20261128/eval64-multiapp-summary.json)
-- **Stage 3A Generalist RL Control & Stage 3B LibreOffice Specialist Assets:**
-  - Step 3.0 `pass@4` Diagnostic: [step30-comparison.json](../output/stage3-rl/step30-20261128/step30-comparison.json)
-  - Generalist Control `eval64_rl_step_4` (`25/64 = 39.1%`, `+5/-8` vs `ep2`): [wave-summary.json](../output/stage3-rl/overnight-rloo-20261129-p5/waves/eval64_rl_step_4/wave-summary.json)
-  - Zero-Overlap LibreOffice `synth814` Balanced Wave Manifest (`50 × 16`): [osworld-stage3-libreoffice-waves.json](../configs/eval/osworld-stage3-libreoffice-waves.json)
-  - Online RL Core (`GRPO/RLOO + TIS + trajectory_mean + persistent AdamW`): [g1/training/online_rl/objective.py](../g1/training/online_rl/objective.py) · [learner.py](../g1/training/online_rl/learner.py) · [svd_merge.py](../g1/training/online_rl/svd_merge.py)
-  - Orchestrator & Wave Prep: [run_overnight_rl.py](../scripts/eval/stage3_rl/run_overnight_rl.py) · [prepare_libreoffice_waves.py](../scripts/eval/stage3_rl/prepare_libreoffice_waves.py)
-- **Stage 5B MOPD & `eval64` Showdown Receipts:**
-  - 10-Domain `eval64` Showdown (`lo_rl_step_12 = 31/64 = 48.44%`): [eval64-showdown-summary.json](../output/stage5-mopd/mopd-3teacher-v2-20261205/eval64-showdown-summary.json)
-- **Stage 6 Concurrent 3-Arm S-LoRA `3 × 3 × eval328` Flagship Receipts (`3,000` Rollouts):**
-  - Complete Capability + S-LoRA Systems Summary: [eval328-concurrent-3arm-summary.json](../output/stage6-eval328/concurrent-3arm-20261205/eval328-concurrent-3arm-summary.json)
-  - 10-App Turn-0 Router (`98.57%` family-disjoint specialist dispatch): [router10-lora-results.json](../output/stage6-eval328/concurrent-3arm-20261205/router10-lora-results.json)
-  - Multi-Tenant S-LoRA Router, Orchestrator & Analyzer: [dp_router_stage6.py](../scripts/eval/stage5_eval328/dp_router_stage6.py) · [run_eval328_concurrent_3arm.py](../scripts/eval/stage5_eval328/run_eval328_concurrent_3arm.py) · [analyze_stage6_slora.py](../scripts/eval/stage5_eval328/analyze_stage6_slora.py)
-- **Chronological Run Log:** [docs/G1_RUN_LOG.md](G1_RUN_LOG.md)
-- **Archived Historical Docs (Oct 25 – Nov 27):** [docs/archive/README.md](archive/README.md)
+- **Master Plan & Chronological Log:** [docs/G1_MASTER_PLAN.md](G1_MASTER_PLAN.md) · [docs/G1_RUN_LOG.md](G1_RUN_LOG.md) · [README.md](../README.md) · [docs/archive/](archive/README.md)
+- **Arc 1 Key Receipts (Stages 0–6):**
+  - Stage 0–1: [multilora-vllm-parity.json](../output/stage0-sft-prep/multilora-vllm-parity.json) · [sft-ddp-bench-mbs1.json](../output/stage0-sft-prep/sft-ddp-bench-mbs1.json) · [Stage 1 eval64 Report](../output/stage1-generalist/eval64-20261128/README.md)
+  - Stage 2–3: [router-lora-val-300-results.json](../output/stage2-specialists/router-lora-val-300-results.json) · [eval64-multiapp-summary.json](../output/stage2-specialists/eval64-multiapp-scout-20261128/eval64-multiapp-summary.json) · [eval115_lo_rl_step_12](../output/stage3-rl/lo-spec-grpo-20261129/waves/eval115_lo_rl_step_12/wave-summary.json)
+  - Stage 4–5: [bakeoff-summary.json](../output/stage4-teacher/calc46-bakeoff-20261129-r3/bakeoff-summary.json) · [eval64-showdown-summary.json](../output/stage5-mopd/mopd-3teacher-v2-20261205/eval64-showdown-summary.json)
+  - Stage 6 (`3,000` rollouts): [eval328-concurrent-3arm-summary.json](../output/stage6-eval328/concurrent-3arm-20261205/eval328-concurrent-3arm-summary.json) · [router10-lora-results.json](../output/stage6-eval328/concurrent-3arm-20261205/router10-lora-results.json)
+- **Core Reusable Trainers & Routers:** [g1/training/online_rl/objective.py](../g1/training/online_rl/objective.py) · [learner.py](../g1/training/online_rl/learner.py) · [g1/training/opd/objective.py](../g1/training/opd/objective.py) · [g1/training/qad/qad_trainer.py](../g1/training/qad/qad_trainer.py) · [g1/training/qad/edge_export.py](../g1/training/qad/edge_export.py) · [dp_router_stage6.py](../scripts/eval/stage5_eval328/dp_router_stage6.py)
+- **Arc 2 `Qwen4-35B-A3B` Receipts (Stages 7A–9A):**
+  - Stage 7A Baseline & Roofline: [qwen4-eval64-summary.json](../output/qwen4-moe-eval64/live-20261206/qwen4-eval64-summary.json) · [roofline-report.md](../output/qwen4-moe-eval64/r4-r5-20261206/roofline-report.md) · [scripts/eval/qwen4_moe/](../scripts/eval/qwen4_moe/)
+  - Stage 8 Mixed-Precision `4-Bit W4A16` QAD & Live `eval64`: [Stage 8 Live `eval64` Report](../output/qwen4-moe-eval64/stage8-w4a16-3arm-showdown/eval-suite-report.md) · [Arm 1 PTQ summary](../output/qwen4-moe-qad/stage8_sft_ep025_ptq_g64/qad-summary.json) · [Arm 2 Static QAD summary](../output/qwen4-moe-qad/stage8_sft_ep025_static_qad_g64/qad-summary.json) · [Arm 3 On-Policy QAD summary](../output/qwen4-moe-qad/stage8_sft_ep025_onpolicy_qad_g64/qad-summary.json) · [128-turn held-out comparison](../output/qwen4-moe-qad/stage8-heldout-128-audit/stage8-heldout-128-comparison.json)
+  - Stage 9A Official `OSWorld-328` (`984` episodes): [Stage 9A `OSWorld-328` Report](../output/qwen4-moe-eval328/stage9a-3arm-official/eval-suite-report.md) · [Stage 9A `OSWorld-328` Summary](../output/qwen4-moe-eval328/stage9a-3arm-official/eval-suite-summary.json) · [On-Policy QAD Edge Bundle](../output/qwen4-moe-qad/stage8-heldout-128-audit/edge_bundles/onpolicy_qad_w4a16/edge_deployment_report.json)
+  - Stage 9B Edge Optimization & Single-GPU Bench: [w4a16_1x32gb_mtp3.json](../output/qwen4-moe-stage9b-edge/w4a16_1x32gb_mtp3.json) · [w4a16_1x32gb_mtp0.json](../output/qwen4-moe-stage9b-edge/w4a16_1x32gb_mtp0.json) · [bf16_1x80gb_mtp3.json](../output/qwen4-moe-stage9b-edge/bf16_1x80gb_mtp3.json) · [mlx_edge_release_report.json](../output/qwen4-moe-stage9b-edge/mlx_edge_release_report.json)

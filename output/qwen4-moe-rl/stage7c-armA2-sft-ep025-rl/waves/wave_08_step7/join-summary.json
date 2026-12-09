@@ -1,0 +1,317 @@
+{
+  "schema_version": 1,
+  "wave_tag": "wave_08_step7",
+  "n_tasks": 16,
+  "n_rollouts_total": 64,
+  "n_rollouts_valid": 64,
+  "valid_rate_pct": 100.0,
+  "pass_at_1_pct": 46.88,
+  "mer_pct": 46.88,
+  "pass_at_g_pct": 68.75,
+  "headroom_pts": 21.88,
+  "active_task_count": 8,
+  "mean_format_reward": 0.9919,
+  "rl_group_partition": {
+    "active_nonzero_var": 8,
+    "active_solves_between_0_and_g": 8,
+    "active_pct": 50.0,
+    "dead_zero_solves": 5,
+    "dead_zero_pct": 31.25,
+    "saturated_all_solved": 3,
+    "insufficient_valid": 0
+  },
+  "behavioral_canaries": {
+    "premature_done_count": 28,
+    "premature_done_rate_pct": 82.35,
+    "premature_done_of_failures_pct": 82.35,
+    "premature_done_of_valid_pct": 43.75,
+    "max_steps_loop_count": 6,
+    "max_steps_of_failures_pct": 17.65,
+    "total_turns": 859,
+    "parse_failure_turns": 3,
+    "parse_error_turns": 3,
+    "parse_failure_rate_pct": 0.349,
+    "parse_error_rate_pct": 0.349,
+    "mean_think_chars": 204.5,
+    "mean_format_reward": 0.9909,
+    "mean_turns_solved": 12.2,
+    "mean_turns_failed": 14.5
+  },
+  "capture_join": {
+    "capture_records_loaded": 867,
+    "matched_turns": 859,
+    "missing_turns": 0,
+    "corrupt_capture_turns": 0,
+    "missing_routed_experts_turns": 0,
+    "routed_experts_matched_turns": 0,
+    "match_rate_pct": 100.0,
+    "episodes_total": 64,
+    "episodes_all_turns_matched": 64,
+    "episodes_masked_unmatched": 0,
+    "adapters_seen": [
+      "rl_step_7"
+    ],
+    "stale_adapter_turns": 0,
+    "zero_stale_policy_mixing": true
+  },
+  "per_domain": {
+    "chrome": {
+      "tasks": 2,
+      "valid_rollouts": 8,
+      "solved_rollouts": 6,
+      "pass_at_g_tasks": 2,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "gimp": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 3,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "libreoffice_calc": {
+      "tasks": 2,
+      "valid_rollouts": 8,
+      "solved_rollouts": 2,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 1
+    },
+    "libreoffice_impress": {
+      "tasks": 2,
+      "valid_rollouts": 8,
+      "solved_rollouts": 2,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 1
+    },
+    "libreoffice_writer": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 1,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "multi_apps": {
+      "tasks": 4,
+      "valid_rollouts": 16,
+      "solved_rollouts": 6,
+      "pass_at_g_tasks": 2,
+      "active_groups": 1,
+      "dead_zero_groups": 2
+    },
+    "os": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 3,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "thunderbird": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 0,
+      "pass_at_g_tasks": 0,
+      "active_groups": 0,
+      "dead_zero_groups": 1
+    },
+    "vlc": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 3,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "vs_code": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 4,
+      "pass_at_g_tasks": 1,
+      "active_groups": 0,
+      "dead_zero_groups": 0
+    }
+  },
+  "per_task": [
+    {
+      "task_id": "g1_ma_bridge_chrome_html_csv_bakery_menu_0001",
+      "domain": "multi_apps",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 0,
+      "pass_rate": 0.0,
+      "mean_return": 0.0,
+      "mean_format_reward": 1.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "g1_ma_bridge_chrome_html_csv_observatory_log_0001",
+      "domain": "multi_apps",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 0,
+      "pass_rate": 0.0,
+      "mean_return": 0.0,
+      "mean_format_reward": 0.9833,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_apps_multi_topic_space_photo_gallery_4_0002",
+      "domain": "multi_apps",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 2,
+      "pass_rate": 0.5,
+      "mean_return": 0.5,
+      "mean_format_reward": 1.0,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_apps_shell_wc_lines_0001",
+      "domain": "multi_apps",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 4,
+      "pass_rate": 1.0,
+      "mean_return": 1.0,
+      "mean_format_reward": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "synth_calc_f_calc_44__derived_speed_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 0,
+      "pass_rate": 0.0,
+      "mean_return": 0.0,
+      "mean_format_reward": 0.8864,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_calc_f_calc_54__string_clean_author_upper_0001",
+      "domain": "libreoffice_calc",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 2,
+      "pass_rate": 0.5,
+      "mean_return": 0.5,
+      "mean_format_reward": 1.0,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_chrome_f_chrome_43__navigate_to_irs_form_0001",
+      "domain": "chrome",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 4,
+      "pass_rate": 1.0,
+      "mean_return": 1.0,
+      "mean_format_reward": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "synth_chrome_f_chrome_77__compare_apple_iphone_0001",
+      "domain": "chrome",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 2,
+      "pass_rate": 0.5,
+      "mean_return": 0.5,
+      "mean_format_reward": 0.9844,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_code_settings_minimap_multi_0001",
+      "domain": "vs_code",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 4,
+      "pass_rate": 1.0,
+      "mean_return": 1.0,
+      "mean_format_reward": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "synth_gimp_f_gimp_2__contrast_increase_0001",
+      "domain": "gimp",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 3,
+      "pass_rate": 0.75,
+      "mean_return": 0.75,
+      "mean_format_reward": 1.0,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_impress_d_imp_12__swap_slides_strip_0001",
+      "domain": "libreoffice_impress",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 0,
+      "pass_rate": 0.0,
+      "mean_return": 0.0,
+      "mean_format_reward": 1.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_impress_d_imp_47__title_color_g2x2_5_0002",
+      "domain": "libreoffice_impress",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 2,
+      "pass_rate": 0.5,
+      "mean_return": 0.5,
+      "mean_format_reward": 1.0,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_os_f_os_04__harden_ssh_directive_0002",
+      "domain": "os",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 3,
+      "pass_rate": 0.75,
+      "mean_return": 0.75,
+      "mean_format_reward": 1.0,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_thunderbird_f_tb_01__subject_discount_to_promotions_0001",
+      "domain": "thunderbird",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 0,
+      "pass_rate": 0.0,
+      "mean_return": 0.0,
+      "mean_format_reward": 1.0,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_vlc_f_vlc_2__set_max_volume_0001",
+      "domain": "vlc",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 3,
+      "pass_rate": 0.75,
+      "mean_return": 0.75,
+      "mean_format_reward": 1.0,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_writer_f_writer_9__fill_release_summary_table_0001",
+      "domain": "libreoffice_writer",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 1,
+      "pass_rate": 0.25,
+      "mean_return": 0.25,
+      "mean_format_reward": 1.0,
+      "status": "active"
+    }
+  ]
+}

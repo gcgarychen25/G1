@@ -1,0 +1,300 @@
+{
+  "schema_version": "stage7b_live_parity_gate_v1",
+  "created_at_utc": "2026-12-07T04:43:55Z",
+  "endpoint": "http://127.0.0.1:18500",
+  "parity_fixture": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/r4_r5/fixtures/parity-fixture-16-exact.json",
+  "server_health": {
+    "status": "ok",
+    "served_name": "m1-7b2-lora-rep0",
+    "model": "/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/models/Qwen4-35B-A3B",
+    "tp": 2,
+    "ep": false,
+    "mtp_tokens": 3,
+    "enable_lora": true,
+    "enable_return_routed_experts": false,
+    "active_adapter": "base",
+    "active_adapter_path": null,
+    "active_adapter_int_id": null,
+    "registered_adapters": [
+      "all_linear_moe",
+      "base",
+      "shared_backbone"
+    ],
+    "inflight": 0
+  },
+  "overall_status": "PASS",
+  "gate_7b1_prefill_vs_live_decode": {
+    "gate": {
+      "passed": true,
+      "status": "PASS",
+      "thresholds": {
+        "min_token_id_match_rate": 1.0,
+        "max_mean_abs_diff": 0.1,
+        "max_tis_clipped_high_frac": 0.05
+      },
+      "checks": {
+        "turns_compared_ok": true,
+        "token_id_match_rate_ok": true,
+        "mean_abs_diff_ok": true,
+        "tis_clipped_high_frac_ok": true
+      },
+      "reasons": [],
+      "metrics": {
+        "turns_compared": 8,
+        "num_tokens": 1060,
+        "token_id_match_rate": 1.0,
+        "mean_abs_diff": 0.089681,
+        "median_abs_diff": 0.000134,
+        "p95_abs_diff": 0.348419,
+        "max_abs_diff": 12.423383,
+        "tis_clipped_high_frac": 0.001887,
+        "verdict": "PASS_WITH_TIS"
+      }
+    },
+    "scoring_meta": {
+      "turns_requested": 8,
+      "turns_scored": 8,
+      "used_exact_token_ids": 8,
+      "fallback_text_count": 0,
+      "routed_experts_captured_turns": 0,
+      "errors": []
+    },
+    "comparison": {
+      "turns_compared": 8,
+      "token_id_match_rate": 1.0,
+      "aggregate": {
+        "num_tokens": 1060,
+        "tis_cap": 2.0,
+        "mean_abs_diff": 0.089681,
+        "median_abs_diff": 0.000134,
+        "p95_abs_diff": 0.348419,
+        "p99_abs_diff": 1.237193,
+        "max_abs_diff": 12.423383,
+        "mean_signed_diff": -0.051795,
+        "tis_weight_mean": 0.985114,
+        "tis_weight_median": 1.0,
+        "tis_weight_p95": 1.139533,
+        "tis_weight_p99": 1.401404,
+        "tis_weight_max": 2.149324,
+        "tis_weight_min": 4e-06,
+        "tis_clipped_high_frac": 0.001887,
+        "tis_clipped_low_frac": 0.020755,
+        "tis_outside_band_frac": 0.022642,
+        "tis_clipped_weight_mean": 0.984914,
+        "verdict": "PASS_WITH_TIS"
+      },
+      "per_turn": [
+        {
+          "turn_id": "parity-000",
+          "num_tokens": 138,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.213516,
+          "p95_abs_diff": 0.372721,
+          "max_abs_diff": 12.423383,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-001",
+          "num_tokens": 131,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.054378,
+          "p95_abs_diff": 0.280626,
+          "max_abs_diff": 1.227393,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-002",
+          "num_tokens": 78,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.040194,
+          "p95_abs_diff": 0.123101,
+          "max_abs_diff": 0.864948,
+          "tis_clipped_high_frac": 0.012821
+        },
+        {
+          "turn_id": "parity-003",
+          "num_tokens": 177,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.107624,
+          "p95_abs_diff": 0.55896,
+          "max_abs_diff": 1.695896,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-004",
+          "num_tokens": 62,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.035303,
+          "p95_abs_diff": 0.112178,
+          "max_abs_diff": 1.329133,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-005",
+          "num_tokens": 99,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.115003,
+          "p95_abs_diff": 0.476923,
+          "max_abs_diff": 4.47565,
+          "tis_clipped_high_frac": 0.010101
+        },
+        {
+          "turn_id": "parity-006",
+          "num_tokens": 129,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.109588,
+          "p95_abs_diff": 0.424791,
+          "max_abs_diff": 4.21477,
+          "tis_clipped_high_frac": 0.0
+        },
+        {
+          "turn_id": "parity-007",
+          "num_tokens": 246,
+          "token_id_match_rate": 1.0,
+          "mean_abs_diff": 0.034867,
+          "p95_abs_diff": 0.158385,
+          "max_abs_diff": 1.756473,
+          "tis_clipped_high_frac": 0.0
+        }
+      ]
+    },
+    "by_arm_breakdown": {
+      "available": true,
+      "reason": null,
+      "groups": {
+        "R1": {
+          "turns": 4,
+          "turn_ids": [
+            "parity-000",
+            "parity-002",
+            "parity-004",
+            "parity-006"
+          ],
+          "num_tokens": 407,
+          "weighted_token_id_match_rate": 1.0,
+          "weighted_mean_abs_diff": 0.120211,
+          "max_abs_diff": 12.423383,
+          "weighted_tis_clipped_high_frac": 0.002457
+        },
+        "R2": {
+          "turns": 4,
+          "turn_ids": [
+            "parity-001",
+            "parity-003",
+            "parity-005",
+            "parity-007"
+          ],
+          "num_tokens": 653,
+          "weighted_token_id_match_rate": 1.0,
+          "weighted_mean_abs_diff": 0.070652,
+          "max_abs_diff": 4.47565,
+          "weighted_tis_clipped_high_frac": 0.001531
+        }
+      }
+    }
+  },
+  "routed_experts_r3_check": null,
+  "pytorch_bf16_ref": null,
+  "gate_7b2_lora_parity": {
+    "adapters": {
+      "shared_backbone": {
+        "adapter_directive": "shared_backbone=/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/stage7b-gates/gate7b2-fsdp2-v2/gate7b2-shared_backbone/adapter",
+        "scoring_meta": {
+          "turns_requested": 8,
+          "turns_scored": 8,
+          "used_exact_token_ids": 8,
+          "fallback_text_count": 0,
+          "routed_experts_captured_turns": 0,
+          "errors": []
+        },
+        "vllm_adapter_vs_vllm_base": {
+          "turns_compared": 8,
+          "token_id_match_rate": 1.0,
+          "aggregate": {
+            "num_tokens": 1060,
+            "tis_cap": 2.0,
+            "mean_abs_diff": 0.050548,
+            "median_abs_diff": 9.1e-05,
+            "p95_abs_diff": 0.224548,
+            "p99_abs_diff": 0.709907,
+            "max_abs_diff": 5.538456,
+            "mean_signed_diff": -0.002814,
+            "tis_weight_mean": 1.087918,
+            "tis_weight_median": 1.0,
+            "tis_weight_p95": 1.100755,
+            "tis_weight_p99": 1.610301,
+            "tis_weight_max": 84.697828,
+            "tis_weight_min": 0.003933,
+            "tis_clipped_high_frac": 0.004717,
+            "tis_clipped_low_frac": 0.006604,
+            "tis_outside_band_frac": 0.011321,
+            "tis_clipped_weight_mean": 1.003351,
+            "verdict": "PASS_WITH_TIS"
+          }
+        }
+      },
+      "all_linear_moe": {
+        "adapter_directive": "all_linear_moe=/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/stage7b-gates/gate7b2-fsdp2-v2/gate7b2-all_linear_moe/adapter",
+        "scoring_meta": {
+          "turns_requested": 8,
+          "turns_scored": 8,
+          "used_exact_token_ids": 8,
+          "fallback_text_count": 0,
+          "routed_experts_captured_turns": 0,
+          "errors": []
+        },
+        "vllm_adapter_vs_vllm_base": {
+          "turns_compared": 8,
+          "token_id_match_rate": 1.0,
+          "aggregate": {
+            "num_tokens": 1060,
+            "tis_cap": 2.0,
+            "mean_abs_diff": 0.06083,
+            "median_abs_diff": 0.000108,
+            "p95_abs_diff": 0.244502,
+            "p99_abs_diff": 0.907094,
+            "max_abs_diff": 13.006683,
+            "mean_signed_diff": -0.01676,
+            "tis_weight_mean": 1.064846,
+            "tis_weight_median": 1.0,
+            "tis_weight_p95": 1.09941,
+            "tis_weight_p99": 1.458493,
+            "tis_weight_max": 68.727175,
+            "tis_weight_min": 2e-06,
+            "tis_clipped_high_frac": 0.00566,
+            "tis_clipped_low_frac": 0.006604,
+            "tis_outside_band_frac": 0.012264,
+            "tis_clipped_weight_mean": 0.998512,
+            "verdict": "PASS_WITH_TIS"
+          }
+        }
+      }
+    },
+    "shared_backbone_vs_all_linear_moe": {
+      "pair": "shared_backbone_vs_all_linear_moe",
+      "vllm_direct_diff": {
+        "num_tokens": 1060,
+        "tis_cap": 2.0,
+        "mean_abs_diff": 0.05543,
+        "median_abs_diff": 7.5e-05,
+        "p95_abs_diff": 0.273167,
+        "p99_abs_diff": 0.739906,
+        "max_abs_diff": 7.468227,
+        "mean_signed_diff": 0.013946,
+        "tis_weight_mean": 2.683093,
+        "tis_weight_median": 1.0,
+        "tis_weight_p95": 1.14987,
+        "tis_weight_p99": 1.739691,
+        "tis_weight_max": 1751.499201,
+        "tis_weight_min": 0.184044,
+        "tis_clipped_high_frac": 0.007547,
+        "tis_clipped_low_frac": 0.00283,
+        "tis_outside_band_frac": 0.010377,
+        "tis_clipped_weight_mean": 1.011745,
+        "verdict": "PASS_WITH_TIS"
+      },
+      "shared_backbone_gate": null,
+      "all_linear_moe_gate": null
+    }
+  }
+}

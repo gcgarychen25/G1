@@ -1,12 +1,31 @@
-# G1 — Multi-Stage S-LoRA & Online RL Post-Training for Multimodal Computer-Use Agents
+# G1 — Multimodal Post-Training, Sparse MoE RL & 4-Bit On-Policy QAD for Desktop GUI Agents
 
-**G1** is an end-to-end multimodal post-training system for desktop GUI computer-use agents built on **`Qwen/Qwen3.5-4B`** (hybrid 3:1 Gated DeltaNet + Full Attention VLM) and evaluated on **`Lite.OSWorld`** using **unmerged multi-adapter S-LoRA serving (`vLLM 0.34.0 --enable-lora`)**.
+**G1** is an end-to-end multimodal post-training, quantization, and edge deployment system for desktop GUI computer-use agents evaluated on official uncontaminated **`Lite.OSWorld` (`OSWorld-328`)**, spanning two complete research arcs:
+- **Arc 1 (`Stages 0–6`, Dense `Qwen/Qwen3.5-4B`):** Multi-stage LoRA SFT → Online RL → 3-Teacher MOPD → Concurrent Multi-Tenant S-LoRA (`3,000` rollouts, **`42.89%` avg@3 / `44.82%` peak** on `OSWorld-328`).
+- **Arc 2 (`Stages 7–9B`, Sparse 256-Expert MoE `Qwen/Qwen4-35B-A3B`):** Unified `FSDP2 + 41 GB PLE` offload post-training → Mixed-Precision `4-Bit W4A16` On-Policy Quantization-Aware Distillation (`OPD-QAD`) → Single-GPU `32 GiB` serving (`133.96 tok/s`, `0.73s`/turn) & bit-exact `35.31 GiB` (`3.00×`) Apple Silicon MLX 4-bit edge release (**`48.17%` BF16 / `47.87%` 4-Bit On-Policy QAD = `99.38%` BF16 retention** on `OSWorld-328`).
 
-> **Single Source of Truth:** See [docs/G1_MASTER_PLAN.md](docs/G1_MASTER_PLAN.md) for the complete Stage 0–6 research arc, locked invariants, systems ledger, and final results, and [output/stage6-eval328/concurrent-3arm-20261205/README.md](output/stage6-eval328/concurrent-3arm-20261205/README.md) for the flagship `3,000`-rollout `eval328` capability & S-LoRA systems report. Historical specs and early pilots are preserved in [docs/archive/](docs/archive/README.md).
+> **Single Source of Truth:** See [docs/G1_MASTER_PLAN.md](docs/G1_MASTER_PLAN.md) for the complete Stage 0–9B research arc, locked invariants, systems ledger, and verified results; [output/qwen4-moe-eval328/stage9a-3arm-official/eval-suite-report.md](output/qwen4-moe-eval328/stage9a-3arm-official/eval-suite-report.md) for the Arc 2 `OSWorld-328` 3-arm scoreboard; and [output/stage6-eval328/concurrent-3arm-20261205/README.md](output/stage6-eval328/concurrent-3arm-20261205/README.md) for the Arc 1 `3,000`-rollout S-LoRA report.
 
 ---
 
-## Flagship Result — Stage 6 Concurrent Multi-Tenant S-LoRA on Official `eval328` (`3 × 3 × 328 = 2,952` Rollouts)
+## Flagship Result — Arc 2 (`Stages 7–9B`): `Qwen4-35B-A3B` Sparse MoE + 4-Bit On-Policy QAD on Official `OSWorld-328`
+
+Evaluated under identical same-engine `vLLM` (`DP=2×TP=2 + MTP k=3`, `highr.i1`, `T=0.0`, `984` live episodes, `14,454` multimodal turns, `100.0%` parse-valid):
+
+| Model / Precision | Footprint (GPU + PLE RAM) | `OSWorld-328` `pass@1` | Retention vs BF16 | `<think>` Loops | Single-GPU `1×32 GiB` (`B=1`, `MTP k=3`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| *Arc 1 Ref: `Qwen3.5-4B` Base (`BF16`)* | *`~8 GB`* | *`27.74%`* | — | — | — |
+| *Arc 1 Stage 6 Champion: 3-Expert S-LoRA (`3×328`)* | *`10.02 GiB` (4 adapters)* | *`42.89%` (`44.82%` peak)* | — | — | — |
+| **Stage 7 BF16 Champion (`Qwen4-35B-A3B SFT ep0.25`)** | `72.69 GB` + `40.96 GB` | **`48.17%` (`158/328`)** | `100.00%` (ref) | `0.19%` | OOM (`76.42 GiB` on `1×80 GiB`, `121.25 tok/s`) |
+| **Stage 8 Static Off-Policy QAD (`JSD_0.5`, `W4A16 g=64`)** | `24.58 GiB` + `10.73 GiB` | **`45.43%` (`149/328`)** | `94.31%` (`p=0.27`) | `0.17%` | Fits `1×32 GiB` |
+| **Stage 8–9B Champion: `4-Bit On-Policy QAD (OPD-QAD)`** | **`24.58 GiB` + `10.73 GiB` (`3.00×`)** | **`47.87%` (`157/328`)** | **`99.38%` (`p=1.0000`)** | **`0.13%`** | **`PASS` (`32.05 GiB`, `133.96 tok/s`, `0.73s`/turn!)** |
+
+- **Mixed-Precision `W4A16` Architecture (`0` Sensitive-Layer Violations):** Quantizes ONLY the `256` routed MoE experts (`30,720` triplets) + `128` Layer-2 PLE table shards (`40.96 GB → 11.52 GB`, `20.95 dB` SQNR, `0.9960` cosine) to affine 4-bit (`group_size=64`), while strictly preserving all `1,258` sensitive tensors (Vision, MoE Router Gate, Gated DeltaNet, QSA Attention, Shared Expert, `lm_head`, MTP) in BF16.
+- **Bit-Exact Apple Silicon `MLX 4-Bit` Edge Release:** Verified **`0.0` FP32 max dequantization error (`0-ULP`)** between vLLM `compressed-tensors` Marlin and MLX affine `(weight [uint32], scales, biases = -zeros * scales)` at **`37.91 GB` (`35.31 GiB`)** total on-disk footprint ([mlx_edge_release_report.json](output/qwen4-moe-stage9b-edge/mlx_edge_release_report.json)).
+
+---
+
+## Flagship Result — Arc 1 (`Stage 6`): Concurrent Multi-Tenant S-LoRA on Official `eval328` (`3 × 3 × 328 = 2,952` Rollouts)
 
 Co-serving **4 lightweight `safe8 r=64` LoRA adapters (`364 MiB` each)** over **1 shared frozen `Qwen/Qwen3.5-4B` base (`10.02 GiB` weights total vs. `34.40 GiB` for `4× 4B` = `3.43×` VRAM compression)** across `55,213` live `1920×1080` multimodal turns (`highr.i1 + <think>`, `T=0.0`, seeds `42, 43, 44`):
 

@@ -1,0 +1,317 @@
+{
+  "schema_version": 1,
+  "wave_tag": "wave_03_step2",
+  "n_tasks": 16,
+  "n_rollouts_total": 64,
+  "n_rollouts_valid": 64,
+  "valid_rate_pct": 100.0,
+  "pass_at_1_pct": 59.38,
+  "mer_pct": 59.38,
+  "pass_at_g_pct": 93.75,
+  "headroom_pts": 34.38,
+  "active_task_count": 11,
+  "mean_format_reward": 0.9925,
+  "rl_group_partition": {
+    "active_nonzero_var": 11,
+    "active_solves_between_0_and_g": 11,
+    "active_pct": 68.75,
+    "dead_zero_solves": 1,
+    "dead_zero_pct": 6.25,
+    "saturated_all_solved": 4,
+    "insufficient_valid": 0
+  },
+  "behavioral_canaries": {
+    "premature_done_count": 22,
+    "premature_done_rate_pct": 84.62,
+    "premature_done_of_failures_pct": 84.62,
+    "premature_done_of_valid_pct": 34.38,
+    "max_steps_loop_count": 4,
+    "max_steps_of_failures_pct": 15.38,
+    "total_turns": 871,
+    "parse_failure_turns": 6,
+    "parse_error_turns": 6,
+    "parse_failure_rate_pct": 0.689,
+    "parse_error_rate_pct": 0.689,
+    "mean_think_chars": 200.5,
+    "mean_format_reward": 0.9955,
+    "mean_turns_solved": 12.03,
+    "mean_turns_failed": 15.92
+  },
+  "capture_join": {
+    "capture_records_loaded": 871,
+    "matched_turns": 871,
+    "missing_turns": 0,
+    "corrupt_capture_turns": 0,
+    "missing_routed_experts_turns": 0,
+    "routed_experts_matched_turns": 0,
+    "match_rate_pct": 100.0,
+    "episodes_total": 64,
+    "episodes_all_turns_matched": 64,
+    "episodes_masked_unmatched": 0,
+    "adapters_seen": [
+      "rl_step_2"
+    ],
+    "stale_adapter_turns": 0,
+    "zero_stale_policy_mixing": true
+  },
+  "per_domain": {
+    "chrome": {
+      "tasks": 2,
+      "valid_rollouts": 8,
+      "solved_rollouts": 6,
+      "pass_at_g_tasks": 2,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "gimp": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 4,
+      "pass_at_g_tasks": 1,
+      "active_groups": 0,
+      "dead_zero_groups": 0
+    },
+    "libreoffice_calc": {
+      "tasks": 2,
+      "valid_rollouts": 8,
+      "solved_rollouts": 3,
+      "pass_at_g_tasks": 2,
+      "active_groups": 2,
+      "dead_zero_groups": 0
+    },
+    "libreoffice_impress": {
+      "tasks": 2,
+      "valid_rollouts": 8,
+      "solved_rollouts": 6,
+      "pass_at_g_tasks": 2,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "libreoffice_writer": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 1,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "multi_apps": {
+      "tasks": 4,
+      "valid_rollouts": 16,
+      "solved_rollouts": 6,
+      "pass_at_g_tasks": 3,
+      "active_groups": 3,
+      "dead_zero_groups": 1
+    },
+    "os": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 3,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "thunderbird": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 4,
+      "pass_at_g_tasks": 1,
+      "active_groups": 0,
+      "dead_zero_groups": 0
+    },
+    "vlc": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 2,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    },
+    "vs_code": {
+      "tasks": 1,
+      "valid_rollouts": 4,
+      "solved_rollouts": 3,
+      "pass_at_g_tasks": 1,
+      "active_groups": 1,
+      "dead_zero_groups": 0
+    }
+  },
+  "per_task": [
+    {
+      "task_id": "g1_ma_bridge_chrome_html_csv_bakery_menu_0001",
+      "domain": "multi_apps",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 2,
+      "pass_rate": 0.5,
+      "mean_return": 0.5,
+      "mean_format_reward": 1.0,
+      "status": "active"
+    },
+    {
+      "task_id": "g1_ma_bridge_writer_json_docx_fleet_json_0001",
+      "domain": "multi_apps",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 1,
+      "pass_rate": 0.25,
+      "mean_return": 0.25,
+      "mean_format_reward": 0.982,
+      "status": "active"
+    },
+    {
+      "task_id": "g1_ma_bridge_writer_merge_txt_museum_tour_0001",
+      "domain": "multi_apps",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 0,
+      "pass_rate": 0.0,
+      "mean_return": 0.0,
+      "mean_format_reward": 0.9808,
+      "status": "dead_0"
+    },
+    {
+      "task_id": "synth_apps_multi_topic_space_photo_gallery_4_0002",
+      "domain": "multi_apps",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 3,
+      "pass_rate": 0.75,
+      "mean_return": 0.75,
+      "mean_format_reward": 0.9839,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_33__derived_thousand_units_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 1,
+      "pass_rate": 0.25,
+      "mean_return": 0.25,
+      "mean_format_reward": 1.0,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_calc_f_calc_44__derived_speed_0002",
+      "domain": "libreoffice_calc",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 2,
+      "pass_rate": 0.5,
+      "mean_return": 0.5,
+      "mean_format_reward": 1.0,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_chrome_f_chrome_127__transit_pass_appt_url_plus_html_compound_0001",
+      "domain": "chrome",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 2,
+      "pass_rate": 0.5,
+      "mean_return": 0.5,
+      "mean_format_reward": 1.0,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_chrome_f_chrome_2__add_folder_alongside_0002",
+      "domain": "chrome",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 4,
+      "pass_rate": 1.0,
+      "mean_return": 1.0,
+      "mean_format_reward": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "synth_code_settings_minimap_multi_0001",
+      "domain": "vs_code",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 3,
+      "pass_rate": 0.75,
+      "mean_return": 0.75,
+      "mean_format_reward": 1.0,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_gimp_f_gimp_26__mirror_horizontal_0001",
+      "domain": "gimp",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 4,
+      "pass_rate": 1.0,
+      "mean_return": 1.0,
+      "mean_format_reward": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "synth_impress_d_imp_12__title_underline_strip_0001",
+      "domain": "libreoffice_impress",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 4,
+      "pass_rate": 1.0,
+      "mean_return": 1.0,
+      "mean_format_reward": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "synth_impress_d_imp_47__title_color_g2x2_5_0002",
+      "domain": "libreoffice_impress",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 2,
+      "pass_rate": 0.5,
+      "mean_return": 0.5,
+      "mean_format_reward": 1.0,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_os_f_os_15__set_restart_no_0002",
+      "domain": "os",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 3,
+      "pass_rate": 0.75,
+      "mean_return": 0.75,
+      "mean_format_reward": 1.0,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_thunderbird_f_tb_27__set_pref_id_html_0001",
+      "domain": "thunderbird",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 4,
+      "pass_rate": 1.0,
+      "mean_return": 1.0,
+      "mean_format_reward": 1.0,
+      "status": "all_solved"
+    },
+    {
+      "task_id": "synth_vlc_f_vlc_2__set_max_volume_0001",
+      "domain": "vlc",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 2,
+      "pass_rate": 0.5,
+      "mean_return": 0.5,
+      "mean_format_reward": 0.9911,
+      "status": "active"
+    },
+    {
+      "task_id": "synth_writer_f_writer_9__fill_release_summary_table_0001",
+      "domain": "libreoffice_writer",
+      "group_total": 4,
+      "valid": 4,
+      "solved": 1,
+      "pass_rate": 0.25,
+      "mean_return": 0.25,
+      "mean_format_reward": 0.9908,
+      "status": "active"
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "updated_at_utc": "2026-12-07T16:39:48Z",
+  "num_tracked_tasks": 31,
+  "history": {
+    "g1_calc_bridge_b2_vet_vaccine_clinic_grid_0001": [
+      0.0
+    ],
+    "g1_calc_bridge_b4_cnc_spindle_runtime_cost_0001": [
+      0.5,
+      0.75,
+      0.25
+    ],
+    "g1_calc_bridge_b4_invoice_usd_text_tag_0001": [
+      0.25,
+      0.75,
+      0.25,
+      0.5
+    ],
+    "g1_calc_bridge_b4_staff_email_handle_dept_0001": [
+      0.5,
+      0.25
+    ],
+    "g1_calc_bridge_b7_sheet_rename_and_archive_0001": [
+      0.5,
+      0.25,
+      0.25,
+      0.75
+    ],
+    "g1_calc_bridge_b8_port_container_bay_fit_pdf_0001": [
+      0.0
+    ],
+    "synth_apps_multi_compare_pdfs_extract_pages_pix2pix_0001": [
+      1.0
+    ],
+    "synth_apps_multi_exact_match_total_units_0001": [
+      0.25,
+      0.5,
+      0.75,
+      0.5
+    ],
+    "synth_calc_f_calc_14__groupby_educ_count_0001": [
+      0.0
+    ],
+    "synth_calc_f_calc_46__groupby_recipe_qty_0001": [
+      0.25,
+      0.0,
+      0.25,
+      0.25
+    ],
+    "synth_calc_f_calc_55__chart_box_office_bar_0001": [
+      0.25
+    ],
+    "synth_calc_f_calc_76__derived_cost_with_tax_0002": [
+      0.25,
+      0.0,
+      0.25,
+      0.0
+    ],
+    "synth_calc_f_calc_79__derived_weighted_score_0002": [
+      0.0
+    ],
+    "synth_calc_f_calc_98__total_and_mom_growth_0001": [
+      0.0
+    ],
+    "synth_code_file_create_requirements_txt_0001": [
+      1.0
+    ],
+    "synth_code_settings_word_wrap_on_0001": [
+      1.0
+    ],
+    "synth_impress_d_imp_17__title_color_long_notes_0002": [
+      0.25,
+      0.0,
+      0.0,
+      0.25
+    ],
+    "synth_impress_d_imp_20__swap_adjacent_0001": [
+      1.0
+    ],
+    "synth_impress_d_imp_22__title_bold_to4_0002": [
+      1.0
+    ],
+    "synth_impress_d_imp_32__swap_slides_g1p3_0001": [
+      0.75,
+      0.75,
+      0.25
+    ],
+    "synth_impress_d_imp_33__swap_slides_strip5_b_0001": [
+      0.75
+    ],
+    "synth_impress_d_imp_62__multi_slide_subset_format_0001": [
+      0.75
+    ],
+    "synth_impress_d_imp_64__presenter_console_disable_0002": [
+      0.25,
+      0.0,
+      0.0,
+      0.5
+    ],
+    "synth_os_f_os_04__harden_ssh_directive_0002": [
+      1.0
+    ],
+    "synth_os_f_os_17__chmod_644_recursive_0002": [
+      1.0
+    ],
+    "synth_os_f_os_48__compress_old_logs_0002": [
+      1.0
+    ],
+    "synth_thunderbird_f_tb_18__set_recent_mode_0001": [
+      0.25,
+      0.25
+    ],
+    "synth_writer_f_writer_13__page_break_0001": [
+      0.75,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "synth_writer_f_writer_14__doc_spacing_0002": [
+      0.0
+    ],
+    "synth_writer_f_writer_44__append_para_0001": [
+      0.75,
+      0.5,
+      0.75,
+      0.5
+    ],
+    "synth_writer_f_writer_70__doc_spacing_0001": [
+      0.0
+    ]
+  },
+  "metadata": {
+    "last_wave": "wave_04_step3",
+    "rl_algo": "cispo",
+    "serve_mode": "m1_mtp"
+  }
+}

@@ -1,0 +1,78 @@
+"""Unified Qwen4-35B-A3B FSDP2 + PLE CPU-Offload LoRA SFT & Online RL Backbone."""
+from __future__ import annotations
+
+from g1.training.qwen4_moe.fsdp2_runtime import (
+    FSDP2ApplyReport,
+    PLEOffloadReport,
+    apply_qwen4_fsdp2,
+    build_exact_token_turn_tensors,
+    compute_sequence_policy_entropy,
+    discover_decoder_layers,
+    gather_response_logprobs,
+    load_fsdp2_optimizer_state,
+    save_fsdp2_lora_adapter,
+    save_fsdp2_optimizer_state,
+    verify_ple_cpu_offload,
+)
+from g1.training.qwen4_moe.lora_targets import (
+    PARAM_CATEGORIES,
+    VALID_LORA_PROFILES,
+    assert_safe_qwen4_lora_targets,
+    classify_qwen4_param,
+    discover_qwen4_lora_targets,
+    summarize_trainable_params,
+)
+from g1.training.qwen4_moe.rl_learner import (
+    PreparedMoERLTurn,
+    Qwen4MoERLConfig,
+    compute_moe_minibatch_turn_denoms,
+    partition_moe_task_minibatches,
+    prepare_moe_rl_turns,
+    run_moe_rl_update,
+    shard_moe_turns_balanced,
+)
+from g1.training.qwen4_moe.sft_trainer import (
+    Qwen4MoESFTConfig,
+    compute_cosine_lr,
+    compute_entropy_audit_checkpoints,
+    map_entropy_audit_checkpoints,
+    normalize_sft_trajectories,
+    plan_superblock_steps,
+    run_qwen4_sft,
+    run_sft_cli,
+)
+
+__all__ = [
+    "FSDP2ApplyReport",
+    "PARAM_CATEGORIES",
+    "PLEOffloadReport",
+    "PreparedMoERLTurn",
+    "Qwen4MoERLConfig",
+    "Qwen4MoESFTConfig",
+    "VALID_LORA_PROFILES",
+    "apply_qwen4_fsdp2",
+    "assert_safe_qwen4_lora_targets",
+    "build_exact_token_turn_tensors",
+    "classify_qwen4_param",
+    "compute_cosine_lr",
+    "compute_entropy_audit_checkpoints",
+    "compute_moe_minibatch_turn_denoms",
+    "compute_sequence_policy_entropy",
+    "discover_decoder_layers",
+    "discover_qwen4_lora_targets",
+    "gather_response_logprobs",
+    "load_fsdp2_optimizer_state",
+    "map_entropy_audit_checkpoints",
+    "normalize_sft_trajectories",
+    "partition_moe_task_minibatches",
+    "plan_superblock_steps",
+    "prepare_moe_rl_turns",
+    "run_moe_rl_update",
+    "run_qwen4_sft",
+    "run_sft_cli",
+    "save_fsdp2_lora_adapter",
+    "save_fsdp2_optimizer_state",
+    "shard_moe_turns_balanced",
+    "summarize_trainable_params",
+    "verify_ple_cpu_offload",
+]
