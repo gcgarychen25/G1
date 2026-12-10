@@ -1,0 +1,3067 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2026-12-10T15:00:59Z",
+  "reference_arm": "onpolicy_qad_w2a16",
+  "retention_threshold": 0.95,
+  "arms": {
+    "onpolicy_qad_w2a16": {
+      "name": "onpolicy_qad_w2a16",
+      "num_runs": 1,
+      "n_tasks_per_run": 328,
+      "mean_solves": 136,
+      "pass_at_1_pct": 41.46,
+      "mean_pass_at_1_pct": 41.46,
+      "std_pass_at_1_pct": 0.0,
+      "run_pass_at_1_pcts": [
+        41.46
+      ],
+      "valid_rate_pct": 100.0,
+      "parse_valid_pct": 100.0,
+      "premature_done_of_failures_pct": 65.33,
+      "mean_wall_seconds": 3548.5,
+      "loop_metrics": {
+        "turns_evaluated": 5064,
+        "loop_collapse_turns": 7,
+        "loop_collapse_rate_pct": 0.14,
+        "unclosed_think_turns": 0,
+        "unclosed_think_rate_pct": 0.0,
+        "mean_think_tokens": 33.29,
+        "mean_total_tokens": 56.95,
+        "mean_repeated_ngram_frac": 0.00214,
+        "mean_unique_ngram_ratio": 0.99786
+      },
+      "per_domain": {
+        "chrome": {
+          "mean_pass_at_1_pct": 43.9,
+          "std_pass_at_1_pct": 0.0,
+          "solves_total": 18,
+          "tasks_total": 41
+        },
+        "gimp": {
+          "mean_pass_at_1_pct": 56.25,
+          "std_pass_at_1_pct": 0.0,
+          "solves_total": 9,
+          "tasks_total": 16
+        },
+        "libreoffice_calc": {
+          "mean_pass_at_1_pct": 34.78,
+          "std_pass_at_1_pct": 0.0,
+          "solves_total": 16,
+          "tasks_total": 46
+        },
+        "libreoffice_impress": {
+          "mean_pass_at_1_pct": 40.43,
+          "std_pass_at_1_pct": 0.0,
+          "solves_total": 19,
+          "tasks_total": 47
+        },
+        "libreoffice_writer": {
+          "mean_pass_at_1_pct": 54.55,
+          "std_pass_at_1_pct": 0.0,
+          "solves_total": 12,
+          "tasks_total": 22
+        },
+        "multi_apps": {
+          "mean_pass_at_1_pct": 24.44,
+          "std_pass_at_1_pct": 0.0,
+          "solves_total": 22,
+          "tasks_total": 90
+        },
+        "os": {
+          "mean_pass_at_1_pct": 78.95,
+          "std_pass_at_1_pct": 0.0,
+          "solves_total": 15,
+          "tasks_total": 19
+        },
+        "thunderbird": {
+          "mean_pass_at_1_pct": 50.0,
+          "std_pass_at_1_pct": 0.0,
+          "solves_total": 7,
+          "tasks_total": 14
+        },
+        "vlc": {
+          "mean_pass_at_1_pct": 40.0,
+          "std_pass_at_1_pct": 0.0,
+          "solves_total": 6,
+          "tasks_total": 15
+        },
+        "vs_code": {
+          "mean_pass_at_1_pct": 66.67,
+          "std_pass_at_1_pct": 0.0,
+          "solves_total": 12,
+          "tasks_total": 18
+        }
+      },
+      "per_task": [
+        {
+          "task_id": "osworld_chrome_030eeff7",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_06fe7178",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_0d8b7de3",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_12086550",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_121ba48f",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_1704f00f",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_2ad9387a",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_2ae9ba84",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_3299584d",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_35253b65",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_368d9ba4",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_44ee5668",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_47543840",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_59155008",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_6766f2b8",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_6c4c23a1",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_7a5a7856",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_7b6c7e24",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_7f52cab9",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_82279c77",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_82bc8d6a",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_93eabf48",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_9656a811",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_99146c54",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_9f3f70fc",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_9f935cce",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_a728a36e",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_a96b564e",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_af630914",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_b070486d",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_b7895e80",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_bb5e4c0d",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_c1fa57f3",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_cabb3bae",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_da46d875",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_e1e75309",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_f0b971a1",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_f3b19d1e",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_chrome_f5d96daf",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_f79439ad",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_chrome_fc6d8143",
+          "domain": "chrome",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_gimp_06ca5602",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_gimp_2a729ded",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_gimp_554785e9",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_gimp_72f83cdc",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_gimp_734d6579",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_gimp_7767eef2",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_gimp_77b8ab4d",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_gimp_7a4deb26",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_gimp_7b7617bd",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_gimp_a746add2",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_gimp_b148e375",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_gimp_d16c99dc",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_gimp_d52d6308",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_gimp_e2dd0213",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_gimp_f4aec372",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_gimp_f723c744",
+          "domain": "gimp",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_01b269ae",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_0326d92d",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_035f41ba",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_04d9aeaf",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_0a2e43bf",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_0bf05a7d",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_0cecd4f3",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_12382c62",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_1273e544",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_1334ca3e",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_1954cced",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_1d17d234",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_1de60575",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_1e8df695",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_21ab7b40",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_21df9241",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_26a8440e",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_30e3e107",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_347ef137",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_357ef137",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_37608790",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_3a7c8185",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_3aaa4e37",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_4172ea6e",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_4188d3a4",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_42e0a640",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_4de54231",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_4e6fcf72",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_4f07fbe9",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_51719eea",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_51b11269",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_535364ea",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_6054afcb",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_6e99a1ad",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_7a4e4bc8",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_7e429b8d",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_7efeb4b1",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_8b1ce5f2",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_a01fbce3",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_a9f325aa",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_aa3a8974",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_abed40dc",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_d681960f",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_eb03d19a",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_ecb0df7a",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_calc_f9584479",
+          "domain": "libreoffice_calc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_04578141",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_05dd4c1d",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_08aced46",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_0a211154",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_0f84bef9",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_15aece23",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_21760ecb",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_2b94c692",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_2cd43775",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_3161d64e",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_358aa0a7",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_39be0d19",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_3b27600c",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_455d3c66",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_4ed5abd0",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_550ce7e7",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_57667013",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_5c1a6c3d",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_5cfb9197",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_5d901039",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_70bca0cc",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_73c99fb9",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_7ae48c60",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_7dbc52a6",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_841b50aa",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_8979838c",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_986fc832",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_9cf05d24",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_9ec204e4",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_a097acff",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_a434992a",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_a53f80cd",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_a669ef01",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_ac1b39ff",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_ac9bb6cb",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_af23762e",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_af2d657a",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_b8adbc24",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_bf4e9888",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_c59742c0",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_c82632a4",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_ce88f674",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_e4ef0baf",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_ed43c15f",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_edb61b14",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_ef9d12bd",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_impress_f23acfd2",
+          "domain": "libreoffice_impress",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_0810415c",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_0a0faba3",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_0b17a146",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_0e47de2a",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_0e763496",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_3ef2b351",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_4bcb1253",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_66399b0d",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_6a33f9b9",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_6ada715d",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_6f81754e",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_72b810ef",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_8472fece",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_88fe4b2d",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_936321ce",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_adf5e2c3",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_b21acd93",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_d53ff5ee",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_e246f6d8",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_e528b65e",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_ecc2413d",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_libreoffice_writer_f178a4a9",
+          "domain": "libreoffice_writer",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_00fa164e",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_02ce9a50",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_09a37c51",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_0e5303d4",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_185f29bd",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_1f18aa87",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_20236825",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_227d2f97",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_236833a3",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_2373b66a",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_26150609",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_26660ad1",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_2b9493d7",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_2c9fc0de",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_2fe4b718",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_337d318b",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_3680a5ee",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_3a93cae4",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_3c8f201a",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_3e3fc409",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_3f05f3b9",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_415ef462",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_42d25c08",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_42f4d1c7",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_47f7c0ce",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_48c46dc7",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_48d05431",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_4c26e3f3",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_510f64c8",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_51f5801c",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_58565672",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_5990457f",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_5bc63fb9",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_5df7b33a",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_67890eb6",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_68a25bd4",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_69acbb55",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_6f4073b8",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_716a6079",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_74d5859f",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_778efd0a",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_788b3701",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_7e287123",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_7f35355e",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_7ff48d5b",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_81c425f5",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_82e3c869",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_869de13e",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_873cafdd",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_881deb30",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_8df7e444",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_8e116af7",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_91190194",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_9219480b",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_937087b6",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_98e8e339",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_9f3bb592",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_a503b07f",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_a74b607e",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_a82b78bb",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_aad10cd7",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_acb0f96b",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_aceb0368",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_b337d106",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_b5062e3e",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_bb83cab4",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_bc2b57f3",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_c2751594",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_c7c1e4c3",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_c867c42d",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_ce2b64a2",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_d1acdb87",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_d68204bf",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_d9b7c649",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_da52d699",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_da922383",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_dd60633f",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_deec51c9",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_df67aebb",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_e135df7c",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_e1fc0df3",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_e2392362",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_e8172110",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_eb303e01",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_ee9a3c83",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_multi_apps_f5c13cdd",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_f7dfbef3",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_f8369178",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_f8cfa149",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_multi_apps_f918266a",
+          "domain": "multi_apps",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_os_13584542",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_os_23393935",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_os_28cc3b7e",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_os_37887e8c",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_os_3ce045a0",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_os_4127319a",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_os_4d117223",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_os_5812b315",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_os_5c1075ca",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_os_5ced85fc",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_os_5ea617a3",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_os_6f56bf42",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_os_94d95f96",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_os_a4d98375",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_os_b6781586",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_os_bedcedc4",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_os_e0df059f",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_os_ec4e3f68",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_os_f9be0997",
+          "domain": "os",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_thunderbird_08c73485",
+          "domain": "thunderbird",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_thunderbird_10a730d5",
+          "domain": "thunderbird",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_thunderbird_15c3b339",
+          "domain": "thunderbird",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_thunderbird_3f28fe4f",
+          "domain": "thunderbird",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_thunderbird_3f49d2cc",
+          "domain": "thunderbird",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_thunderbird_5203d847",
+          "domain": "thunderbird",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_thunderbird_7b1e1ff9",
+          "domain": "thunderbird",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_thunderbird_9b7bc335",
+          "domain": "thunderbird",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_thunderbird_9bc3cc16",
+          "domain": "thunderbird",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_thunderbird_a10b69e1",
+          "domain": "thunderbird",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_thunderbird_d38192b0",
+          "domain": "thunderbird",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_thunderbird_dd84e895",
+          "domain": "thunderbird",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_thunderbird_dfac9ee8",
+          "domain": "thunderbird",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_thunderbird_f201fbc3",
+          "domain": "thunderbird",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vlc_215dfd39",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vlc_386dbd0e",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vlc_59f21cfb",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vlc_5ac2891a",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vlc_8ba5ae7a",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vlc_8d9fd4e2",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vlc_8f080098",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vlc_9195653c",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vlc_a5bbbcd5",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vlc_aa4b5023",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vlc_bba3381f",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vlc_d06f0d4d",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vlc_efcf0d81",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vlc_f3977615",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vlc_fba2c100",
+          "domain": "vlc",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vs_code_0512bb38",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vs_code_0ed39f63",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vs_code_276cc624",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vs_code_4e60007a",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vs_code_53ad5833",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vs_code_57242fad",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vs_code_5e2d93d8",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vs_code_6ed0a554",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vs_code_70745df8",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vs_code_930fdb3b",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vs_code_9439a27b",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vs_code_982d12a5",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vs_code_9d425400",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vs_code_c6bf789c",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vs_code_e2b5e914",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vs_code_ea98c5d7",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        },
+        {
+          "task_id": "osworld_vs_code_eabc805a",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 1,
+          "pass_rate": 1.0,
+          "solved": 1
+        },
+        {
+          "task_id": "osworld_vs_code_ec71221e",
+          "domain": "vs_code",
+          "runs_total": 1,
+          "runs_valid": 1,
+          "runs_solved": 0,
+          "pass_rate": 0.0,
+          "solved": 0
+        }
+      ],
+      "runs": [
+        {
+          "run_idx": 0,
+          "seed": 42,
+          "n_tasks": 328,
+          "solves": 136,
+          "pass_at_1_pct": 41.46,
+          "valid_rate_pct": 100.0,
+          "parse_valid_pct": 100.0,
+          "wall_seconds": 3548.5
+        }
+      ]
+    }
+  },
+  "retention_reports": {},
+  "paired_comparisons": {},
+  "mode": "osworld-328",
+  "pass_at_k_by_arm": {}
+}

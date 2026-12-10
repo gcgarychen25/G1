@@ -1,15 +1,15 @@
-# G1 Master Plan — Dense S-LoRA & Sparse MoE Post-Training, Roofline & 4-Bit On-Policy QAD
+# G1 Master Plan — Dense S-LoRA & Sparse MoE Post-Training, 4-Bit & Extreme 2-Bit On-Policy QAD
 
-**Status:** ACTIVE SINGLE SOURCE OF TRUTH (`2026-12-06 EST` — **Arc 1 Dense 4B Stages 0–6 COMPLETE; Arc 2 Sparse MoE `Qwen4-35B-A3B` Stage 7A COMPLETE, Stages 7B–9 ACTIVE**)  
+**Status:** COMPLETE SINGLE SOURCE OF TRUTH (`2026-12-10 EST` — **ALL 10 STAGES COMPLETE: Arc 1 Dense 4B Stages 0–6 + Arc 2 Sparse MoE `Qwen4-35B-A3B` Stages 7–10 COMPLETE, `$0/hr` Idle**)  
 **Supersedes:** Prior drafts and Oct/Nov workstreams (archived in [docs/archive/](archive/README.md)).  
 **Models:**
 - **Arc 1 — Dense (Stages 0–6, COMPLETE):** `Qwen/Qwen3.5-4B` (`851bf6e8...`, 3:1 Gated DeltaNet + GQA)
-- **Arc 2 — Sparse MoE (Stages 7–9, ACTIVE):** `Qwen/Qwen4-35B-A3B` (`849378c8...`, `56.82B` total = `72.7 GB` BF16 GPU weights [`64.4 GB` 256 routed experts Top-8 + `8.3 GB` dense/router/ViT] + `41.0 GB` host-RAM Layer-2 PLE N-gram table, 3:1 Gated DeltaNet/QSA + 1-layer MTP) & `-FP8` (`39.7 GB` GPU + `20.5 GB` PLE)  
+- **Arc 2 — Sparse MoE (Stages 7–10, COMPLETE):** `Qwen/Qwen4-35B-A3B` (`849378c8...`, `56.82B` total = `72.7 GB` BF16 GPU weights [`64.4 GB` 256 routed experts Top-8 + `8.3 GB` dense/router/ViT] + `41.0 GB` host-RAM Layer-2 PLE N-gram table, 3:1 Gated DeltaNet/QSA + 1-layer MTP) & `-FP8` (`39.7 GB` GPU + `20.5 GB` PLE)  
 **Benchmark:** Official uncontaminated `Lite.OSWorld` (`2af69268...`, `328` tasks; dev slices `eval64`, `eval115` LibreOffice, `eval90` Multi-Apps; `highr.i1` `1920×1080`, `image_max=1`, `history_n=100`, `<think>`, `T=0.0`).
 
 **Core Thesis (Two Causal Arcs, One Unified Codebase):**
 1. **Arc 1 — Dense 4B (Stages 0–6, DONE):** Proved offline SFT saturation (`43.8% → 35.9%`), fixed long-horizon RL length bias (`1/L` GRPO + TIS), cracked `dead0` via `(1-p)`-balanced hybrid RL (`22/46` union), exposed single-adapter consolidation interference (`MOPD`), and resolved it via **Multi-Tenant S-LoRA** (`42.89 ± 1.99%` mean / `44.82%` peak on `3× eval328`, `3.43×` weight VRAM savings, `-30.9%` shared-ViT TTFT).
-2. **Arc 2 — Sparse 35B MoE (Stages 7–9, ACTIVE):** Build the end-to-end post-training, quantization, and local-deployment recipe for a 256-expert MoE GUI agent on `4× A100-80GB` (`LoRA + FSDP2`): **Roofline & Parity (`7A DONE`) → Unified MoE Infra (`7B NEXT`) → `2-ep SFT → RL` vs. `Direct Zero-RL` (`7C`, no MOPD) → Mixed-Precision `4-Bit On-Policy QAD` (`Stage 8`) → Same-Engine `BF16` vs. `4-Bit` `OSWorld-328` & Local Edge Deployment (`Stage 9`)**.
+2. **Arc 2 — Sparse 35B MoE (Stages 7–10, DONE):** Built the full post-training, quantization, and edge-deployment stack for a 256-expert MoE GUI agent on `4× A100-80GB` (`LoRA + FSDP2`): **Roofline & Parity (`7A`) → Unified MoE Infra (`7B`) → SFT/RL & BF16 Champion (`7C`: `48.17%`) → Mixed-Precision `4-Bit On-Policy QAD` (`Stage 8–9A`: `47.87%` = `99.37%` retention, `p=1.0000`) → `1×32 GiB` & `0-ULP MLX` Edge (`Stage 9B`: `35.31 GiB`, `134.0 tok/s`) → Extreme `2-Bit Hadamard On-Policy QAD` (`Stage 10`: `41.46%` = `86.08%` retention, `17.07 GiB` GPU / `23.03 GiB` total, unlocks `1×24 GiB` RTX 4090 class & `395.2 tok/s` at `B=8`)**.
 
 ---
 
@@ -23,13 +23,14 @@ flowchart LR
     s5["Stage 5 (DONE)<br/>5A (1-p) Calc Hybrid GRPO (6 dead0)<br/>5B 3-Teacher MOPD (Writer 59.1%)"]
     s6["Stage 6 (DONE — 3x3x328)<br/>3-Expert S-LoRA 42.89% (44.82% pk)<br/>3.43x VRAM + -30.9% Shared-ViT TTFT"]
     s7a["Stage 7A (DONE — 6.07 hrs)<br/>Qwen4 R0–R5 Roofline & Parity<br/>49.1% Parse-Valid, FP8 Paradox, 1,288 tok/s"]
-    s7b["Stage 7B (NEXT)<br/>Unified FSDP2 + PLE MoE Infra<br/>Fix 0.496 Drift + all-linear LoRA + GSPO/SC"]
-    s7c["Stage 7C (PLANNED)<br/>2-ep SFT (Entropy Audit) -> RL<br/>vs Direct Zero-RL + Post-RL FP8"]
-    s8["Stage 8 (PLANNED)<br/>Mixed-Precision 4-Bit On-Policy QAD<br/>PTQ vs Static QAD vs OPD-QAD (~24GB GPU)"]
-    s9["Stage 9 (FINAL)<br/>Same-Engine OSWorld-328 (BF16 vs 4-Bit)<br/>+ Local MLX / llama.cpp Edge Deploy"]
+    s7b["Stage 7B (DONE)<br/>Unified FSDP2 + PLE MoE Infra<br/>Fix 0.496 Drift + 3D LoRA + GSPO/SC"]
+    s7c["Stage 7C (DONE)<br/>SFT ep0.25 (54.69% eval64) + 8w RL<br/>Locked BF16 Champion (48.17% 328)"]
+    s8["Stage 8 (DONE)<br/>Mixed-Precision 4-Bit On-Policy QAD<br/>PTQ vs Static vs OPD-QAD (24.6 GiB)"]
+    s9["Stage 9 (DONE)<br/>OSWorld-328 47.87% (99.4% ret)<br/>1x32GB 134 tok/s + 0-ULP MLX 35.3 GiB"]
+    s10["Stage 10 (DONE)<br/>Extreme 2-Bit Hadamard OPD-QAD<br/>41.46% (86.1% ret) · 1x24GB · 395 tok/s"]
 
     data --> s0 --> s2 --> s5 --> s6
-    data --> s7a --> s7b --> s7c --> s8 --> s9
+    data --> s7a --> s7b --> s7c --> s8 --> s9 --> s10
 ```
 
 ### Operating Principles (First-Principles Frontier Discipline)
@@ -149,6 +150,11 @@ flowchart LR
   - **Bit-Exact Apple Silicon `MLX 4-Bit` + Packed `4-Bit PLE` Self-Contained Release (`/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/edge-release/Qwen4-35B-A3B-G1-OPD-QAD-W4A16-MLX`):**
     - Converted all `30,720` routed experts with **`0.0` FP32 max error (`zero_ulp_exact_in_f32: true`)**, preserved all `1,258` BF16-sensitive tensors (`0` violations), and packed all `128` Layer-2 PLE shards to 4-bit affine (`40.96 GB → 11.52 GB`, `3.56×`, `20.95 dB` SQNR, `0.9960` cosine similarity).
     - **Measured on-disk footprint:** **`37.91 GB` (`35.31 GiB` total = exact `3.00×` compression vs BF16 `113.65 GB`: `24.58 GiB` GPU shards + `10.73 GiB` 4-bit PLE)** — fits Apple Silicon `48–64 GB` & `32 GB VRAM` workstations.
+- **Stage 10 — Extreme 2-Bit (`W2A16`) Hadamard + On-Policy QAD Exploration (`COMPLETE — $0/hr Idle`):**
+  - **Architecture & 2-Phase QAD ([w2a16_humming.py](../g1/training/qad/w2a16_humming.py), [G1_STAGE10_W2A16_REPORT.md](G1_STAGE10_W2A16_REPORT.md)):** Applied `uint2` (`group_size=64`, `hadamard_block_size=64`, continuous BF16 `scale` & `zero_point`, 10-iter Alternating Lloyd-Max boosting Layer-0 SQNR `6.27 → 9.82 dB`) to all `256` routed MoE experts (`30,720` projections → `10.07 GB` = `2.50 bpp`) while preserving all `1,258` BF16-sensitive tensors (`8.26 GB`, `0` violations). Total GPU footprint: **`18,327 MB` (`17.07 GiB`, `3.97×` GPU compression, `4.034 bpp` GPU / `3.481 bpp` whole w/ 2-bit PLE `23.03 GiB`)**.
+  - **Training convergence:** Phase 1 (`100` steps `jsd_0.5` on `1,280` cached turns): probe **`0.0181 → 0.0075` (−58.35%)**; Phase 2 (`80` steps `0.7 RKL + 0.3 JSD` on `640` fresh 2-bit rollouts resuming continuous Phase-1 latents + Step-40 atomic rolling checkpoint): probe **`0.0245 → 0.0209` (−14.95%)**. Held-out 128-turn `≤25u` grounding rose **`83.1% → 91.94%`** and loops dropped **50%** (`4.69% → 2.34%`).
+  - **Official `OSWorld-328` (`328/328` valid, `0/5,074` HTTP errs, `100.0%` parse-valid, `0.14%` loops):** **`136/328 (41.46%)` = `86.08%` BF16 retention** (`−6.71pp`, `McNemar p=0.0071`), beating BF16 in `libreoffice_writer` (`54.5%` vs `36.4%`) and `vs_code` (`66.7%` vs `61.1%`), beating 4-bit in `os` (`78.9%` vs `68.4%`), and finishing `OSWorld-328` **`19.4%` faster** (`3,549s` vs `4,403s`).
+  - **Single-GPU `1×24 GiB` Unlock & Kernel Roofline (`Stage 10B`, `$0` GCP):** First Qwen4-35B-A3B build to **`PASS` `1×24 GiB` RTX-4090 class** (`22.46 / 24.08 GiB` `MTP=0` `8K` ctx `320.7 tok/s` at `B=8`; `22.74 / 24.36 GiB` `MTP=3` `6K` ctx `112.2 tok/s` `B=1`). On `1×32 GiB` (`MTP=3`, `16K` ctx), matches 4-bit at `B=1` (`133.9 tok/s`, `735 ms/step`, bottlenecked by `95.9%` BF16 text-backbone read floor + `45–48 µs` standalone Hadamard `process_input` launch overhead; `96.6%` SM util vs `31.9%` HBM util) and **surges `+43.5%` at `B=8` (`395.2` vs `275.5 tok/s`) and `+47.0%` at `B=16` (`347.5` vs `236.4 tok/s`)**!
 
 ---
 
@@ -166,6 +172,7 @@ flowchart LR
 | **Stage 6 Multi-Tenant S-LoRA** | Serving 4 `r=64` LoRAs across `3,000` rollouts on `40GB` A100 | Sticky-replica `dp_router_stage6.py` + 6-slice checkpointing | **`3.43×` weight VRAM saved**, **`-30.9%` Turn-0 `TTFT`**, `+3.2%–18.5%` `TPOT` |
 | **Stage 7A MoE Roofline & Parity** | `TP=4+EP=4` capped at `580 tok/s`; live FP8 overthought `1.93×`; BF16 topology shift caused `58×` IS spikes | 5-config × MTP sweep (`R4`), paired live `eval64` (`R1–R3`), token parity (`R5`) w/ PLE CPU offload | **`FP8 DP=4×TP=1+MTP = 1,288 tok/s` (`2.06×`)**; isolated FP8 paradox; proved MoE RL needs `GSPO/SC/TIS` |
 | **Stage 8–9B 4-Bit QAD & `1×32GB` Edge** | Naive 4-bit PTQ dropped `-7.81pp` & `2.5×` loops; Reverse-KL overshot at `5e-5`; `1×32GB` hit `max_num_seqs=256 > 217` Mamba blocks | Mixed-precision W4A16 (`256` routed experts 4-bit, `1,258` sensitive BF16) + stabilized `OPD-QAD` (`LR=2e-5, clip=0.5`) + `--max-num-seqs 32` + 4-bit PLE MLX export | **`47.87%` `OSWorld-328` (`99.38%` BF16 retention, `0.13%` loops)**; **`1×32 GiB` `133.96 tok/s` (`0.73s`/turn)**; **`35.31 GiB` (`3.00×`) MLX `0-ULP` release** |
+| **Stage 10 Extreme 2-Bit (`W2A16`) Humming QAD** | Naive 2-bit SQNR `6.27 dB`; Lion STE diverged; FSDP2 FP32 reduce OOMed `79.2 GiB`; vLLM `Humming` omitted `scale_type="group"` on `zero_point` | Block FWHT (`B=64`, `0-ULP` vs CUDA) + 10-iter Lloyd-Max (`9.82 dB`) + chunked STE + CPU-offloaded BF16-SR AdamW + `reduce_dtype=bf16` + atomic rolling ckpt & wall guard + `vllm_patch` hook | **`41.46%` `OSWorld-328` (`86.08%` BF16 ret., `0.14%` loops)**; **`17.07 GiB` GPU unlocks `1×24 GiB`**; **`395.2 tok/s` at `B=8` (`+43.5%` vs 4-bit)** |
 
 ---
 
@@ -186,7 +193,8 @@ flowchart LR
 | Stage 8 (Mixed-Precision `4-Bit W4A16`: `PTQ` vs. `Static QAD` vs. `On-Policy QAD` + Live `eval64` & Edge) | `~22.2` hrs | `~$1.70` | **Done (`Static QAD = 53.12% = 97.14%` BF16 Retention, `$0/hr`)** |
 | Stage 9A (Same-Engine Official `OSWorld-328` 3-Arm: `BF16` vs `Static QAD` vs `On-Policy QAD`, `984` eps) | `~18` hrs | `~$6.50` | **Done (`On-Policy QAD = 47.87% = 99.38%` BF16 Retention, `$0/hr`)** |
 | Stage 9B (Single-GPU `1×32GB` Bench + Bit-Exact MLX 4-Bit & 4-Bit PLE Release) | `~1.5` hrs | `$0` | **Done (`133.96 tok/s` @ `32.05 GiB`, `35.31 GiB` `0-ULP` MLX Release)** |
-| **Final Grand Total (Arc 1 + Arc 2, Stages 0–9B COMPLETE)** | **`~326.5` hrs** (of `~780`) | **`~$100`** | **ALL 9 STAGES COMPLETE (~453 A100-hrs Buffer, `$0/hr` Idle)** |
+| Stage 10 (Extreme `2-Bit W2A16` Hadamard+Lloyd-Max `OPD-QAD` + `OSWorld-328` + `1×24/32GB` & Kernel Audit) | `~26` hrs | `~$1.20` | **Done (`41.46%` = `86.08%` ret., `17.07 GiB` `1×24GB` PASS, `395.2 tok/s` `B=8`, `$0/hr`)** |
+| **Final Grand Total (Arc 1 + Arc 2, Stages 0–10 COMPLETE)** | **`~352.5` hrs** (of `~780`) | **`~$101`** | **ALL 10 STAGES COMPLETE (~427 A100-hrs Buffer, `$0/hr` Idle)** |
 
 ---
 
@@ -204,3 +212,4 @@ flowchart LR
   - Stage 8 Mixed-Precision `4-Bit W4A16` QAD & Live `eval64`: [Stage 8 Live `eval64` Report](../output/qwen4-moe-eval64/stage8-w4a16-3arm-showdown/eval-suite-report.md) · [Arm 1 PTQ summary](../output/qwen4-moe-qad/stage8_sft_ep025_ptq_g64/qad-summary.json) · [Arm 2 Static QAD summary](../output/qwen4-moe-qad/stage8_sft_ep025_static_qad_g64/qad-summary.json) · [Arm 3 On-Policy QAD summary](../output/qwen4-moe-qad/stage8_sft_ep025_onpolicy_qad_g64/qad-summary.json) · [128-turn held-out comparison](../output/qwen4-moe-qad/stage8-heldout-128-audit/stage8-heldout-128-comparison.json)
   - Stage 9A Official `OSWorld-328` (`984` episodes): [Stage 9A `OSWorld-328` Report](../output/qwen4-moe-eval328/stage9a-3arm-official/eval-suite-report.md) · [Stage 9A `OSWorld-328` Summary](../output/qwen4-moe-eval328/stage9a-3arm-official/eval-suite-summary.json) · [On-Policy QAD Edge Bundle](../output/qwen4-moe-qad/stage8-heldout-128-audit/edge_bundles/onpolicy_qad_w4a16/edge_deployment_report.json)
   - Stage 9B Edge Optimization & Single-GPU Bench: [w4a16_1x32gb_mtp3.json](../output/qwen4-moe-stage9b-edge/w4a16_1x32gb_mtp3.json) · [w4a16_1x32gb_mtp0.json](../output/qwen4-moe-stage9b-edge/w4a16_1x32gb_mtp0.json) · [bf16_1x80gb_mtp3.json](../output/qwen4-moe-stage9b-edge/bf16_1x80gb_mtp3.json) · [mlx_edge_release_report.json](../output/qwen4-moe-stage9b-edge/mlx_edge_release_report.json)
+  - Stage 10 Extreme 2-Bit (`W2A16`) Report & Receipts: [G1_STAGE10_W2A16_REPORT.md](G1_STAGE10_W2A16_REPORT.md) · [stage10-osworld328-comparison.json](../output/qwen4-moe-stage10-w2a16/stage10-osworld328-comparison.json) · [Stage 10 `OSWorld-328` Report](../output/qwen4-moe-eval328/stage10-w2a16-official/eval-suite-report.md) · [quant_manifest.json](../output/qwen4-moe-stage10-w2a16/quant_manifest.json) · [stage10b_kernel_and_ple_audit.json](../output/qwen4-moe-stage10-w2a16/stage10b_edge_bench/stage10b_kernel_and_ple_audit.json) · [w2a16_1x24gb_mtp0.json](../output/qwen4-moe-stage10-w2a16/stage10b_edge_bench/w2a16_1x24gb_mtp0.json) · [w2a16_1x32gb_mtp3.json](../output/qwen4-moe-stage10-w2a16/stage10b_edge_bench/w2a16_1x32gb_mtp3.json)

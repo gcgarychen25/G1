@@ -1589,6 +1589,7 @@ for (( rep=0; rep<DP; rep++ )); do
         -v "$rcache:$rcache" \\
         -w "$WORK" \\
         -e CUDA_VISIBLE_DEVICES="$CUDA_DEVS" \\
+        -e PYTHONPATH="${{G1_REPO_DIR:-/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/G1}}/scripts/eval/qwen4_moe/vllm_patch:${{G1_REPO_DIR:-/pscratch/sd/u/YOUR_NERSC_USER/g1-qwen4/G1}}" \\
         -e HOME="$rcache" \\
         -e XDG_CACHE_HOME="$rcache/xdg" \\
         -e VLLM_CACHE_ROOT="$rcache/vllm" \\

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2026-12-10T06:18:53Z",
+  "quant_method": "humming",
+  "bits": 2,
+  "group_size": 64,
+  "hadamard_block_size": 64,
+  "has_zero_point": true,
+  "is_fp_zero_point": true,
+  "counts": {
+    "quantized_expert_projections": 30720,
+    "preserved_bf16_gpu_tensors": 1258,
+    "bf16_recovery_tensors_updated": 803,
+    "sensitive_layer_violations": 0
+  },
+  "params": {
+    "routed_expert_params": 32212254720,
+    "bf16_gpu_params": 4130548371,
+    "gpu_total_params": 36342803091,
+    "ple_host_params": 20480458752,
+    "whole_model_params": 56823261843
+  },
+  "footprint": {
+    "routed_experts_mb": 10066.33,
+    "bf16_sensitive_gpu_mb": 8261.1,
+    "gpu_total_mb": 18327.43,
+    "gpu_total_gb": 18.33,
+    "gpu_total_gib": 17.07,
+    "ple_bf16_mb": 40960.92,
+    "whole_model_with_bf16_ple_mb": 59288.34,
+    "whole_model_with_4bit_ple_mb": 29847.68,
+    "whole_model_with_2bit_ple_mb": 24727.57,
+    "effective_bpp_routed_experts": 2.5,
+    "effective_bpp_gpu_model": 4.034,
+    "effective_bpp_whole_model_with_2bit_ple": 3.481,
+    "compression_vs_bf16_gpu": 3.966
+  }
+}

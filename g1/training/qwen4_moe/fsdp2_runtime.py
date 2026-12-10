@@ -310,6 +310,7 @@ def apply_qwen4_fsdp2(
     model: nn.Module,
     *,
     mp_dtype: torch.dtype = torch.bfloat16,
+    reduce_dtype: torch.dtype = torch.float32,
     reshard_after_forward: bool = True,
     enable_grad_ckpt: bool = True,
     shard_root: bool = True,
@@ -317,7 +318,7 @@ def apply_qwen4_fsdp2(
 ) -> nn.Module:
     """Apply PyTorch 2.x FSDP2 (`fully_shard`) per decoder layer while skipping CPU PLE modules.
 
-    Uses ``MixedPrecisionPolicy(param_dtype=mp_dtype, reduce_dtype=torch.float32)`` and
+    Uses ``MixedPrecisionPolicy(param_dtype=mp_dtype, reduce_dtype=reduce_dtype)`` and
     enables non-reentrant gradient checkpointing when ``enable_grad_ckpt=True``.
     Cleanly handles non-distributed unit test environments (when ``torch.distributed`` is
     not initialized) by validating policy construction, applying gradient checkpointing,
@@ -327,7 +328,7 @@ def apply_qwen4_fsdp2(
 
     mp_policy = MixedPrecisionPolicy(
         param_dtype=mp_dtype,
-        reduce_dtype=torch.float32,
+        reduce_dtype=reduce_dtype,
     )
 
     grad_ckpt_enabled = False

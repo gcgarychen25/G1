@@ -125,6 +125,7 @@ def main(argv: list[str] | None = None) -> int:
         "dtype": "auto",
         "trust_remote_code": True,
         "tensor_parallel_size": int(args.tp),
+        "disable_custom_all_reduce": int(args.tp) > 1,
         "max_model_len": int(args.max_model_len),
         "gpu_memory_utilization": float(args.gpu_memory_utilization),
         "kv_cache_dtype": "auto",

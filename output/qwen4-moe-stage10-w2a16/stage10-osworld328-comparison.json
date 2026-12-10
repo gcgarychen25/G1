@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "arms": {
+    "bf16_champion": {
+      "solves": 158,
+      "n_tasks": 328,
+      "pass_at_1_pct": 48.17,
+      "retention_vs_bf16_pct": 100.0,
+      "delta_pp_vs_bf16": 0.0,
+      "parse_valid_pct": 100.0,
+      "premature_done_of_failures_pct": 61.99,
+      "loop_metrics": {
+        "turns_evaluated": 4797,
+        "loop_collapse_turns": 9,
+        "loop_collapse_rate_pct": 0.19,
+        "unclosed_think_turns": 0,
+        "unclosed_think_rate_pct": 0.0,
+        "mean_think_tokens": 33.05,
+        "mean_total_tokens": 57.63,
+        "mean_repeated_ngram_frac": 0.00278,
+        "mean_unique_ngram_ratio": 0.99722
+      },
+      "wall_seconds": 4402.5
+    },
+    "onpolicy_qad_w4a16": {
+      "solves": 157,
+      "n_tasks": 328,
+      "pass_at_1_pct": 47.87,
+      "retention_vs_bf16_pct": 99.37,
+      "delta_pp_vs_bf16": -0.3,
+      "parse_valid_pct": 100.0,
+      "premature_done_of_failures_pct": 63.55,
+      "loop_metrics": {
+        "turns_evaluated": 4720,
+        "loop_collapse_turns": 6,
+        "loop_collapse_rate_pct": 0.13,
+        "unclosed_think_turns": 0,
+        "unclosed_think_rate_pct": 0.0,
+        "mean_think_tokens": 33.07,
+        "mean_total_tokens": 57.54,
+        "mean_repeated_ngram_frac": 0.00251,
+        "mean_unique_ngram_ratio": 0.99749
+      },
+      "wall_seconds": 4361.4
+    },
+    "onpolicy_qad_w2a16": {
+      "solves": 136,
+      "n_tasks": 328,
+      "pass_at_1_pct": 41.46,
+      "retention_vs_bf16_pct": 86.08,
+      "delta_pp_vs_bf16": -6.71,
+      "parse_valid_pct": 100.0,
+      "premature_done_of_failures_pct": 65.33,
+      "loop_metrics": {
+        "turns_evaluated": 5064,
+        "loop_collapse_turns": 7,
+        "loop_collapse_rate_pct": 0.14,
+        "unclosed_think_turns": 0,
+        "unclosed_think_rate_pct": 0.0,
+        "mean_think_tokens": 33.29,
+        "mean_total_tokens": 56.95,
+        "mean_repeated_ngram_frac": 0.00214,
+        "mean_unique_ngram_ratio": 0.99786
+      },
+      "wall_seconds": 3548.5
+    }
+  },
+  "paired": {
+    "w4_vs_bf16": {
+      "common_tasks": 328,
+      "both_solved": 131,
+      "ref_only": 27,
+      "cand_only": 26,
+      "both_failed": 144,
+      "mcnemar_exact_p": 1.0
+    },
+    "w2_vs_bf16": {
+      "common_tasks": 328,
+      "both_solved": 116,
+      "ref_only": 42,
+      "cand_only": 20,
+      "both_failed": 150,
+      "mcnemar_exact_p": 0.0071
+    },
+    "w2_vs_w4": {
+      "common_tasks": 328,
+      "both_solved": 114,
+      "ref_only": 43,
+      "cand_only": 22,
+      "both_failed": 149,
+      "mcnemar_exact_p": 0.0125
+    }
+  },
+  "per_domain": {
+    "chrome": {
+      "bf16_champion": {
+        "solves": 21,
+        "total": 41,
+        "pct": 51.2
+      },
+      "onpolicy_qad_w4a16": {
+        "solves": 24,
+        "total": 41,
+        "pct": 58.5
+      },
+      "onpolicy_qad_w2a16": {
+        "solves": 18,
+        "total": 41,
+        "pct": 43.9
+      }
+    },
+    "gimp": {
+      "bf16_champion": {
+        "solves": 14,
+        "total": 16,
+        "pct": 87.5
+      },
+      "onpolicy_qad_w4a16": {
+        "solves": 13,
+        "total": 16,
+        "pct": 81.2
+      },
+      "onpolicy_qad_w2a16": {
+        "solves": 9,
+        "total": 16,
+        "pct": 56.2
+      }
+    },
+    "libreoffice_calc": {
+      "bf16_champion": {
+        "solves": 18,
+        "total": 46,
+        "pct": 39.1
+      },
+      "onpolicy_qad_w4a16": {
+        "solves": 19,
+        "total": 46,
+        "pct": 41.3
+      },
+      "onpolicy_qad_w2a16": {
+        "solves": 16,
+        "total": 46,
+        "pct": 34.8
+      }
+    },
+    "libreoffice_impress": {
+      "bf16_champion": {
+        "solves": 23,
+        "total": 47,
+        "pct": 48.9
+      },
+      "onpolicy_qad_w4a16": {
+        "solves": 25,
+        "total": 47,
+        "pct": 53.2
+      },
+      "onpolicy_qad_w2a16": {
+        "solves": 19,
+        "total": 47,
+        "pct": 40.4
+      }
+    },
+    "libreoffice_writer": {
+      "bf16_champion": {
+        "solves": 8,
+        "total": 22,
+        "pct": 36.4
+      },
+      "onpolicy_qad_w4a16": {
+        "solves": 8,
+        "total": 22,
+        "pct": 36.4
+      },
+      "onpolicy_qad_w2a16": {
+        "solves": 12,
+        "total": 22,
+        "pct": 54.5
+      }
+    },
+    "multi_apps": {
+      "bf16_champion": {
+        "solves": 28,
+        "total": 90,
+        "pct": 31.1
+      },
+      "onpolicy_qad_w4a16": {
+        "solves": 27,
+        "total": 90,
+        "pct": 30.0
+      },
+      "onpolicy_qad_w2a16": {
+        "solves": 22,
+        "total": 90,
+        "pct": 24.4
+      }
+    },
+    "os": {
+      "bf16_champion": {
+        "solves": 16,
+        "total": 19,
+        "pct": 84.2
+      },
+      "onpolicy_qad_w4a16": {
+        "solves": 13,
+        "total": 19,
+        "pct": 68.4
+      },
+      "onpolicy_qad_w2a16": {
+        "solves": 15,
+        "total": 19,
+        "pct": 78.9
+      }
+    },
+    "thunderbird": {
+      "bf16_champion": {
+        "solves": 12,
+        "total": 14,
+        "pct": 85.7
+      },
+      "onpolicy_qad_w4a16": {
+        "solves": 7,
+        "total": 14,
+        "pct": 50.0
+      },
+      "onpolicy_qad_w2a16": {
+        "solves": 7,
+        "total": 14,
+        "pct": 50.0
+      }
+    },
+    "vlc": {
+      "bf16_champion": {
+        "solves": 7,
+        "total": 15,
+        "pct": 46.7
+      },
+      "onpolicy_qad_w4a16": {
+        "solves": 6,
+        "total": 15,
+        "pct": 40.0
+      },
+      "onpolicy_qad_w2a16": {
+        "solves": 6,
+        "total": 15,
+        "pct": 40.0
+      }
+    },
+    "vs_code": {
+      "bf16_champion": {
+        "solves": 11,
+        "total": 18,
+        "pct": 61.1
+      },
+      "onpolicy_qad_w4a16": {
+        "solves": 15,
+        "total": 18,
+        "pct": 83.3
+      },
+      "onpolicy_qad_w2a16": {
+        "solves": 12,
+        "total": 18,
+        "pct": 66.7
+      }
+    }
+  }
+}
