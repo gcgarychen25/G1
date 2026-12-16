@@ -10,10 +10,11 @@
 [![Peak Throughput](https://img.shields.io/badge/Single--GPU%20Peak-395.2%20tok%2Fs%20(B%3D8)-EA580C?style=flat-square)](#quantization--edge-systems)
 
 [![Stages](https://img.shields.io/badge/Stages%200--10-Complete-0284C7?style=flat-square)](#overview)
+[![Hugging Face](https://img.shields.io/badge/Hugging%20Face-5%20Public%20Models-FFD21E?style=flat-square&logo=huggingface&logoColor=000)](#pretrained-weights-hugging-face)
 [![MLX Parity](https://img.shields.io/badge/MLX%20Parity-0--ULP%20Exact-0D9488?style=flat-square)](#quantization--edge-systems)
 [![Stack](https://img.shields.io/badge/Stack-PyTorch%20%C2%B7%20FSDP2%20%C2%B7%20vLLM%20%C2%B7%20Humming%20%C2%B7%20MLX-1E293B?style=flat-square)](#quick-start)
 
-[Overview](#overview) &middot; [Scoreboard](#scoreboard) &middot; [Quantization &amp; Edge](#quantization--edge-systems) &middot; [Key Findings](#key-findings) &middot; [Quick Start](#quick-start) &middot; [Docs](#documentation)
+[Overview](#overview) &middot; [Weights](#pretrained-weights-hugging-face) &middot; [Training Process](#training-process--4b--35b-evolution) &middot; [Scoreboard](#scoreboard) &middot; [Quantization &amp; Edge](#quantization--edge-systems) &middot; [Key Findings](#key-findings) &middot; [Quick Start](#quick-start) &middot; [Docs](#documentation)
 
 <br/>
 
@@ -25,10 +26,67 @@
 
 ## Overview
 
-**G1** builds and evaluates high-resolution (`1920×1080`) multimodal desktop GUI agents across two complete, verified research arcs (**Stages 0–10**) on official uncontaminated **`Lite.OSWorld` (`OSWorld-328`)**:
+**G1** builds single-GPU deployable, high-resolution (`1920×1080`) multimodal desktop GUI agents across two complete, verified research arcs (**Stages 0–10**) on official uncontaminated **`Lite.OSWorld` (`OSWorld-328`)**:
 
-- **Arc 1 (`Stages 0–6`, Dense `Qwen3.5-4B`):** Multi-stage `safe8 r=64` LoRA SFT → online verifier-gated GRPO + TIS → 3-teacher MOPD → concurrent multi-tenant S-LoRA serving (**`42.89%` avg@3 / `44.82%` peak** across `2,952` rollouts at `3.43×` lower VRAM).
-- **Arc 2 (`Stages 7–10`, Sparse 256-Expert MoE `Qwen4-35B-A3B`):** Unified `FSDP2 + 41 GB PLE` offload post-training → mixed-precision **`4-Bit W4A16`** On-Policy QAD (**`47.87%` = `99.37%` BF16 retention** at `3.00×` compression / `35.31 GiB`, `134.0 tok/s` on `1×32 GiB`, **`0-ULP` Apple Silicon MLX**) → extreme **`2-Bit W2A16`** Hadamard + Lloyd-Max On-Policy QAD (**`41.46%` = `86.08%` retention** at **`17.07 GiB` GPU / `23.03 GiB` whole**, unlocking **`1×24 GiB` RTX 4090 class** and **`395.2 tok/s`** at `B=8`, `+43.5%` over 4-bit!).
+- **Arc 1 (`Stages 0–6`, Dense `Qwen3.5-4B`):** Established a full LoRA post-training recipe (`2.05%` trainable params, frozen ViT): 5K GPT-5.5 reasoning SFT → proved offline SFT saturation → single-domain `1/L` GRPO + `dead0` bridge/reweighted RL → disproved single-LoRA consolidation (`MOPD` negative gradient cosine) → **3-Expert Multi-Tenant S-LoRA** (**`42.89%` avg@3 / `44.82%` peak** across `2,952` rollouts, within `1.9pp` of `100%`-param Full-FT `44.8%` at `3.43×` lower weight VRAM).
+- **Arc 2 (`Stages 7–10`, Sparse 256-Expert MoE `Qwen4-35B-A3B`):** Transferred the recipe to a sparse MoE with **`~3B` active params** (lighter compute per token than 4B dense, traded for a `114 GB` BF16 memory wall) on `4× A100-80GB` (`FSDP2 + 41 GB PLE mmap`) → locked early-stopped `ep0.25` BF16 Champion (**`48.17%`**) + stabilized MoE RL via `CISPO + Score Centering` → closed the memory wall with mixed-precision **`4-Bit W4A16` On-Policy QAD** (**`47.87%` = `99.37%` retention**, `3.00×` compression, `134.0 tok/s` on `1×32 GiB`, `0-ULP` MLX) and extreme **`2-Bit W2A16` Hadamard + Lloyd-Max On-Policy QAD** (**`41.46%` = `86.08%` retention**, `17.07 GiB` GPU, unlocking **`1×24 GiB`** and **`395.2 tok/s`** at `B=8`).
+
+---
+
+## Pretrained Weights (Hugging Face)
+
+All flagship Arc 1 and Arc 2 weights are publicly released on Hugging Face Hub (`gc558`):
+
+| Model Checkpoint | Base &amp; Format | Size (GPU / Repo) | Target Runtime | Official `OSWorld-328` |
+| :--- | :--- | :---: | :--- | :---: |
+| **[`Qwen4-35B-A3B-G1-OPD-QAD-W4A16-vLLM`](https://huggingface.co/gc558/Qwen4-35B-A3B-G1-OPD-QAD-W4A16-vLLM)** *(4-Bit Champion)* | `Qwen4-35B-A3B` &middot; Mixed `W4A16` (`g=64`) + BF16 PLE | `24.6 GiB` GPU / `66.6 GB` | vLLM Marlin (`1×32 GiB`, `134 tok/s`) | **`47.87%`** (`99.37%` BF16) |
+| **[`Qwen4-35B-A3B-G1-OPD-QAD-W4A16-MLX`](https://huggingface.co/gc558/Qwen4-35B-A3B-G1-OPD-QAD-W4A16-MLX)** *(Apple Silicon)* | `Qwen4-35B-A3B` &middot; `0-ULP` 4-Bit + Packed 4-Bit PLE | `35.3 GiB` total (`3.00×`) | Apple Silicon MLX (`48 GB+` Mac) | `0.0` FP32 parity vs vLLM |
+| **[`Qwen4-35B-A3B-G1-OPD-QAD-W2A16-Humming`](https://huggingface.co/gc558/Qwen4-35B-A3B-G1-OPD-QAD-W2A16-Humming)** *(Extreme 2-Bit)* | `Qwen4-35B-A3B` &middot; `W2A16` (`g=64, had=64`) + BF16 PLE | **`17.1 GiB` GPU** / `59.3 GB` | vLLM Humming (`1×24 GiB`, `B=8 395 tok/s`) | **`41.46%`** (`86.08%` BF16) |
+| **[`Qwen4-35B-A3B-G1-SFT-ep025-LoRA`](https://huggingface.co/gc558/Qwen4-35B-A3B-G1-SFT-ep025-LoRA)** *(BF16 Champion Adapter)* | `Qwen4-35B-A3B` &middot; `all_linear_moe r=16` (`1.64%`) | `3.5 GB` adapter | PEFT / vLLM 3D LoRA (`merge_lora.py`) | **`48.17%`** (`158/328`) |
+| **[`Qwen3.5-4B-G1-Flagship-S-LoRA`](https://huggingface.co/gc558/Qwen3.5-4B-G1-Flagship-S-LoRA)** *(Arc 1 4-Adapter Pack)* | `Qwen3.5-4B` &middot; 4× `safe8 r=64` (`ep2`, `lo_rl`, `mopd`, `router10`) | `1.4 GB` (`364 MiB` each) | vLLM Multi-LoRA (`1×40 GiB`, 48 seqs) | **`42.89%`** avg@3 (`44.82%` pk) |
+
+---
+
+## Training Process &amp; 4B → 35B Evolution
+
+G1 followed an empirical, hypothesis-driven loop: **diagnose failure mode → isolate causal mechanism → pivot architecture or objective**.
+
+```mermaid
+flowchart LR
+    subgraph A1["Act 1 · Dense Qwen3.5-4B (Build Recipe, 2.05% LoRA)"]
+        direction TB
+        S1["Stage 1: 5K GPT-5.5 Reasoning SFT<br/>eval64: 29.7% → 43.8% (OSWorld: 41.2%)"]
+        S2["Stage 2: Extra Domain SFT<br/>Val CE Loss ↓, Live 43.8% → 35.9%<br/>(SFT Saturation → Pivot to Online RL)"]
+        S3["Stage 3–5A: Single-Domain 1/L GRPO + Dead-0 Fix<br/>Impress +14.9pp (p=0.039), eval64 48.4%<br/>176 Bridge Tasks + (1-p) Balanced RL (4 dead0 cracked)"]
+        S4["Stage 5B → 6: Single-LoRA MOPD Disproved<br/>9/12 Negative Grad Cosines → 3-Expert S-LoRA<br/>OSWorld-328: 42.89% avg@3 (44.82% pk)"]
+        S1 --> S2 --> S3 --> S4
+    end
+
+    subgraph A2["Act 2 · Sparse Qwen4-35B-A3B MoE (3B Active vs. 4B Dense)"]
+        direction TB
+        M1["Stage 7A–7B: Roofline &amp; MoE Infra<br/>FP8 Overthinking Paradox (1.66× slower live)<br/>FSDP2 + 41GB PLE mmap (44.5 GiB/GPU)<br/>Exact prompt_token_ids (drift 0.496 → 0.066)"]
+        M2["Stage 7C: Early-Stop SFT vs. MoE RL<br/>Trained to 1.44 ep; ep0.25 peaked at 54.7% (48.2% 328)<br/>Later epochs shrank entropy -22% (0.332 → 0.260)<br/>CISPO+ScoreCentering cut KL 2.2× / grad 15.7×<br/>(13-step budget hit 50.0% → locked SFT ep0.25)"]
+        M1 --> M2
+    end
+
+    subgraph A3["Act 3 · Close Memory Wall (On-Policy QAD)"]
+        direction TB
+        Q1["Stage 8–9A: 4-Bit W4A16 Mixed-Precision QAD<br/>PTQ -7.8pp (2.5× loops) · Static QAD 94.3% FAIL<br/>Group-Aligned 3D QA-LoRA + Fake-Quant STE<br/>On-Policy 0.7 RKL + 0.3 JSD → 47.87% (99.37%)"]
+        Q2["Stage 9B &amp; 10: Single-GPU &amp; Extreme 2-Bit<br/>4-Bit: 1×32 GiB 134 tok/s · 0-ULP MLX 35.3 GiB<br/>2-Bit Hadamard+Lloyd-Max QAD → 41.46% (86.08%)<br/>Unlocks 1×24 GiB &amp; B=8 395.2 tok/s (+43.5%)"]
+        Q1 --> Q2
+    end
+
+    A1 -->|"Transfer recipe to 256-Expert MoE"| A2 -->|"Merge SFT ep0.25 → Single BF16 Champion"| A3
+```
+
+### How the Same Recipe Behaved Differently: Dense `4B` vs. Sparse `35B-A3B`
+
+| Training Dimension | `Qwen3.5-4B` (Dense Hybrid, `2.05%` LoRA) | `Qwen4-35B-A3B` (256-Expert MoE, `1.64%` 3D LoRA) | Key Takeaway |
+| :--- | :--- | :--- | :--- |
+| **SFT Sweet Spot &amp; Saturation** | Improved through `2.0 ep` (`eval64 29.7% → 43.8%`), then saturated on extra domain SFT (`35.9%`, CE loss ↓ while premature `Done.` ↑) | Trained to `1.44 ep` (`226` steps); **`ep0.25` (`39` steps) peaked at `54.7%` (`48.2%` on `328`)**, while `ep0.50/1.00` shrank policy entropy `-22%` and dropped to `48.4%–50.0%` | Stronger pretrained MoE backbones only need ultra-short SFT for schema alignment; longer SFT narrows exploration entropy |
+| **Online RL Dynamics** | Single-domain Office `1/L` GRPO (`G=8`, 56 steps) beat SFT on target/transfer domains (Impress `+14.9pp`, `p=0.039`; OS `+8.8pp`; `eval64 48.4%`), though untrained-domain regressions kept 10-domain `328` avg lift to `+0.61pp` (`41.8%`) | 256-expert router flips amplified train-infer mismatch; **`CISPO + Score Centering`** cut KL `2.2×` &amp; max grad `15.7×` vs `GSPO`, stabilizing `42.2% → 50.0%` (`0` parse err), though a 13-step `G=4` 10-domain budget did not surpass `SFT ep0.25` | MoE RL requires engine-parity + `CISPO/Score Centering` stability first, and far larger step budgets (`G=8`, domain-decoupled) to beat a high-entropy SFT peak |
+| **Multi-Domain Consolidation** | Static QR-SVD merge &amp; single-LoRA 3-teacher `MOPD` (`eval64 40.6%`) hit negative cross-teacher gradient cosines (`9/12` waves, `-0.18`) → solved via **3-Expert S-LoRA** (`42.89%` avg@3, `+1.73pp` over SFT) | Native 256-expert Top-8 routing provides sufficient cross-domain capacity → **single merged BF16 champion (`48.17%`)**, no external S-LoRA router needed | Capacity-limited dense models need external S-LoRA routing; sparse MoE shifts the core bottleneck from capacity to VRAM |
+| **Local Single-GPU Deployment** | 4 adapters + 48 concurrent sessions on `1×40 GiB` (`3.43×` weight VRAM savings, `+3.2%–18.5%` matched-`B` TPOT, `-30.9%` warm-ViT TTFT) | **Mixed-Precision On-Policy QAD** (routed experts low-bit, 1,258 sensitive layers BF16, zero-error folded export): **4-Bit `47.87%` (`99.37%`)** on `1×32 GiB`; **2-Bit `41.46%` (`86.08%`)** on `1×24 GiB` | Low-bit quantization induces multi-turn exposure bias (`<think>` loops); only **on-policy student rollouts** (`0.7 RKL + 0.3 JSD`) cure it at full `OSWorld-328` scale |
 
 ---
 
